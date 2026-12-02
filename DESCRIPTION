@@ -1,17 +1,26 @@
 Package: zuffi
-Title: What the Package Does (One Line, Title Case)
+Title: Call C and Rust Libraries from R Without Glue Code
 Version: 0.0.0.9000
-Authors@R: 
-    person("First", "Last", , "first.last@example.com", role = c("aut", "cre"))
-Description: What the package does (one paragraph).
+Authors@R:
+    person("Pedro", "Baltazar", , "pedrobtz@gmail.com",
+           role = c("aut", "cre", "cph"))
+Description: Calls functions in shared libraries that were never built for
+    'R', with no wrapper code and no compiler on the user's machine.
+    Functions are declared from their C declarations, or read from a
+    header, and called through 'libffi'. 'Rust' crates annotated for
+    'UniFFI' load with bindings generated when the crate is built. Every
+    conversion between an 'R' value and a C value is exact or raises an
+    error.
 License: MIT + file LICENSE
-Config/roxygen2/version: 8.1.1
+URL: https://pedrobtz.github.io/zuffi/, https://github.com/pedrobtz/zuffi
+BugReports: https://github.com/pedrobtz/zuffi/issues
 Encoding: UTF-8
+Language: en-GB
 Roxygen: list(markdown = TRUE)
-Suggests: 
+Config/roxygen2/version: 8.1.1
+Suggests:
     knitr,
     rmarkdown,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
-URL: https://pedrobtz.github.io/zuffi/
 VignetteBuilder: knitr

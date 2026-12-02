@@ -1,9 +1,11 @@
 on:
+  # `labeled`/`unlabeled` so that adding or removing a CI label reruns it.
   pull_request:
-  # Weekly on main rather than on every push to it, and on demand; the
-  # badge follows (README, "Pushes to main").
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  # Weekly on main rather than on every push to it, in zuffi's slot, and on
+  # demand; the badge follows (r-actions README, "Pushes to main").
   schedule:
-    - cron: "29 2 * * 6"
+    - cron: "33 9 * * 6"
   workflow_dispatch:
 
 name: coverage
@@ -14,9 +16,20 @@ concurrency:
 
 jobs:
   coverage:
-    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@v1
+    # Decided without a runner (ci.md, Labels); the gate inside repeats it.
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:coverage'))
+    # Pinned to a commit because it holds a write token (ci.md).
+    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@b3bc92e27978352c7eaee3ebe5f65c29d38139a1 # v1.48.1
+    permissions:
+      contents: write
     with:
       badge-branch: gh-pages
       badge-path: badges/coverage.svg
-    permissions:
-      contents: write
+      # The C's own coverage: functions no test enters and conditions taken
+      # one way only, in the job summary.
+      native: true

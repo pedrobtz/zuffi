@@ -1,0 +1,28 @@
+# The files of libffi's release archive that src/vendor/libffi/ holds, by
+# their path in the archive (design §4.8): the common sources, the x86-64
+# and aarch64 ports, and the licence. Not the test suite, the documentation,
+# the other ports, or java_raw_api.c (deprecated, warns, unused).
+# include/ffi.h.in is read by tools/vendor.sh to write
+# src/vendor/libffi-config/ffi.h and is not kept.
+LICENSE
+include/ffi.h.in
+include/ffi_common.h
+include/ffi_cfi.h
+include/tramp.h
+src/prep_cif.c
+src/types.c
+src/raw_api.c
+src/closures.c
+src/dlmalloc.c
+src/tramp.c
+src/x86/ffitarget.h
+src/x86/internal64.h
+src/x86/asmnames.h
+src/x86/ffi64.c
+src/x86/unix64.S
+src/x86/ffiw64.c
+src/x86/win64.S
+src/aarch64/ffitarget.h
+src/aarch64/internal.h
+src/aarch64/ffi.c
+src/aarch64/sysv.S

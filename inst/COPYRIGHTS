@@ -1,0 +1,33 @@
+zuffi
+=====
+
+The package's own code: Copyright (c) 2026 Pedro Baltazar, MIT licence
+(see LICENSE).
+
+libffi 3.8.2 (src/vendor/libffi)
+================================
+
+Upstream: https://github.com/libffi/libffi. Licence: MIT, the text in
+src/vendor/libffi/LICENSE:
+
+  libffi - Copyright (c) 1996-2026  Anthony Green, Red Hat, Inc and others.
+
+The vendored files name these copyright holders:
+
+  Anthony Green (2011-2026)
+  Red Hat, Inc. (1996-2026)
+  Free Software Foundation, Inc. (2007-2010)
+  Microsoft, Inc. (2021)
+  Oracle and/or its affiliates (2022)
+  Madhavan T. Venkataraman (2020)
+  Plausible Labs Cooperative, Inc. (2011)
+  The Written Word, Inc. (2013)
+  Bo Thorsen (2002, 2007)
+  ARM Ltd. (2009-2012)
+
+src/vendor/libffi/src/dlmalloc.c was written by Doug Lea and released to
+the public domain.
+
+The generated headers in src/vendor/libffi-config are derived from libffi's
+include/ffi.h.in and its configure output, under the same licence.
+Local changes are listed in src/vendor/PROVENANCE.

@@ -341,15 +341,27 @@ Candidates for step 1:
 
 | Preprocessor | Needs | Notes |
 | --- | --- | --- |
-| `zumir`'s `c2mir` in preprocess-only mode | `zumir`, with a new function | no toolchain; MIT; drops `#pragma`; does not define `__GNUC__` |
+| `zumir`'s `c2mir` in preprocess-only mode | `zumir`, with a new function | no toolchain; MIT; drops `#pragma`; defines neither `__GNUC__` nor `__MACH__`; not on Windows (below) |
 | the system compiler, `cc -E` | a toolchain, found as `R CMD config CC` | exact for that compiler; the oracle in §8 |
 | none | nothing | the user gives `ffi_cdef()` text preprocessed elsewhere |
 | TinyCC, as `Rtinycc` | another package | the RSimpleFFI route; TinyCC is LGPL, `Rtinycc` GPL |
 
-This RFC takes `c2mir` first and the system compiler second (D2).
+This RFC takes `c2mir` first and the system compiler second on Linux
+and macOS, and the system compiler only on Windows (D2, D15).
 `preprocessor = "auto"` uses `zumir` when it is installed and offers
 the function, then the system compiler, and otherwise raises an error
-that names both.
+that names both. On Windows it goes straight to the system compiler,
+which is Rtools' gcc; without Rtools the error says so.
+
+**Why not `c2mir` on Windows.** The spike (2026-12-02, question 4) ran
+upstream `c2mir` over `sqlite3.h`, `zstd.h` and `uv.h` on every leg.
+Under MinGW, any header that reaches `<windows.h>` fails: `vadefs.h`
+stops at `#error` unless `__GNUC__` is defined; with it,
+`intrin-impl.h`'s `#if __INTRINSIC_PROLOG(...)` expands to `defined`,
+which gcc accepts and `c2mir` rejects; and `winnt.h` then includes gcc's
+private `x86intrin.h`. `sqlite3.h` and `zstd.h`, which include no
+hosted header, pass there too, but a route that works only for such
+headers is not worth a second code path.
 
 **Why `c2mir` only preprocesses.** The first draft had `ffi_include()`
 walk `c2mir`'s parsed declarations. `c2mir.h` exports one entry point,
@@ -368,8 +380,11 @@ preprocessed text. No `LinkingTo`, and no C interface between the two
 packages. `zumir` 0.1.0 cannot provide it as built: it compiles
 `c2mir` with `C2MIR_NO_FILE_INCLUDES`, so that `cfunction()` reads no
 file (its D5). The new function needs file includes behind a run-time
-switch or an include-resolver callback, and `#pragma pack` lines kept
-in the output. That change belongs in `zumir`'s design document.
+switch or an include-resolver callback, `#pragma pack` lines kept in
+the output, and `__MACH__` defined on Apple, as Apple's compilers do:
+without it `uv/darwin.h` skips `<mach/mach.h>` and `uv_sem_t` comes out
+as the wrong type (spike, question 4). That change belongs in
+`zumir`'s design document.
 
 **System headers.** `cfunction()` reads no system header by design.
 `ffi_include()` cannot promise that. `c2mir` carries nine freestanding
@@ -390,16 +405,23 @@ comes from the machine:
   library's source.
 
 **Macros that change the answer.** `c2mir` defines `__mirc__` and not
-`__GNUC__`. A header that guards `__attribute__((packed))` behind
-`__GNUC__` then drops it, glibc defines `__attribute__` away for
-compilers it does not know, and `c2mir` discards `#pragma pack`. A
-packed struct would come out unpacked, with no sign of it. Until the
-spike measures how often this happens (Q7), `ffi_include()` under `c2mir`
-compares the raw files named in the preprocessor's line markers with
-its output, and raises an error if `packed` or `pragma pack` appears
-in the first and not in the second. The error names the file and
-suggests `preprocessor = "cc"`. The check is blunt: a comment that
-mentions `packed` trips it.
+`__GNUC__`. A header that guards `__attribute__((packed))` or
+`aligned` behind `__GNUC__` then drops it, glibc defines
+`__attribute__` away for compilers it does not know, and `c2mir`
+discards `#pragma pack`. A packed or over-aligned struct would come out
+with the wrong layout, with no sign of it. So `ffi_include()` defines
+`__GNUC__` (with `__GNUC_MINOR__` and `__GNUC_PATCHLEVEL__`) when it
+runs `c2mir` (Q7, answered 2026-12-02: on Linux x86-64 it keeps the
+`aligned(8)` of glibc's `tcp_ao_*` structs, which are otherwise lost,
+and it broke nothing in the spike). It does not bring back
+`#pragma pack`, so `ffi_include()` under `c2mir` also compares the raw
+files named in the preprocessor's line markers with its output, and
+raises an error if `packed`, `aligned` or `pragma pack` appears in the
+first and not in the second. The error names the file and suggests
+`preprocessor = "cc"`. The check is blunt: on macOS `uv.h` it fired
+three times, twice rightly (`fcntl.h`, `in.h`: five `#pragma pack(4)`
+structs, all caught) and once for an inactive `#pragma pack` in
+`dirent.h`; on Linux it never fired.
 
 **Constants.** After preprocessing, macros are gone. `ffi_include()`
 collects the names of object-like macros from the `#define` lines of
@@ -580,6 +602,25 @@ crashes at collection and at exit (its D31).
 - **Hidden symbols.** `$(C_VISIBILITY)` on every object, so the copy
   cannot bind to, or be bound by, a system libffi that Python or
   another package brings into the process.
+- **What the spike added** (2026-12-02, questions 1 and 2), all
+  needed for a clean `R CMD check --as-cran` on every leg:
+  - two local patches: `dlmalloc.c` without null-pointer arithmetic in
+    `TOP_FOOT_SIZE` (clang `-pedantic`), and a `char *` cast in
+    `tramp.c` (`-Wpointer-arith`);
+  - `abort` remapped in the assembly as well as in C: `unix64.S` and
+    `win64.S` call it from their jump tables, so the `#define` sits
+    outside `fficonfig.h`'s `LIBFFI_ASM` guard;
+  - `java_raw_api.c` not vendored (deprecated, warns, unused);
+  - assembly compiled with the preprocessor flags and PIC only, never
+    `CFLAGS`, whose `-pedantic` rejects libffi's macros; an explicit
+    rule per `.S` file, since R has no suffix rule for it; and
+    `all: $(SHLIB)` first, or make builds only the first rule's object;
+  - per-target wrapper files that compile each target's sources only on
+    that target, so one `OBJECTS` list serves every platform; the
+    assembly wrappers under a subdirectory of `src/`, because R CMD
+    check warns about `.S` files at its top level;
+  - a `.def` file on Windows, where R otherwise exports every symbol of
+    the DLL (67 in the spike).
 - **Elsewhere.** On a CPU outside the two, the package installs, and
   every call raises a `zuffi_error` saying there is no target.
 - **Upkeep.** A security release of libffi means a `zuffi` release.
@@ -604,8 +645,10 @@ bits under MinGW and 64 under MSVC, one reason it stays out of scope.
 
 **`c2mir` on real headers.** `c2mir` searches `/usr/include`, the
 multiarch directory and the macOS command-line tools SDK, and handles
-glibc's `__attribute__`. Whether it preprocesses the glibc, macOS and
-MinGW-w64 headers that `uv.h` pulls in is not known. `zumir`'s own
+glibc's `__attribute__`. The spike found that it preprocesses the glibc
+and macOS headers `uv.h` pulls in, with the library's type table equal
+to `cc -E`'s on Linux and one difference on macOS (`__MACH__`, §4.3),
+and that it cannot preprocess MinGW-w64's `<windows.h>` (§4.3). `zumir`'s own
 test corpus fails on aarch64 for `signed char` conversions and, on
 macOS arm64, for structs passed through varargs; neither touches
 preprocessing.
@@ -619,14 +662,12 @@ format is documented as internal.
 **Not verified in this review:**
 
 - that the name is free on CRAN;
-- that libffi builds from `Makevars` rules alone under Rtools, and that
-  R's build handles its assembly files without a `configure` step;
-- that closures can be allocated inside R as CRAN's macOS checks run
-  it, inside R.app and RStudio, and on a Linux host that enforces
-  SELinux or mounts `/tmp` without execute permission;
-- that libffi's `__int128` support, present on x86-64 and aarch64 since
-  3.6.0, covers the Windows x86-64 calling convention;
-- that every r-actions leg has cargo for the fixture crate;
+- that closures can be allocated on a Linux host that enforces
+  SELinux (the spike verified R.app, RStudio, macOS without `allow-jit`
+  and `/tmp` mounted noexec);
+- that CRAN's own machines have cargo; the spike found it on every
+  GitHub-hosted runner and on none of the r-devel containers, so the
+  tests that need it skip without it;
 - that UniFFI's embedded metadata describes UDL-defined interfaces
   completely (§13);
 - that `zuint` and `zumir` will be on CRAN when `zuffi` is submitted;
@@ -686,7 +727,7 @@ zuffi_info()                            # libffi version, target, closures,
 | `int8_t` … `int32_t`, `int`, `short`, `char` (as integer) | integer in range, no `NA` | integer |
 | `uint8_t`, `uint16_t` | integer in range | integer |
 | `uint32_t`, `int64_t`, `uint64_t`, `long`, `size_t` | integer or double that is a whole number in range; `zuint` types | double if exact, else error; a `zuint` type from a handle opened with `int64 = "zuint"` (D5) |
-| `__int128`, `unsigned __int128` | `zuint` only | `zuint` only; by value only where libffi supports it (§4.9) |
+| `__int128`, `unsigned __int128` | `zuint` only | `zuint` only; by value refused on Windows, where libffi has no 128-bit support for its `X86_WIN64` target (spike, question 7) |
 | `float` | double, rounded to nearest; error if a finite value overflows | double |
 | `double` | double; `NA_real_` crosses as the NaN it is | double |
 | `long double` | not by value in v0.1.0 | not by value in v0.1.0 |
@@ -960,7 +1001,8 @@ decides it and the maintainer may overturn it.
   headers. The first draft walked `c2mir`'s declarations instead; §4.3
   says why that cannot work. The costs: `zuffi` owns a full C
   declaration parser, and `zumir` must add a function that its "no
-  file is read" build does not allow today.
+  file is read" build does not allow today. Revised 2026-12-02 after
+  the spike: Windows uses the system compiler only (D15).
 - **D3 (C), revised in review.** libffi 3.8.2 or later is vendored on
   every platform, Windows included, so that every leg runs the same
   version and its tests. It is built from checked-in configuration
@@ -1009,6 +1051,23 @@ decides it and the maintainer may overturn it.
 - **D14 (C).** The Rust path is built before callbacks and headers.
   v0.1.0 carries all three layers, with `ffi_include()` using whichever
   preprocessors exist at release; no stage waits for another package.
+- **D15 (M), 2026-12-02.** The spike's decision. Its seven answers are
+  in [`RESULTS.md`](https://github.com/pedrobtz/zuffispike/blob/main/RESULTS.md)
+  in `pedrobtz/zuffispike`, each with a CI run per leg. `zuffi` is
+  built as designed, with these changes:
+  - libffi is vendored and built with no `configure` (questions 1, 2),
+    with the build findings of §4.8;
+  - callbacks ship on every platform (question 3);
+  - `ffi_include()` uses `c2mir` on Linux and macOS, with `__GNUC__`
+    defined and the packed check widened to `aligned`, and the system
+    compiler only on Windows, so a header that reaches `<windows.h>`
+    needs Rtools there (question 4, §4.3, Q7);
+  - the Rust path stays: UniFFI 0.33 was called by hand through libffi
+    on every leg with cargo, Windows included (question 5);
+  - plain `ffi_call()` meets §9's first two rows on every leg; libffi's
+    call plans only help on SysV x86-64 and may be used everywhere
+    (question 6);
+  - `__int128` by value is refused on Windows (question 7, §6).
 
 ## 13. Later versions, in the order they are expected
 
@@ -1158,13 +1217,15 @@ Each item says why it is worth doing and what it costs.
   reuse its type table and conversions? Nothing needs it yet.
 - **Q5.** Is v0.1.0 a CRAN submission? The board's `CRAN intent`
   decides; this RFC assumes `Planned`, with the spike's second and third
-  questions as the gate.
+  questions as the gate. *Gate passed 2026-12-02: both questions
+  answered yes on every leg (D15).*
 - **Q6.** Is a linear `NA` scan of every integer vector passed as a
   buffer the right price for D5, or should a parameter be allowed to
   declare that `INT_MIN` is data?
 - **Q7.** Should `ffi_include()` define `__GNUC__` when it runs
   `c2mir`, so that headers keep their `packed` attributes, at the risk
-  of GNU extensions `c2mir` cannot preprocess? The spike measures both.
+  of GNU extensions `c2mir` cannot preprocess? *Answered 2026-12-02:
+  yes (§4.3, D15).*
 - **Q8.** How should UniFFI timestamps and durations arrive: as a list
   of seconds and nanoseconds, which is exact, or as `POSIXct` and
   `difftime` with an error when nanoseconds would be lost?

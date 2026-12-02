@@ -16,7 +16,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 
 | Stage | Title | CI | Issue | Pull request | Done |
 | --- | --- | --- | --- | --- | --- |
-| 0 | [Spike](#stage-0--spike) | n/a | [#2](https://github.com/pedrobtz/zuffi/issues/2) | | |
+| 0 | [Spike](#stage-0--spike) | n/a | [#2](https://github.com/pedrobtz/zuffi/issues/2) | | 2026-12-02 |
 | 1 | [Package identity](#stage-1--package-identity) | quick | [#3](https://github.com/pedrobtz/zuffi/issues/3) | | |
 | 2 | [Vendored libffi and scalar calls](#stage-2--vendored-libffi-and-scalar-calls) | full | [#4](https://github.com/pedrobtz/zuffi/issues/4) | | |
 | 3 | [Pointers, structs and ownership](#stage-3--pointers-structs-and-ownership) | full | [#5](https://github.com/pedrobtz/zuffi/issues/5) | | |
@@ -69,6 +69,13 @@ package `pedrobtz/zuffispike` on the r-actions legs.
 
 **Goal.** Decide whether `zuffi` is built as designed, by answering the
 seven questions below on every leg.
+
+**Outcome (2026-12-02).** All seven answered in
+[`RESULTS.md`](https://github.com/pedrobtz/zuffispike/blob/main/RESULTS.md),
+each with CI runs per leg. Rows "all seven pass" and "7 fails on a leg"
+(Windows) apply in full, and row 4 in part: `c2mir` fails only on
+Windows, for headers that reach `<windows.h>`. Recorded as design D15;
+Stages 2, 5 and 8 carry the findings.
 
 **Work.**
 
@@ -201,6 +208,12 @@ functions in a library it opened, exactly or with an error.
   `tools/vendor.sh`, which records the version, file list and patches;
   `Makevars` and `Makevars.win` with explicit rules; `abort` remapped;
   `$(C_VISIBILITY)` on every object; the CPU-without-a-target error.
+  Start from the spike's `tools/vendor.sh`, `tools/patches/`, generated
+  `fficonfig.h`, target wrappers and `Makevars`, with the build findings
+  of design §4.8: the two patches, `abort` remapped in C and assembly,
+  no `java_raw_api.c`, assembly with preprocessor flags only and no `.S`
+  file at the top of `src/`, `all: $(SHLIB)` first, and a Windows
+  `.def` exporting only the registration entry.
 - The fixture library: C sources under `src/` built into a second
   shared object at install time, each function also a `.Call` entry
   point; and the build-time layout table (used from Stage 3).
@@ -237,8 +250,9 @@ functions in a library it opened, exactly or with an error.
 - libffi's call programs: their own expected output, in
   `tools/ci/libffi-tests.sh`.
 - Hidden symbols: `nm` on the built object shows only the
-  registration entry and no `abort`, `exit` or standard-stream symbol,
-  in `tests/testthat/test-symbols.R` (skipped on CRAN).
+  registration entry and no `abort`, `exit` or standard-stream symbol;
+  on Windows `objdump -p` shows one export, in
+  `tests/testthat/test-symbols.R` (skipped on CRAN).
 
 **Exit criteria.**
 
@@ -399,6 +413,13 @@ written by hand, with every value of design §7.3 crossing exactly.
   built with cargo by a Linux job and by steps of
   `tools/ci/platform.sh`; its bindings written by hand.
 - `zuffi_info()` gains the UniFFI contract version.
+- From the spike (question 5): the fixture crate and its `Cargo.lock`
+  pinned to versions that build on rustc 1.88; UniFFI 0.33's contract
+  version is 33; an MSVC-built crate loads into Rtools' R; a lowered
+  buffer is copied into R and freed before anything can jump; `NA` is
+  refused for every integer argument, since `NA_integer_` is
+  `INT32_MIN`; Rust's panic hook prints to stderr before UniFFI catches
+  the panic, so the condition must carry the message.
 - `.agents/assurance.md`: the "UniFFI wire format" boundary (read and
   emitted), the UniFFI object, and the 32-bit length limit.
 
@@ -539,11 +560,13 @@ fuzzed parser; header differences between platforms are fixed here if
 
 - `ffi_include()` with `preprocessor = "auto"` and `"cc"` (`R CMD
   config CC`), `include`, `defines` and `annotate`; the constants
-  probe; the in-memory cache.
-- The `c2mir` route through `zumir`, with the packed-struct check of
-  design §4.3, only if a released `zumir` has the function design §4.3
-  asks for; otherwise it waits (see After 0.1.0) and `"auto"` names
-  both preprocessors in its error.
+  probe; the in-memory cache. On Windows `"auto"` is the system
+  compiler only, and without Rtools the error says so (D15).
+- The `c2mir` route through `zumir` on Linux and macOS, with
+  `__GNUC__` defined and the packed-struct check of design §4.3
+  (`packed`, `aligned`, `pragma pack`), only if a released `zumir` has
+  the function design §4.3 asks for; otherwise it waits (see After
+  0.1.0) and `"auto"` names both preprocessors in its error.
 - `zstd.h`, `sqlite3.h` and `uv.h` as test fixtures under
   `tests/testthat/headers/`, with their licences.
 - `zuffi_info()` gains the preprocessors found.
@@ -553,7 +576,11 @@ fuzzed parser; header differences between platforms are fixed here if
 
 - The three headers: struct sizes and offsets against the compiler's,
   and, where `zumir` offers it, the `c2mir` type table against the
-  `cc -E` one, in `test-include.R` (skipped on CRAN).
+  `cc -E` one, in `test-include.R` (skipped on CRAN). The spike's
+  `R/q4.R` comparison is the starting point.
+- The packed check: a header with `#pragma pack`, one with `packed`
+  and one with `aligned` behind `__GNUC__`, each raising the error
+  under `c2mir` and laid out right under `cc`, in `test-include.R`.
 - Annotations: `ZSTD_compress` with `ffi_out()`/`ffi_in()` round-trips
   through `ZSTD_decompress` where libzstd is installed, in
   `test-include.R`.
@@ -749,6 +776,3 @@ features.
   of integer buffers, or a parameter that declares `INT_MIN` as data.
 - [Q3](design.md#14-open-questions) blocks Stage 6, and its second half
   (more than one contract version) Stage 5.
-- [Q7](design.md#14-open-questions) blocks only Stage 8's `c2mir` route;
-  the spike measures it.
-- [Q5](design.md#14-open-questions) is answered by Stage 0.

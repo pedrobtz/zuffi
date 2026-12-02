@@ -562,14 +562,26 @@ platform's names:
   and glibc's `libc.so` is a linker script that `dlopen()` refuses, as
   `libm.so` often is, so the versioned lookup is the common case, not
   the fallback.
-- **macOS:** `libzstd.dylib`, through `dlopen()`. System libraries live
-  in the dyld shared cache and are found by name though no file exists.
-- **Windows:** `zstd.dll`, then `libzstd.dll`, in the system
-  directories and those given in `path =`.
+- **macOS:** `libzstd.dylib` (`libzstd.<version>.dylib` with
+  `version =`), as a full path in each of the directories of `path =`,
+  `DYLD_LIBRARY_PATH`, `DYLD_FALLBACK_LIBRARY_PATH`, then
+  `/usr/local/lib` and `/usr/lib`. System libraries live in the dyld
+  shared cache and open by those paths though no file exists.
+- **Windows:** `zstd.dll`, then `libzstd.dll` (`zstd-<version>.dll`
+  and `libzstd-<version>.dll` with `version =`), in the directories
+  given in `path =`, then the system directories
+  (`LOAD_LIBRARY_SEARCH_DEFAULT_DIRS`).
 
 The working directory is never searched. The handle records the path
 that was opened and prints it, so a stem never hides which file
 answered.
+
+Decided 2026-12-02 (Stage 2, #4): `version =` names files on macOS and
+Windows too, so one call pins a version on every platform; and zuffi
+resolves dyld's directories itself and hands `dlopen()` full paths,
+because a leaf name lets dyld fall back to the working directory.
+R itself sets `DYLD_FALLBACK_LIBRARY_PATH`, so dyld's default
+directories are appended rather than left to its fallback.
 
 `ffi_close()` is explicit and refuses while an owned pointer or a
 callback of that library is alive. The collector never unloads a
@@ -621,6 +633,13 @@ crashes at collection and at exit (its D31).
     check warns about `.S` files at its top level;
   - a `.def` file on Windows, where R otherwise exports every symbol of
     the DLL (67 in the spike).
+- **Layout** (Stage 2, 2026-12-02): the vendored files in
+  `src/vendor/libffi`, the generated headers in
+  `src/vendor/libffi-config` (`zuffi_target.h` picks the target from
+  compiler macros, or none), one wrapper per vendored source in
+  `src/ffi/`, and `src/vendor/PROVENANCE`. The test fixture is a second
+  shared object that `src/install.libs.R` installs in `fixture/`, not
+  `libs/`, where R CMD check would ask it to register routines.
 - **Elsewhere.** On a CPU outside the two, the package installs, and
   every call raises a `zuffi_error` saying there is no target.
 - **Upkeep.** A security release of libffi means a `zuffi` release.

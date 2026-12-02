@@ -271,6 +271,8 @@ functions in a library it opened, exactly or with an error.
   step-20 gctorture run green on its last commit.
 - libffi's call programs pass on every leg.
 
+**Deviation (2026-12-02).** The fixture library installs to `fixture/` instead of `libs/`: R CMD check reads every object in `libs/` as an R package library and gives a NOTE that `zuffi_fixture` registers no routines, which a library with no R in it has no reason to do (`src/install.libs.R`).
+
 **CI (2026-12-02).** Merged on local checks during a GitHub Actions outage; the full set and step-20 gctorture run first in Stage 11 (Full CI).
 
 **Design.** [§4.1](design.md#41-the-call-path),

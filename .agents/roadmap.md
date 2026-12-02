@@ -271,6 +271,8 @@ functions in a library it opened, exactly or with an error.
   step-20 gctorture run green on its last commit.
 - libffi's call programs pass on every leg.
 
+**CI (2026-12-02).** Merged on local checks during a GitHub Actions outage; the full set and step-20 gctorture run first in Stage 11 (Full CI).
+
 **Design.** [§4.1](design.md#41-the-call-path),
 [§4.6](design.md#46-errors-and-interrupts),
 [§4.7](design.md#47-finding-and-loading-libraries),

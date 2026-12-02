@@ -1,5 +1,5 @@
 # Changelog
 
-## zuffi (development version)
+## zuffi 0.0.0.9000
 
 - Initial CRAN submission.

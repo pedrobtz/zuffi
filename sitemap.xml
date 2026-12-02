@@ -1,6 +1,5 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>https://pedrobtz.github.io/zuffi/404.html</loc></url>
-<url><loc>https://pedrobtz.github.io/zuffi/CLAUDE.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zuffi/LICENSE-text.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zuffi/LICENSE.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zuffi/articles/index.html</loc></url>
@@ -9,5 +8,6 @@
 <url><loc>https://pedrobtz.github.io/zuffi/index.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zuffi/news/index.html</loc></url>
 <url><loc>https://pedrobtz.github.io/zuffi/reference/index.html</loc></url>
+<url><loc>https://pedrobtz.github.io/zuffi/reference/zuffi-package.html</loc></url>
 </urlset>
 

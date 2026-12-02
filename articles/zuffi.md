@@ -24,7 +24,6 @@ library handle.
 
 ``` r
 
-# Open: Is the ffi_ prefix worth the clash with RSimpleFFI, or should the prefix be zf_?
 ffi_cdef(lib, "double cos(double);")
 lib$cos(0) # 1
 ffi_functions(lib)

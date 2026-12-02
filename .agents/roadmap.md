@@ -17,7 +17,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | Stage | Title | CI | Issue | Pull request | Done |
 | --- | --- | --- | --- | --- | --- |
 | 0 | [Spike](#stage-0--spike) | n/a | [#2](https://github.com/pedrobtz/zuffi/issues/2) | [#20](https://github.com/pedrobtz/zuffi/pull/20) | 2026-12-02 |
-| 1 | [Package identity](#stage-1--package-identity) | quick | [#3](https://github.com/pedrobtz/zuffi/issues/3) | | |
+| 1 | [Package identity](#stage-1--package-identity) | quick | [#3](https://github.com/pedrobtz/zuffi/issues/3) | | 2026-12-02 |
 | 2 | [Vendored libffi and scalar calls](#stage-2--vendored-libffi-and-scalar-calls) | full | [#4](https://github.com/pedrobtz/zuffi/issues/4) | | |
 | 3 | [Pointers, structs and ownership](#stage-3--pointers-structs-and-ownership) | full | [#5](https://github.com/pedrobtz/zuffi/issues/5) | | |
 | 4 | [Declaration parser](#stage-4--declaration-parser) | full | [#6](https://github.com/pedrobtz/zuffi/issues/6) | | |
@@ -188,6 +188,13 @@ portfolio's CI and assurance wiring, and no libffi yet.
 - `test-load.R` exists and was seen to fail with the package's load
   broken.
 
+**Deviation (2026-12-02).** `sanitizers` moved to Stage 2, as in
+zumir: its UBSan job checks with `nm` that the installed object
+references `__ubsan` symbols, and `R_init_zuffi()` alone gives the
+compiler nothing to instrument (clang with `-fsanitize=undefined`,
+checked locally: no `__ubsan` symbol). `native-checks.yaml` calls the
+other five; `.agents/assurance.md` has `sanitizers` as `gap #4`.
+
 **Design.** [§3](design.md#3-position-in-the-zu-family).
 
 ## Stage 2 — Vendored libffi and scalar calls
@@ -230,6 +237,8 @@ functions in a library it opened, exactly or with an error.
   and `ffi_last_error()`.
 - `zuffi_info()` with the libffi version and target; later stages add
   their fields.
+- `sanitizers` (UBSan and ASan) added to `native-checks.yaml`, moved
+  here from Stage 1 (see its deviation), and its assurance row `done`.
 - `.agents/assurance.md`: the "Calls through libffi" boundary and the
   integer-range limits filled.
 

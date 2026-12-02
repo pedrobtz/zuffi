@@ -21,7 +21,11 @@ exported_symbols <- function(file) {
       return(character())
     }
     # older binutils print "[   0] name", newer "+base[   1]  0000 name"
-    rows <- out[(start + 1):length(out)]
+    # The table ends at the first blank line; the base relocations after it
+    # have "[n]"-like rows of their own.
+    rows <- out[(start[[1]] + 1):length(out)]
+    end <- which(!nzchar(trimws(rows)))
+    if (length(end)) rows <- rows[seq_len(end[[1]] - 1)]
     rows <- rows[grepl("\\[\\s*[0-9]+\\]", rows)]
     return(sub("^.*\\s", "", trimws(rows)))
   }

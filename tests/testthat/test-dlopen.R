@@ -118,12 +118,16 @@ test_that("a pinned version opens that file", {
 })
 
 test_that("the system C math library computes what R's own cos() does", {
-  # Oracle: base R's cos(), which calls the same C library function.
+  # Oracle: base R's cos(), which calls the same C library function, except
+  # on Windows (see below).
   lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
   withr::defer(ffi_close(lib))
   expect_true(nzchar(attr(lib, "path")))
   fx_declare(lib, "cos", "double", c(x = "double"))
-  x <- c(0, 1, -1, pi, 1e10, 0.5, -1e-300)
+  x <- c(0, 1, -1, pi, 0.5, -1e-300)
+  # Not on Windows, where R's cos() is mingw-w64's and ucrt's differs in
+  # the last digits for large arguments.
+  if (.Platform$OS.type != "windows") x <- c(x, 1e10)
   for (v in x) expect_identical(lib$cos(v), cos(v), info = sprintf("%.17g", v))
 })
 

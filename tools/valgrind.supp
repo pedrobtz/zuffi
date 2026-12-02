@@ -1,0 +1,14 @@
+# Valgrind suppressions for native-checks.yaml's valgrind job.
+#
+# cli starts a ticker thread for testthat's progress reporter and never
+# joins it, so glibc's thread-local block for it is "possibly lost" at exit.
+# It is cli's, not zuffi's; zuffi starts no threads.
+{
+   cli-ticker-thread-tls
+   Memcheck:Leak
+   match-leak-kinds: possible
+   fun:calloc
+   ...
+   fun:pthread_create*
+   obj:*/cli/libs/cli.so
+}

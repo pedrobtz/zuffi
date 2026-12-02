@@ -770,9 +770,5 @@ features.
 
 ## Blocking open questions
 
-- [Q1](design.md#14-open-questions) blocks Stage 2: the `ffi_` prefix,
-  or `zf_`, before the first exported name.
-- [Q6](design.md#14-open-questions) blocks Stage 3: the linear `NA` scan
-  of integer buffers, or a parameter that declares `INT_MIN` as data.
 - [Q3](design.md#14-open-questions) blocks Stage 6, and its second half
   (more than one contract version) Stage 5.

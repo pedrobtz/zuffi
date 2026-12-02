@@ -991,7 +991,7 @@ decides it and the maintainer may overturn it.
 
 - **D1 (M), 2026-12-01.** The name is `zuffi`, `zu` and FFI. The R
   prefix is `ffi_`. `RSimpleFFI` also exports `ffi_` names, so the two
-  should not be attached together (Q1).
+  should not be attached together (Q1). Confirmed 2026-12-02.
 - **D2 (C), revised in review.** `ffi_include()` preprocesses and then
   parses with `zuffi`'s own declaration parser. The preprocessor is
   `zumir`'s `c2mir` when `zumir` is installed and offers one, and the
@@ -1203,7 +1203,7 @@ Each item says why it is worth doing and what it costs.
 
 - **Q1.** Is the `ffi_` prefix worth the clash with `RSimpleFFI`, or
   should the prefix be `zf_`? This RFC keeps `ffi_` because it reads as
-  what it does.
+  what it does. *Answered 2026-12-02 by the maintainer: `ffi_` (D1).*
 - **Q2.** Should `ffi_include()` cache parsed headers on disk between
   sessions, keyed by the header's hash? This RFC caches in memory only;
   §13's snapshot may make the question moot.
@@ -1221,7 +1221,9 @@ Each item says why it is worth doing and what it costs.
   answered yes on every leg (D15).*
 - **Q6.** Is a linear `NA` scan of every integer vector passed as a
   buffer the right price for D5, or should a parameter be allowed to
-  declare that `INT_MIN` is data?
+  declare that `INT_MIN` is data? *Answered 2026-12-02 by the
+  maintainer: v0.1.0 always scans, and `NA` is an error. A per-parameter
+  declaration waits until Stage 9's benchmarks show the scan's cost.*
 - **Q7.** Should `ffi_include()` define `__GNUC__` when it runs
   `c2mir`, so that headers keep their `packed` attributes, at the risk
   of GNU extensions `c2mir` cannot preprocess? *Answered 2026-12-02:

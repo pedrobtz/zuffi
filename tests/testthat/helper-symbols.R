@@ -20,9 +20,10 @@ exported_symbols <- function(file) {
     if (!length(start)) {
       return(character())
     }
+    # older binutils print "[   0] name", newer "+base[   1]  0000 name"
     rows <- out[(start + 1):length(out)]
-    rows <- rows[grepl("^\\s*\\[\\s*[0-9]+\\]", rows)]
-    return(sub("^\\s*\\[\\s*[0-9]+\\]\\s*", "", rows))
+    rows <- rows[grepl("\\[\\s*[0-9]+\\]", rows)]
+    return(sub("^.*\\s", "", trimws(rows)))
   }
   args <- if (Sys.info()[["sysname"]] == "Darwin") c("-gU", "-j") else c("-D", "--defined-only")
   out <- tool_lines("nm", c(args, shQuote(file)))
@@ -37,4 +38,13 @@ undefined_symbols <- function(file) {
   out <- sub("@.*$", "", out)
   if (Sys.info()[["sysname"]] == "Darwin") out <- sub("^_", "", out)
   out[nzchar(out)]
+}
+
+# TRUE when the object carries a coverage runtime (gcov or LLVM's profile
+# runtime): it then exports that runtime's symbols and links the console
+# streams and exit() on its own account, not zuffi's.
+coverage_instrumented <- function(file) {
+  args <- if (.Platform$OS.type == "windows") c("-t", shQuote(file)) else shQuote(file)
+  out <- tool_lines(if (.Platform$OS.type == "windows") "objdump" else "nm", args)
+  any(grepl("__gcov_|__llvm_profile_", out))
 }

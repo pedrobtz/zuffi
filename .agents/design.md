@@ -610,7 +610,11 @@ crashes at collection and at exit (its D31).
 - **No abort.** libffi's x86-64 and aarch64 sources call `abort()` on
   paths they consider unreachable, and R CMD check reports the symbol.
   The vendored objects are compiled with `abort` mapped to a `zuffi`
-  function that raises an R error.
+  function that raises an R error. dlmalloc's `malloc_stats()`, which
+  prints to `stderr`, is compiled out (`NO_MALLOC_STATS` in the
+  `src/ffi/closures.c` wrapper, 2026-12-02): nothing calls it, but gcc
+  at `-O0`, as `pkgload` builds for the gctorture job, keeps the unused
+  static function and links `fprintf` and `stderr`.
 - **Hidden symbols.** `$(C_VISIBILITY)` on every object, so the copy
   cannot bind to, or be bound by, a system libffi that Python or
   another package brings into the process.

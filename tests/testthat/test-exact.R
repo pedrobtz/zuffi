@@ -162,7 +162,10 @@ test_that("128-bit integers take zuint values only, at their limits", {
 test_that("float rounds, and a finite value that overflows it is refused", {
   lib <- fixture_lib()
   fx_declare(lib, "fx_float_mix", "float", c("float", "float"))
-  flt_max <- 3.4028234663852886e38
+  # FLT_MAX by arithmetic, exact in a double: parsing its decimal form goes
+  # through R's own strtod, which is off by an ulp where long double is no
+  # wider than double (arm64 macOS, valgrind).
+  flt_max <- (2 - 2^-23) * 2^127
   expect_identical(lib$fx_float_mix(flt_max / 2, 0), flt_max)
   expect_identical(lib$fx_float_mix(0.1, 0), as.double(.Call(zuffi_test_mix, TRUE, 0.1, 0)))
   expect_identical(lib$fx_float_mix(Inf, 0), Inf)

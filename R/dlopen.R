@@ -164,6 +164,21 @@ os_name <- function() {
   }
 }
 
+# A path made absolute against the working directory, unless it already is
+# absolute on `os`. Only the host's paths go through normalizePath(): on
+# Windows it would give "/usr/lib" a drive letter, and lookup_plan() is
+# tested for every platform on every platform.
+absolute_path <- function(p, os) {
+  abs <- if (os == "windows") {
+    grepl("^([A-Za-z]:[/\\\\]|[/\\\\]{2})", p)
+  } else {
+    startsWith(p, "/")
+  }
+  if (os == "windows") p <- gsub("\\\\", "/", p)
+  p[!abs] <- normalizePath(p[!abs], winslash = "/", mustWork = FALSE)
+  p
+}
+
 # The candidates ffi_dlopen() tries, in order (design §4.7): a data frame of
 # `candidate` and `as_path` (TRUE for a file path, FALSE for a name Windows'
 # loader searches its system directories for). Separate from the opening so
@@ -173,13 +188,13 @@ lookup_plan <- function(name, version, path, os,
                         dirs = loader_dirs(os),
                         exists = file.exists,
                         list = function(d) list.files(d)) {
-  path <- if (length(path)) normalizePath(path, winslash = "/", mustWork = FALSE)
+  path <- if (length(path)) absolute_path(path, os)
   out <- function(candidate, as_path) {
     data.frame(candidate = candidate, as_path = rep(as_path, length(candidate)),
       stringsAsFactors = FALSE)
   }
   if (grepl("[/\\\\]", name)) {
-    return(out(normalizePath(name, winslash = "/", mustWork = FALSE), TRUE))
+    return(out(absolute_path(name, os), TRUE))
   }
   has_ext <- grepl("[.](so([.][0-9]+)*|dylib|dll)$", name)
   if (os == "windows") {

@@ -60,6 +60,14 @@ test_that("Windows: <stem>.dll, then lib<stem>.dll, in `path` and then the syste
 test_that("a name with a path separator is opened as that path", {
   plan <- lookup_plan("/opt/a/libq.so", NULL, NULL, "linux", dirs = "/usr/lib")
   expect_identical(plan$candidate, "/opt/a/libq.so")
+  plan <- lookup_plan("C:\\a\\libq.dll", NULL, NULL, "windows", dirs = character())
+  expect_identical(plan$candidate, "C:/a/libq.dll")
+  # a relative one is made absolute against the working directory
+  dir <- withr::local_tempdir()
+  file.create(file.path(dir, "libq.so"))
+  withr::local_dir(dir)
+  plan <- lookup_plan(file.path(".", "libq.so"), NULL, NULL, os_name(), dirs = character())
+  expect_identical(plan$candidate, normalizePath(file.path(dir, "libq.so"), winslash = "/"))
 })
 
 test_that("the loader's directories are absolute: the working directory is never one", {
@@ -93,7 +101,7 @@ test_that("a stem opens from `path`, and never from the working directory", {
   lib <- ffi_dlopen(stem, path = dir)
   withr::defer(ffi_close(lib))
   expect_identical(normalizePath(attr(lib, "path"), winslash = "/"), where)
-  expect_output(print(lib), where, fixed = TRUE)
+  expect_output(print(lib), attr(lib, "path"), fixed = TRUE)
   fx_declare(lib, "fx_sum3", "int", c("int", "int", "int"))
   expect_identical(lib$fx_sum3(1L, 2L, 3L), 6L)
 })
@@ -116,7 +124,7 @@ test_that("the system C math library computes what R's own cos() does", {
   expect_true(nzchar(attr(lib, "path")))
   fx_declare(lib, "cos", "double", c(x = "double"))
   x <- c(0, 1, -1, pi, 1e10, 0.5, -1e-300)
-  for (v in x) expect_identical(lib$cos(v), cos(v), info = v)
+  for (v in x) expect_identical(lib$cos(v), cos(v), info = sprintf("%.17g", v))
 })
 
 test_that("ffi_dlsym() finds symbols, and refuses missing ones", {

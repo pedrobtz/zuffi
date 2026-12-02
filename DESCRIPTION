@@ -1,9 +1,16 @@
 Package: zuffi
 Title: Call C and Rust Libraries from R Without Glue Code
 Version: 0.0.0.9000
-Authors@R:
+Authors@R: c(
     person("Pedro", "Baltazar", , "pedrobtz@gmail.com",
-           role = c("aut", "cre", "cph"))
+           role = c("aut", "cre", "cph")),
+    person("Anthony", "Green", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("Red Hat, Inc.", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("libffi contributors", role = "cph",
+           comment = "libffi, in src/vendor/libffi; see inst/COPYRIGHTS")
+  )
 Description: Calls functions in shared libraries that were never built for
     'R', with no wrapper code and no compiler on the user's machine.
     Functions are declared from their C declarations, or read from a
@@ -12,6 +19,7 @@ Description: Calls functions in shared libraries that were never built for
     conversion between an 'R' value and a C value is exact or raises an
     error.
 License: MIT + file LICENSE
+Copyright: See inst/COPYRIGHTS.
 URL: https://pedrobtz.github.io/zuffi/, https://github.com/pedrobtz/zuffi
 BugReports: https://github.com/pedrobtz/zuffi/issues
 Encoding: UTF-8
@@ -21,6 +29,10 @@ Config/roxygen2/version: 8.1.1
 Suggests:
     knitr,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr,
+    zuint
 Config/testthat/edition: 3
+Remotes:
+    pedrobtz/zuint
 VignetteBuilder: knitr

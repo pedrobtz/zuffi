@@ -25,5 +25,12 @@ Authors:
   \item Pedro Baltazar \email{pedrobtz@gmail.com} [copyright holder]
 }
 
+Other contributors:
+\itemize{
+  \item Anthony Green (libffi, in src/vendor/libffi) [copyright holder]
+  \item Red Hat, Inc. (libffi, in src/vendor/libffi) [copyright holder]
+  \item libffi contributors (libffi, in src/vendor/libffi; see inst/COPYRIGHTS) [copyright holder]
+}
+
 }
 \keyword{internal}

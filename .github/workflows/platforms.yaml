@@ -1,6 +1,8 @@
 # zuffi's own per-OS checks, one job per runner: tools/ci/platform.sh runs
-# them as steps. It runs nothing yet; Stage 2 adds libffi's own call
-# programs and the symbol checks, and later stages add theirs (roadmap).
+# them as steps (install, symbols, the suite on the installed package,
+# libffi's own call programs, and on Linux a build without libffi). Linux
+# aarch64 is here because no other workflow runs zuffi on it, and it is one
+# of libffi's two targets; Linux x86-64 for the build without libffi.
 on:
   # No `push:`. A pull request already checks its merge with main, so the
   # push after merge would check the same tree again, in every package at
@@ -37,3 +39,5 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/platforms.yml@v1
     with:
       profile: auto
+      os: '["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "windows-latest"]'
+      r-dependencies: true

@@ -32,24 +32,40 @@ RFC 0083. It outranks this file: `CLAUDE.md` orients, the design decides.
 
 ## Current state
 
-Scaffolded 2026-12-02 with `create-pkg.sh`; no functionality yet. The
-roadmap in [.agents/roadmap.md](.agents/roadmap.md) takes it to v0.1.0,
-starting with the go/no-go spike of design §10.1.
+Scaffolded 2026-12-02 with `create-pkg.sh`. The roadmap in
+[.agents/roadmap.md](.agents/roadmap.md) takes it to v0.1.0. Stage 0, the
+spike, passed (design D15); Stage 1 gave the package its identity, CI and
+assurance file. No functionality yet: the shared object holds only its
+registration entry, and libffi arrives in Stage 2.
 
 ## Versions and dependents
 
-`v0.1.0` issue: created by `pkg-roadmap`. Sibling packages that depend on
-this one: none.
+The current version's parent issue is
+[#1](https://github.com/pedrobtz/zuffi/issues/1) (`v0.1.0`). Sibling
+packages that depend on this one: none.
 
 ## Commands
 
-Only the shared commands so far.
+The shared commands, plus:
+
+```sh
+R CMD INSTALL . && Rscript tools/ci-run-tests.R   # the suite as CI runs it
+ZUFFI_TEST_SEED=<n> Rscript tools/ci-run-tests.R  # replay a shuffled order
+sh tools/ci/platform.sh <macos|windows|ubuntu>    # the per-OS checks
+```
+
+`tools/ci-run-tests.R` runs the installed package's tests in its
+namespace, shuffled, with the seed printed. Tests that start a child R
+process (`helper-child.R`) skip under `devtools::load_all()`, where there
+is no installed copy, so run this or `devtools::check()` before claiming
+them green.
 
 ## Architecture
 
 To be written as stages land; see [.agents/design.md](.agents/design.md).
-The scaffold set up a C native layer (`usethis::use_c()`, `src/zuffi.c`,
-registered through `@useDynLib`).
+`src/zuffi.c` holds `R_init_zuffi()`, which registers no routines yet
+and turns dynamic symbol lookup off (`@useDynLib`, `.registration =
+TRUE`).
 
 ## Invariants that are easy to break
 
@@ -74,15 +90,38 @@ Fixed by the design before any code exists:
 
 Conformance suite: none yet. Design §8 names the oracles (the `.Call`
 fixture, compiler-emitted layout tables, libffi's own call and closure
-programs, hand-written UniFFI byte strings). Helpers: none yet. Runtime:
-none yet.
+programs, hand-written UniFFI byte strings). Helpers:
+`tests/testthat/helper-child.R` (`installed_lib()`, `run_child()`: a fresh
+`Rscript` on the installed package). `test-load.R` loads and unloads the
+package in a child. Runtime: seconds.
+
+[.agents/assurance.md](.agents/assurance.md) records how the package meets
+the shared `assurance` rules; nearly every row is a gap naming the stage
+issue that fills it.
 
 ## Continuous integration
 
-Calls the r-actions `r-cmd-check`, `coverage` and `cran-release`
-workflows; `pkgdown.yaml` builds the site. Stage 8 of the design's
-roadmap is marked `full`. A CI script for libffi's own test programs and
-the UniFFI fixture crate (which needs cargo) are planned in design §8.
+Callers of `pedrobtz/r-actions` under `.github/workflows/`:
+
+- `R-CMD-check.yaml`: `r-cmd-check.yml`, `profile: auto`, with the
+  Windows R-devel row (full profile only).
+- `native-checks.yaml`: `valgrind`, `lto`, `rchk`, `analyzers`,
+  `cran-special`. `sanitizers` joins in Stage 2 (#4): its UBSan guard
+  fails on the registration entry alone, which has nothing to instrument.
+- `gctorture.yaml`: the wide step on pull requests under a 10-minute
+  budget; step 20 daily (`43 9 * * *`) and on dispatch. Dispatch it
+  before merging a change to `PROTECT`s, finalisers or handles.
+- `platforms.yaml`: `platforms.yml` running `tools/ci/platform.sh` once
+  per OS; no checks yet. Stage 2 adds libffi's call programs and the
+  symbol checks.
+- `assurance.yaml`: `assurance.yml`, `ungated-jobs: fail`.
+- `coverage.yaml`: `coverage.yml`, `native: true`, pinned to a commit.
+- `pkgdown.yaml` and `cran-release.yaml` (pinned to a commit).
+
+Weekly slot: Saturday 09:00 UTC (`R-CMD-check` :03, `native-checks` :13,
+`platforms` :23, `coverage` :33). Planned: `vendor.yaml` and
+`alloc-failure` (Stages 2 and 10), `fuzz.yaml` (Stage 4), `mutation`
+(Stage 10).
 
 ## Vendored native code
 

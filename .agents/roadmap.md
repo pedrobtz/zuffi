@@ -1,4 +1,754 @@
-# zuffi roadmap
+# zuffi: roadmap
 
-The stages to v0.1.0, each with its exit criteria. Each stage is tracked
-as a sub-issue of the repository's v0.1.0 issue.
+Status: draft 2026-12-02. Implements [design.md](design.md).
+Target: v0.1.0, the first CRAN release.
+Tracking: [v0.1.0 (#1)](https://github.com/pedrobtz/zuffi/issues/1), with one
+sub-issue per stage; [CRAN-submission (#16)](https://github.com/pedrobtz/zuffi/issues/16).
+
+Moved here from the design's §10 on 2026-12-02, with the portfolio's
+identity, assurance and closing stages around it. The design's Stage 0
+(the spike) keeps its number; its Stages 1 to 8 are Stages 2 to 9 here,
+in the same order (D14), and its Stage 8 lost the release, which the
+closing stages carry. The name was checked the same day: CRAN has no
+`zuffi`, current or archived.
+
+## Stages
+
+| Stage | Title | CI | Issue | Pull request | Done |
+| --- | --- | --- | --- | --- | --- |
+| 0 | [Spike](#stage-0--spike) | n/a | [#2](https://github.com/pedrobtz/zuffi/issues/2) | | |
+| 1 | [Package identity](#stage-1--package-identity) | quick | [#3](https://github.com/pedrobtz/zuffi/issues/3) | | |
+| 2 | [Vendored libffi and scalar calls](#stage-2--vendored-libffi-and-scalar-calls) | full | [#4](https://github.com/pedrobtz/zuffi/issues/4) | | |
+| 3 | [Pointers, structs and ownership](#stage-3--pointers-structs-and-ownership) | full | [#5](https://github.com/pedrobtz/zuffi/issues/5) | | |
+| 4 | [Declaration parser](#stage-4--declaration-parser) | full | [#6](https://github.com/pedrobtz/zuffi/issues/6) | | |
+| 5 | [UniFFI runtime](#stage-5--uniffi-runtime) | full | [#7](https://github.com/pedrobtz/zuffi/issues/7) | | |
+| 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | | |
+| 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | | |
+| 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | | |
+| 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | |
+| 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | | |
+| 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | | |
+| 12 | [v0.1.0 readiness](#stage-12--v010-readiness) | full | [#14](https://github.com/pedrobtz/zuffi/issues/14) | | |
+| 13 | [Review](#stage-13--review) | full | [#15](https://github.com/pedrobtz/zuffi/issues/15) | | |
+
+Oracles, chosen here for every boundary:
+
+- **Calls through libffi**: the same fixture function called through a
+  `.Call` entry point; and, for the ABI, a checksum each callee folds
+  its arguments into, compared with the checksum from the leg's
+  compiler calling the function directly (design §8).
+- **Struct layout**: a `sizeof`/`offsetof` table the leg's compiler
+  emits at build time.
+- **libffi itself**: its `libffi.call` and `libffi.closures` programs,
+  compiled against the vendored objects by a CI script outside R CMD
+  check.
+- **C declaration text**: a round trip (declarations printed from the
+  type table parse back to the same table), and the compiler's layout
+  table for every fixture declaration.
+- **Headers**: the type table from `cc -E` output against the one from
+  `c2mir` output on the same leg, where both exist, and the compiler's
+  sizes and offsets for every struct.
+- **UniFFI wire format**: byte strings written by hand from UniFFI's
+  format table, through a mock scaffolding in the C fixture; and a
+  UniFFI 0.33 fixture crate built with cargo, whose Rust side checks
+  what it received.
+- **Strings**: `validUTF8()` and `iconv()` on the same bytes.
+- **Callbacks**: `qsort`'s result against `order()`; the library's
+  frames returned from normally before the condition reaches its
+  handler, recorded by the fixture.
+- **Ownership**: the fixture's own allocation counter, and RSS flat
+  across 10⁵ calls.
+
+## Stage 0 — Spike
+
+**Issue.** [#2](https://github.com/pedrobtz/zuffi/issues/2), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** n/a: built and run outside this repository, in a throwaway
+package `pedrobtz/zuffispike` on the r-actions legs.
+
+**Goal.** Decide whether `zuffi` is built as designed, by answering the
+seven questions below on every leg.
+
+**Work.**
+
+1. **libffi from `Makevars`.** Does libffi 3.8.2, assembly files
+   included, build from checked-in configuration headers and explicit
+   rules, with Rtools' gcc on x86-64 Windows, clang on both macOS
+   targets, and the r-devel gcc and clang containers? And on Windows
+   on ARM, if r-actions has that leg?
+2. **CRAN's checks.** Does that package pass `R CMD check --as-cran`
+   with no note, once `abort` is remapped and symbols are hidden?
+3. **Closures.** Does `ffi_closure_alloc()` succeed in R on every leg,
+   and in the settings design §4.9 lists as unverified? Which mechanism
+   does each target's build select?
+4. **A preprocessor.** With upstream `c2mir` built with file includes
+   on, since `zumir`'s copy has them off: does preprocess-only mode get
+   through `sqlite3.h`, `zstd.h` and `uv.h` on each leg, and does a
+   prototype declaration parser produce the same type table from its
+   output as from `cc -E`? How often does the packed-struct check of
+   design §4.3 fire? Measure Q7 both ways.
+5. **UniFFI from R.** Call one function of a UniFFI 0.33 fixture crate
+   by hand through libffi, passing and freeing a `RustBuffer` by value
+   and reading a `RustCallStatus`, on Linux, macOS and Windows. Does
+   every leg have cargo?
+6. **Call overhead.** Measure design §9's first two rows, with
+   `ffi_call()` and with libffi's call plans.
+7. **`__int128`.** Does a by-value `__int128` round-trip on each leg?
+
+<!-- markdownlint-disable MD013 -->
+| Outcome | Decision |
+| --- | --- |
+| all seven pass | build `zuffi` as designed |
+| 1 fails on Windows only | link the libffi in Rtools there, as RSimpleFFI does, if it is 3.8.2 or later; otherwise patch |
+| 1 fails elsewhere | run libffi's `configure` at install time, and accept a `configure` script |
+| 2 fails | stop, or publish outside CRAN; decide with the board's `CRAN intent` |
+| 3 fails on a leg | ship without callbacks on that platform, and say so in `zuffi_info()` |
+| 4 fails for `c2mir` | `ffi_include()` ships with the system preprocessor only; `zumir` is not asked for anything |
+| 5 fails | ship layers 1 and 2; the Rust path becomes its own RFC, and Stages 5 and 6 leave this roadmap |
+| 7 fails on a leg | `__int128` by value is refused there |
+<!-- markdownlint-enable MD013 -->
+
+**Tests.**
+
+- Each question: the spike's CI run on every leg, linked from its
+  `RESULTS.md`.
+
+**Exit criteria.**
+
+- `RESULTS.md` in the spike repository answers all seven questions,
+  each with a CI run link per leg.
+- The decision taken from the table is recorded in design §12, the
+  design sections it changes are updated, and this roadmap is revised
+  if a row other than the first applies.
+- Q5 has an answer (the board's `CRAN intent`), from questions 2 and 3.
+
+**Design.** [§4.8](design.md#48-vendoring-libffi),
+[§4.9](design.md#49-limits-risks-and-what-was-not-verified),
+[§9](design.md#9-performance-targets), [§10](design.md#10-roadmap).
+
+## Stage 1 — Package identity
+
+**Issue.** [#3](https://github.com/pedrobtz/zuffi/issues/3), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `quick`.
+
+**Goal.** The repository is a real, checked package with the
+portfolio's CI and assurance wiring, and no libffi yet.
+
+**Work.**
+
+- `DESCRIPTION`: Title, Description, `Authors@R` (`aut`, `cre`, `cph`),
+  `Language: en-GB`, MIT licence, `Version: 0.0.0.9000`; libffi's
+  copyright holders as `cph` arrive with Stage 2.
+- `.Rbuildignore` with the entries the shared `r-package.md` rules list
+  (pkg-init has added them).
+- `R-CMD-check.yaml` calling r-actions `r-cmd-check.yml@v1` with
+  `profile: auto` and the Windows R-devel runner row, and a free weekly
+  `schedule:` slot.
+- `native-checks.yaml` calling sanitizers, valgrind, rchk, analyzers,
+  lto and cran-special; `gctorture.yaml` as its own caller. If a check's
+  guard fails on the scaffold's registration-only C, as `sanitizers` did
+  in zumir, it moves to Stage 2 and this roadmap records the deviation.
+- `platforms.yaml` calling `platforms.yml@v1` with `tools/ci/platform.sh`,
+  which runs nothing yet.
+- `.agents/assurance.md` from `templates/assurance.md`, with the kinds
+  `compiled`, `untrusted-input` (declaration text, headers, and bytes a
+  library returns), `spec` (the C ABI through libffi, C declarations,
+  UniFFI's wire format), `lifecycle` (library handles, `zuffi_ptr`,
+  callbacks, UniFFI objects) and `emits` (`RustBuffer`s the crate
+  reads). Each boundary, object and limit row starts as
+  `gap #<issue of the stage that fills it>`. The `assurance.yml` caller
+  with `ungated-jobs: fail`.
+- The test runner: `tools/ci-run-tests.R`, shuffled with its seed
+  printed, with coverage.
+- `CLAUDE.md` (written by pkg-init) brought up to date with the
+  workflows.
+
+**Tests.**
+
+- The package loads and unloads cleanly: `library()` then
+  `unloadNamespace()` in a fresh session, in `tests/testthat/test-load.R`,
+  replacing the scaffold's placeholder test.
+
+**Exit criteria.**
+
+- R CMD check passes on the quick profile, with 0 warnings and 0 notes
+  apart from "New submission".
+- A quick-profile pull request run finishes in under five minutes.
+- `assurance.yml` passes on the new file.
+- `test-load.R` exists and was seen to fail with the package's load
+  broken.
+
+**Design.** [§3](design.md#3-position-in-the-zu-family).
+
+## Stage 2 — Vendored libffi and scalar calls
+
+**Issue.** [#4](https://github.com/pedrobtz/zuffi/issues/4), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `full — first compiled code and a vendored library: sanitizers,
+valgrind, rchk and every platform leg must see libffi before anything is
+built on it; plus a dispatched step-20 gctorture run.`
+
+**Goal.** libffi is vendored as the spike decided, and R calls scalar C
+functions in a library it opened, exactly or with an error.
+
+**Work.**
+
+- libffi 3.8.2 or later under `src/vendor/libffi`, through
+  `tools/vendor.sh`, which records the version, file list and patches;
+  `Makevars` and `Makevars.win` with explicit rules; `abort` remapped;
+  `$(C_VISIBILITY)` on every object; the CPU-without-a-target error.
+- The fixture library: C sources under `src/` built into a second
+  shared object at install time, each function also a `.Call` entry
+  point; and the build-time layout table (used from Stage 3).
+- `tools/ci/libffi-tests.sh`: libffi's `libffi.call` programs against
+  the vendored objects, run on Linux and as a step of
+  `tools/ci/platform.sh` on macOS and Windows.
+- `ffi_dlopen()` with the name lookup of design §4.7, `ffi_dlsym()`,
+  `ffi_close()`, and the handle's `int64 =` setting.
+- An unexported declaration entry that takes the parsed form of a
+  signature (return and argument type names). Stage 4's parser
+  produces the same form.
+- The call path of design §4.1 for scalars, variadic calls with
+  `ffi_arg()`, `errno` and `GetLastError()` capture with `ffi_errno()`
+  and `ffi_last_error()`.
+- `zuffi_info()` with the libffi version and target; later stages add
+  their fields.
+- `.agents/assurance.md`: the "Calls through libffi" boundary and the
+  integer-range limits filled.
+
+**Tests.**
+
+- Every scalar row of design §6, both directions: the `.Call` entry
+  point on the same input, in `tests/testthat/test-scalars.R`.
+- Exactness: every integer type at its limits, both sides of 2^53,
+  `NA`, and both `int64` settings, each lossy input raising a classed
+  `zuffi_error` and returning nothing, in `test-exact.R`.
+- Variadic calls: `snprintf` in the fixture with typed `long`,
+  `double` and `const char *` arguments against `sprintf()` in R; an
+  untyped variadic argument refused, in `test-variadic.R`.
+- `errno`: a fixture function that sets it, read back with
+  `ffi_errno()`, in `test-errno.R`.
+- Name lookup: stems resolved per platform, and the path the handle
+  prints is the file opened, in `test-dlopen.R`.
+- libffi's call programs: their own expected output, in
+  `tools/ci/libffi-tests.sh`.
+- Hidden symbols: `nm` on the built object shows only the
+  registration entry and no `abort`, `exit` or standard-stream symbol,
+  in `tests/testthat/test-symbols.R` (skipped on CRAN).
+
+**Exit criteria.**
+
+- Every `**Tests.**` line exists, compares against its oracle, and was
+  seen to fail.
+- A full-profile run green on the pull request, and a dispatched
+  step-20 gctorture run green on its last commit.
+- libffi's call programs pass on every leg.
+
+**Design.** [§4.1](design.md#41-the-call-path),
+[§4.6](design.md#46-errors-and-interrupts),
+[§4.7](design.md#47-finding-and-loading-libraries),
+[§4.8](design.md#48-vendoring-libffi), [§6](design.md#6-types), D3, D5.
+
+## Stage 3 — Pointers, structs and ownership
+
+**Issue.** [#5](https://github.com/pedrobtz/zuffi/issues/5), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `full — external pointers with finalisers, and structs passed by
+value, whose ABI differs per platform leg; valgrind, ASan and a
+dispatched step-20 gctorture run before anything builds on them.`
+
+**Goal.** Pointers, buffers and structs cross in both directions, and
+who frees what is decided and checked.
+
+**Work.**
+
+- `zuffi_ptr` with type tag, size and ownership mark; `ffi_new()`,
+  `ffi_cast()`, `ffi_string()`, `ffi_own()`, `ffi_free()`.
+- The layout engine: structs (with `packed` and `aligned`), unions,
+  fixed arrays, nested structs; `ffi_sizeof()` and `ffi_offsetof()`.
+- Structs by value as arguments and results; unions and packed structs
+  refused by value.
+- Vectors as buffers: `const T *` by address; `ffi_in()`, `ffi_out()`,
+  `ffi_inout()` and `ffi_owned()` on the unexported declaration entry.
+- The guards of design §4.4: type tags, cleared freed pointers, bounds,
+  library reachability (D11) and `ffi_close()` refusing, fork, exit.
+- The ABI checksum generator in `tools/`, its generated fixture
+  functions checked in.
+- `.agents/assurance.md`: the "Struct layout" boundary, the
+  `zuffi_ptr` and library-handle objects, and the pointer-bounds limit.
+
+**Tests.**
+
+- ABI: generated signatures past the register count, mixing integers,
+  doubles and by-value structs of every size class; the callee's
+  checksum against the compiler's direct call, in `test-abi.R`.
+- Layout: `ffi_sizeof()` and `ffi_offsetof()` for every fixture struct
+  against the build-time table, in `test-layout.R`.
+- Buffers: `const double *` and `const int *` passed with no copy (the
+  fixture reports the address it saw), `NA` in an integer buffer
+  refused, an `ffi_out()` buffer filled by the fixture, in
+  `test-buffers.R`.
+- `zuffi_ptr` sequences: use after `ffi_free()`, a wrong type tag,
+  reads past a known size, `ffi_close()` under a live pointer, each an
+  R error, in `test-ownership.R`.
+- Ownership: 10⁵ allocate, own and drop calls against the fixture's
+  allocation counter and flat RSS; a forked child frees nothing, in
+  `test-ownership.R`.
+- Strings: `ffi_string()` on UTF-8, Latin-1 and invalid bytes against
+  `validUTF8()` and `iconv()`, in `test-strings.R`.
+
+**Exit criteria.**
+
+- Every `**Tests.**` line exists, compares against its oracle, and was
+  seen to fail.
+- A full-profile run green on the pull request, and a dispatched
+  step-20 gctorture run green on its last commit.
+
+**Design.** [§4.1](design.md#41-the-call-path),
+[§4.4](design.md#44-memory-and-ownership), [§6](design.md#6-types), D11.
+
+## Stage 4 — Declaration parser
+
+**Issue.** [#6](https://github.com/pedrobtz/zuffi/issues/6), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `full — a parser of untrusted text in C: ASan, valgrind and the
+fuzz harness must be clean before the UniFFI bindings and ffi_include()
+feed it.`
+
+**Goal.** Every fixture function and type is declared from C text with
+`ffi_cdef()`, and the unexported entry of Stage 2 is reached only
+through the parser.
+
+**Work.**
+
+- `ffi_cdef()`: functions, `struct`, `union`, `enum`, `typedef`,
+  declarators of any depth, `#define` constants, integer constant
+  expressions with `sizeof` and casts; the extensions design §4.2
+  honours, ignores and skips; a per-handle type table and a parsed-type
+  cache.
+- Incomplete types and functions with a reason (D12);
+  `ffi_functions()`.
+- `zuffi_enum` results, printed by name.
+- Errors with line and column.
+- The parser built without R headers, so a fuzz target and C tests can
+  link it alone; `fuzz.yaml` calling r-actions `fuzz.yml` with a
+  `reach-floor`.
+- `.agents/assurance.md`: the "C declaration text" boundary, and the
+  `fuzz` and `fuzz-reach` checks.
+
+**Tests.**
+
+- The whole fixture declared by text: every Stage 2 and 3 test passes
+  through `ffi_cdef()` instead of the unexported entry.
+- Round trip: declarations printed from the type table parse back to
+  the same table, over the fixture and the fuzz corpus, in
+  `test-cdef.R` and the fuzz harness.
+- Layout of parsed declarations, `packed`, `aligned`, `#pragma pack`
+  included: the build-time compiler table, in `test-cdef-layout.R`.
+- Incomplete constructs (bit-field, `_Complex`, `_Atomic`, `long double`
+  by value): the declaration succeeds, the use raises a `zuffi_error`
+  naming the reason, and `ffi_functions()` lists it, in
+  `test-incomplete.R`.
+- Enums: shared values and flag values print every matching name, in
+  `test-enum.R`.
+- Malformed input: an error with the right line and column, and the
+  handle's type table unchanged after a mid-text failure, in
+  `test-cdef-errors.R`.
+
+**Exit criteria.**
+
+- Every `**Tests.**` line exists, compares against its oracle, and was
+  seen to fail.
+- The fuzz target clean under ASan and UBSan on its corpus, at or above
+  its `reach-floor`.
+- A full-profile run green on the pull request.
+
+**Design.** [§4.2](design.md#42-declarations-ffi_cdef),
+[§6](design.md#6-types), D4, D12.
+
+## Stage 5 — UniFFI runtime
+
+**Issue.** [#7](https://github.com/pedrobtz/zuffi/issues/7), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `full — a C decoder of bytes a library returns, and object
+handles with finalisers; and the fixture crate needs cargo on every
+platform leg, which design §4.9 lists as unverified.`
+
+**Goal.** A UniFFI 0.33 crate is callable from R through bindings
+written by hand, with every value of design §7.3 crossing exactly.
+
+**Work.**
+
+- The runtime in C (D10): lowering into and lifting out of
+  `RustBuffer`s, driven by type descriptions; `RustCallStatus`;
+  `ForeignBytes` from a raw vector; object handles as `u64`, cloned per
+  call, freed by a finaliser that keeps the library reachable; error
+  conditions with class `c("<crate>_<Error>", "uniffi_error",
+  "zuffi_error")`.
+- The contract versions the runtime reads, and the checksum comparison
+  at load (D9).
+- The mock scaffolding in the C fixture.
+- A fixture crate covering design §7.3 under `tools/uniffi-fixture/`,
+  built with cargo by a Linux job and by steps of
+  `tools/ci/platform.sh`; its bindings written by hand.
+- `zuffi_info()` gains the UniFFI contract version.
+- `.agents/assurance.md`: the "UniFFI wire format" boundary (read and
+  emitted), the UniFFI object, and the 32-bit length limit.
+
+**Tests.**
+
+- Wire format, on CRAN: every type of design §7.3 lowered and lifted
+  through the mock scaffolding, against byte strings written by hand
+  from UniFFI's format table, in `test-uniffi-wire.R`.
+- Length limit: buffers of `2^31 - 2`, `2^31 - 1` and `2^31` bytes, the
+  last refused, against the mock (skipped where memory is short), in
+  `test-uniffi-wire.R`.
+- Fixture crate, in CI: every function and method, with the crate's
+  Rust side asserting what it received, in `test-uniffi-fixture.R`
+  (skipped on CRAN).
+- Errors and panics: a Rust `Err` arrives as its classed condition, a
+  panic as an R error, in `test-uniffi-fixture.R`.
+- Object sequences: method after free, clone count after 10⁵ calls
+  (the crate's own counter), a forked child freeing nothing, in
+  `test-uniffi-objects.R`.
+- Checksums: a library and bindings from different builds refuse to
+  load, in `test-uniffi-fixture.R`.
+
+**Exit criteria.**
+
+- Every `**Tests.**` line exists, compares against its oracle, and was
+  seen to fail.
+- The fixture crate builds and passes on every leg.
+- A full-profile run green on the pull request, and a dispatched
+  step-20 gctorture run green on its last commit.
+
+**Design.** [§7.1](design.md#71-why-uniffi),
+[§7.3](design.md#73-what-v010-of-the-rust-path-supports),
+[§4.6](design.md#46-errors-and-interrupts), D9, D10.
+
+## Stage 6 — uniffi-bindgen-r and uniffi_load()
+
+**Issue.** [#8](https://github.com/pedrobtz/zuffi/issues/8), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `quick`. The generator is Rust in its own repository; this
+repository adds R code over Stage 5's runtime.
+
+**Goal.** Bindings are generated, not written, and `uniffi_load()` loads
+a crate with them.
+
+**Work.**
+
+- `pedrobtz/uniffi-bindgen-r` (MPL-2.0), on UniFFI 0.33 and
+  `BindgenLoader`, writing the one R file per crate of design §7.2;
+  its own pull request and CI. Q3 decided first and recorded in the
+  design.
+- `uniffi_load()`, with `bindings` defaulting to the file beside the
+  library.
+- The hand-written fixture bindings replaced by generated ones.
+
+**Tests.**
+
+- Generated bindings: every Stage 5 fixture test passes unchanged
+  against them, in `test-uniffi-fixture.R`.
+- Mismatched builds: bindings from one build and a library from
+  another refuse to load, naming the function whose checksum differs,
+  in `test-uniffi-load.R`.
+- `bindings` default: found beside the library; a missing file is an
+  error naming the path expected, in `test-uniffi-load.R`.
+
+**Exit criteria.**
+
+- Every `**Tests.**` line exists, compares against its oracle, and was
+  seen to fail.
+- The generator's repository has green CI on the commit this
+  repository's CI uses.
+- R CMD check passes on the quick profile.
+
+**Design.** [§7.2](design.md#72-uniffi-bindgen-r),
+[§7.4](design.md#74-where-the-crate-comes-from), D8, D9.
+
+## Stage 7 — Callbacks
+
+**Issue.** [#9](https://github.com/pedrobtz/zuffi/issues/9), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `full — libffi closures use a different mechanism on each
+platform leg, R jumps are held across foreign frames, and a callback
+from another thread must not touch R: the platform legs, ASan, valgrind
+and threadcheck.`
+
+**Goal.** R functions are C function pointers, and no R jump crosses a
+foreign frame.
+
+**Work.**
+
+- `ffi_callback()` through `ffi_closure_alloc()`, with `lib =` and
+  `default =`; refusal with a `zuffi_error` where closures cannot be
+  made, reported by `zuffi_info()`.
+- The unwind protocol of D13 with a pending slot per foreign call.
+- The thread rule of D6 and `zuffi_thread_error`; a callback failing
+  outside any call becomes a warning.
+- `tools/ci/libffi-tests.sh` gains libffi's `libffi.closures` programs.
+- `.agents/assurance.md`: the callback object, with its unwind guard.
+
+**Tests.**
+
+- `qsort` with an R comparator, against `order()`, in
+  `test-callback.R`.
+- Jumps: an error, an interrupt and a restart inside a callback, each
+  reaching its handler after the fixture records its frames returning
+  normally; later callbacks in the call return `default`, in
+  `test-callback-unwind.R`.
+- Threads: a callback called from a second fixture thread returns
+  `default`, the next call raises `zuffi_thread_error`, and R survives,
+  in `test-callback-thread.R`.
+- Lifetime: a callback tied to a library still callable after its R
+  object is dropped and collected, in `test-callback.R`.
+- libffi's closure programs: their expected output, in
+  `tools/ci/libffi-tests.sh`.
+
+**Exit criteria.**
+
+- Every `**Tests.**` line exists, compares against its oracle, and was
+  seen to fail.
+- A full-profile run green on the pull request, threadcheck included,
+  and a dispatched step-20 gctorture run green on its last commit.
+
+**Design.** [§4.5](design.md#45-callbacks), D6, D13.
+
+## Stage 8 — Headers with ffi_include()
+
+**Issue.** [#10](https://github.com/pedrobtz/zuffi/issues/10), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `quick`. It adds a preprocessing step in front of Stage 4's
+fuzzed parser; header differences between platforms are fixed here if
+`Full CI` finds them, and nothing later builds on them.
+
+**Goal.** A header is all it takes to call a library.
+
+**Work.**
+
+- `ffi_include()` with `preprocessor = "auto"` and `"cc"` (`R CMD
+  config CC`), `include`, `defines` and `annotate`; the constants
+  probe; the in-memory cache.
+- The `c2mir` route through `zumir`, with the packed-struct check of
+  design §4.3, only if a released `zumir` has the function design §4.3
+  asks for; otherwise it waits (see After 0.1.0) and `"auto"` names
+  both preprocessors in its error.
+- `zstd.h`, `sqlite3.h` and `uv.h` as test fixtures under
+  `tests/testthat/headers/`, with their licences.
+- `zuffi_info()` gains the preprocessors found.
+- `.agents/assurance.md`: the "Headers" boundary.
+
+**Tests.**
+
+- The three headers: struct sizes and offsets against the compiler's,
+  and, where `zumir` offers it, the `c2mir` type table against the
+  `cc -E` one, in `test-include.R` (skipped on CRAN).
+- Annotations: `ZSTD_compress` with `ffi_out()`/`ffi_in()` round-trips
+  through `ZSTD_decompress` where libzstd is installed, in
+  `test-include.R`.
+- Constants: every evaluable object-like macro of the fixture header
+  against the value `cc` prints for it, in `test-include-constants.R`.
+- Missing pieces: no preprocessor, and a missing hosted header, each an
+  error naming what is missing, in `test-include.R`.
+
+**Exit criteria.**
+
+- Every `**Tests.**` line exists, compares against its oracle, and was
+  seen to fail.
+- R CMD check passes on the quick profile.
+
+**Design.** [§4.3](design.md#43-headers-ffi_include), D2.
+
+## Stage 9 — Benchmarks, README and vignette
+
+**Issue.** [#11](https://github.com/pedrobtz/zuffi/issues/11), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `quick`.
+
+**Goal.** The targets of design §9 are measured, and a reader can start
+from the README and the Get started vignette.
+
+**Work.**
+
+- `tools/run-benchmarks`, with the results in `.agents/benchmarks.md`.
+- README.
+- `vignettes/zuffi.Rmd` evaluated (the `pkg-docs` skill), except the
+  UniFFI chunk, which needs a built crate; `uniffi-bindgen-r` published
+  to crates.io before the vignette names it.
+
+**Tests.**
+
+- Benchmarks: each design §9 row recorded with the machine and leg,
+  against its target, in `.agents/benchmarks.md`.
+- The vignette's evaluated output: knitted by R CMD check.
+
+**Exit criteria.**
+
+- Every design §9 row recorded; a missed target has an issue or a
+  design change.
+- R CMD check passes on the quick profile, the vignette included.
+
+**Design.** [§9](design.md#9-performance-targets),
+[§5](design.md#5-public-r-api-complete-v010-surface).
+
+## Stage 10 — Assurance
+
+**Issue.** [#12](https://github.com/pedrobtz/zuffi/issues/12), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `quick`.
+
+**Goal.** The package meets the shared `assurance.md` rules for its
+five kinds. No new features.
+
+**Work.**
+
+- `alloc-failure.yaml` calling r-actions `alloc-failure.yml`, and
+  `mutation` on a schedule over the C tests.
+- Every row of `.agents/assurance.md` filled.
+- The mutation survivors and the fuzz-reach and native-coverage gap
+  lists read; the ones that are missing oracles filed as issues.
+
+**Tests.**
+
+- Each filed gap names the oracle it lacks; the tests that close gaps
+  in this stage name theirs, in the files the rows point to.
+
+**Exit criteria.**
+
+- `assurance.yml` green.
+- Every remaining `gap #<issue>` closed, or moved under "After 0.1.0"
+  with a reason.
+
+**Design.** [§8](design.md#8-testing).
+
+## Stage 11 — Full CI
+
+**Issue.** [#13](https://github.com/pedrobtz/zuffi/issues/13), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `full`.
+
+**Goal.** The default branch's code passes the whole r-actions set. No
+new features.
+
+**Work.**
+
+- Run the full profile (`full-ci` label) and fix what it finds:
+  valgrind, ASan, every platform leg, `nosuggests` (`zuint`, `zumir`),
+  `nold`, cran-special.
+- Dispatch gctorture at step 20 on the branch and fix what it finds,
+  with any open `gctorture` issue the scheduled run filed.
+
+**Tests.**
+
+- Each fix: a test that failed before it, in the file of the stage
+  whose code it fixes.
+
+**Exit criteria.**
+
+- A full-profile run green on the pull request, a dispatched one green
+  on the merge commit, and a dispatched step-20 gctorture run green on
+  the pull request's last commit.
+
+**Design.** [§11](design.md#11-acceptance-criteria-for-v010).
+
+## Stage 12 — v0.1.0 readiness
+
+**Issue.** [#14](https://github.com/pedrobtz/zuffi/issues/14), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `full`.
+
+**Goal.** The package is version 0.1.0 and everything CRAN reads is in
+place.
+
+**Work.**
+
+- `Version: 0.1.0` and the matching `NEWS.md` heading.
+- `cran-comments.md` listing the r-actions CI legs as test
+  environments.
+- Suggested packages: CRAN requires each to be on CRAN or its
+  repository named in `Additional_repositories`. If `zuint` or `zumir`
+  is not on CRAN, it is named there or dropped from `Suggests` for this
+  release.
+- `urlchecker::url_check()` and `spelling::spell_check_package()` clean.
+
+**Tests.**
+
+- No new behaviour; the checks above are the oracle.
+
+**Exit criteria.**
+
+- A full-profile r-actions run green on the merge commit.
+- `urlchecker` and `spelling` clean.
+
+**Design.** [§11](design.md#11-acceptance-criteria-for-v010).
+
+## Stage 13 — Review
+
+**Issue.** [#15](https://github.com/pedrobtz/zuffi/issues/15), sub-issue of
+[v0.1.0](https://github.com/pedrobtz/zuffi/issues/1).
+
+**CI.** `full`.
+
+**Goal.** The release candidate is reviewed twice and fixed. No new
+features.
+
+**Work.**
+
+1. **Critical review**: the `pkg-critical-review` skill (code, tests
+   and style). Its blocking and required findings become sub-issues of
+   this stage's issue, fixed together in one pull request that closes
+   each of them.
+2. **CRAN review**: the `pkg-cran-review` skill, run after those fixes,
+   every FAIL and WARN resolved.
+
+**Tests.**
+
+- Each fix: a test that failed before it, named in its finding's issue.
+
+**Exit criteria.**
+
+- Every blocking and required review issue closed.
+- The `pkg-cran-review` table clean.
+- `NEWS.md` reflecting any user-visible fix.
+- A full-profile run green on the default branch, whose head becomes
+  the release commit.
+
+**Design.** [§11](design.md#11-acceptance-criteria-for-v010).
+
+## After 0.1.0
+
+- [§13](design.md#13-later-versions-in-the-order-they-are-expected):
+  every item, in the design's order; none is needed for the first
+  release.
+- [§4.3](design.md#43-headers-ffi_include): the `c2mir` route of
+  `ffi_include()`, if no released `zumir` offers a preprocessing
+  function by Stage 8.
+- [§7.3](design.md#73-what-v010-of-the-rust-path-supports): UniFFI
+  timestamps and durations, until Q8 is decided.
+
+## Blocking open questions
+
+- [Q1](design.md#14-open-questions) blocks Stage 2: the `ffi_` prefix,
+  or `zf_`, before the first exported name.
+- [Q6](design.md#14-open-questions) blocks Stage 3: the linear `NA` scan
+  of integer buffers, or a parameter that declares `INT_MIN` as data.
+- [Q3](design.md#14-open-questions) blocks Stage 6, and its second half
+  (more than one contract version) Stage 5.
+- [Q7](design.md#14-open-questions) blocks only Stage 8's `c2mir` route;
+  the spike measures it.
+- [Q5](design.md#14-open-questions) is answered by Stage 0.

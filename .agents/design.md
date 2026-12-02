@@ -1021,6 +1021,14 @@ Each item says why it is worth doing and what it costs.
   largest speed gain available, and a pricing or special function
   applied to a column is the common case. Cost: recycling and `NA`
   rules; small.
+- **Compiled callbacks**: a hot callback, such as a comparator or an
+  ODE right-hand side, can be a native function from `zumir`'s
+  `cfunction()` in place of an R closure. Why: it runs without R's
+  interpreter, so at C speed and on any thread, free of the
+  main-thread rule (D6). A function-pointer parameter already takes
+  any `zuffi_ptr` (§6), so the cost is documentation, `ffi_callback()`
+  accepting a `zumir` function and checking its signature against the
+  declaration, and a test; small.
 - **A bindings snapshot, then a package from a header**:
   `ffi_dump(lib)` writes the resolved declarations as flat
   `ffi_cdef()` text, which loads with no header, preprocessor or
@@ -1031,6 +1039,21 @@ Each item says why it is worth doing and what it costs.
   time may differ from the header used, so the package must check the
   library's version and that every declared symbol resolves. A struct
   whose layout changed between versions stays undetectable.
+- **Binary distribution**, the equivalent of Julia's JLL packages
+  built by BinaryBuilder: this design says nothing about where the
+  shared library comes from. Two routes, neither open on CRAN, which
+  allows a package neither to ship nor to download binaries: (a) load
+  libraries from PyPI wheels, which already ship native binaries per
+  platform at scale, which `uv` fetches fast, which pass through
+  Nexus-style proxies, and which fit
+  [`zur`](https://github.com/pedrobtz/py-zur) (RFC 0080); or (b)
+  binary-only packages of library plus declarations, built per
+  platform on r-universe. Why: a user who has neither a toolchain nor
+  the library gets both from one install. Cost: licence tracking for
+  every library shipped; glibc and macOS minimum versions (manylinux
+  tags, deployment targets); declarations kept matched to each library
+  version, as the snapshot above must be; and trust in third-party
+  wheels.
 - **Arrow columns**: parameters of type `struct ArrowArray *`,
   `ArrowSchema *` and `ArrowArrayStream *` accept and return the
   nanoarrow-compatible handles that `zuarrow` uses. Why: the Arrow C

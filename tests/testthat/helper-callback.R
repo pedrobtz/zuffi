@@ -1,9 +1,17 @@
-# The fixture with its types and every function declared from the plain
-# header its compiler checked (src/fixture/zuffi_fixture_cdef.h), for the
-# callback tests.
-callback_lib <- function(env = parent.frame()) {
-  lib <- typed_fixture(env = env)
-  ffi_cdef(lib, fixture_header("zuffi_fixture_cdef.h"))
+# The fixture with its types and the functions the callback tests call,
+# declared from the plain header its compiler checked
+# (src/fixture/zuffi_fixture_cdef.h). Only those lines, and the types
+# only when asked: reading them all in every test is most of these files'
+# time under gctorture.
+# `types = TRUE` declares the fixture's types as well, and the functions
+# that use them (fx_pt, enum fx_color).
+callback_lib <- function(types = FALSE, env = parent.frame()) {
+  lib <- if (types) typed_fixture(env = env) else fixture_lib(env = env)
+  h <- strsplit(fixture_header("zuffi_fixture_cdef.h"), "\n", fixed = TRUE)[[1]]
+  want <- "[ *](fx_cb_[a-z0-9_]+|fx_qsort|fx_alloc|fx_free|fx_free_calling|fx_live|fx_twice|fx_call_count|fx_format)\\("
+  h <- grep(want, h, value = TRUE)
+  if (!types) h <- grep("fx_pt|fx_color", h, value = TRUE, invert = TRUE)
+  ffi_cdef(lib, h)
   lib
 }
 

@@ -7,7 +7,7 @@ test_that("qsort with an R comparator sorts as order() does", {
   withr::local_seed(20261203)
   lib <- callback_lib()
   cmp <- ffi_callback(double_cmp, "int (*)(const void *, const void *)")
-  n <- heavy(400L, 40L)
+  n <- heavy(400L, 16L)
   # ties, negatives, zero and both infinities
   x <- c(sample(c(-3, -0.5, 0, 0.5, 3), n / 2, replace = TRUE), stats::rnorm(n / 2), -Inf, Inf)
   before <- cb_frames(lib)
@@ -20,8 +20,8 @@ test_that("qsort with an R comparator sorts as order() does", {
 
 test_that("qsort sorts records by a key, as order() does", {
   withr::local_seed(20261204)
-  lib <- callback_lib()
-  n <- heavy(60L, 12L)
+  lib <- callback_lib(types = TRUE)
+  n <- heavy(60L, 6L)
   keys <- sample(-50:50, n, replace = TRUE)
   pts <- ffi_new(lib, sprintf("fx_pt[%d]", n))
   for (i in seq_len(n)) pts[i] <- list(x = keys[[i]], y = i)
@@ -52,23 +52,27 @@ test_that("every integer type crosses into and out of a callback exactly", {
       seen <<- list(a, b)
       b
     }, sprintf("%s (*)(%s, %s)", t$type, t$type, t$type))
-    v <- xor_values(int_limits(t$size, t$signed), t$size, t$signed, kind, n = heavy(8, 3))
+    v <- xor_values(int_limits(t$size, t$signed), t$size, t$signed, kind, n = heavy(8, 0))
+    # under the memory checks, the limits and zero only
+    v <- heavy(v, v[c(1L, 3L, 6L)])
+    # one comparison per type, of every case as text, so that the memory
+    # checks spend their time in the calls rather than in testthat
+    want <- got <- character()
     for (a in v) {
       b <- sample(v, 1)
-      want <- oracle_xor(t$id, a, b)
-      if (kind == "int" && want == "-2147483648") next # NA in R
-      if (kind == "wide" && abs(as.numeric(want)) >= 2^53) next # not exact as a double
-      got <- f(cb, as_r(a, kind), as_r(b, kind))
-      expect_identical(dec(seen[[1]]), a, info = paste(t$type, a, b))
-      expect_identical(dec(seen[[2]]), b, info = paste(t$type, a, b))
-      expect_identical(typeof(seen[[1]]), if (kind == "int") "integer" else "double")
-      expect_identical(dec(got), want, info = paste(t$type, a, b))
+      w <- oracle_xor(t$id, a, b)
+      if (kind == "int" && w == "-2147483648") next # NA in R
+      if (kind == "wide" && abs(as.numeric(w)) >= 2^53) next # not exact as a double
+      r <- f(cb, as_r(a, kind), as_r(b, kind))
+      want <- c(want, paste(a, b, w, if (kind == "int") "integer" else "double"))
+      got <- c(got, paste(dec(seen[[1]]), dec(seen[[2]]), dec(r), typeof(seen[[1]])))
     }
+    expect_identical(got, want, info = t$type)
   }
 })
 
 test_that("floats, doubles, bools, strings, pointers, structs and enums cross both ways", {
-  lib <- callback_lib()
+  lib <- callback_lib(types = TRUE)
   # double: what the callback returns, times 2, plus b, in C
   dcb <- ffi_callback(function(a, b) a - b, "double (*)(double, double)")
   for (p in list(c(1.5, -0.25), c(2^60, 2^-30), c(-Inf, 1), c(0, -0))) {
@@ -175,7 +179,7 @@ test_that("a value the callback cannot convert is an error after the call", {
 })
 
 test_that("default is the value a failed callback returns, checked as a result is", {
-  lib <- callback_lib()
+  lib <- callback_lib(types = TRUE)
   cb <- ffi_callback(function(i) if (i > 1L) stop("no") else i, "int (*)(int)", default = 7L)
   expect_error(lib$fx_cb_run(cb, 3L), "no")
   expect_identical(cb_log(lib), c(1L, 7L, 7L))
@@ -198,7 +202,7 @@ test_that("default is the value a failed callback returns, checked as a result i
 })
 
 test_that("ffi_callback() refuses what it cannot make, with the reason", {
-  lib <- callback_lib()
+  lib <- callback_lib(types = TRUE)
   expect_error(ffi_callback(1, "int (*)(int)"), class = "zuffi_type_error")
   expect_error(ffi_callback(identity, "int"), "not a pointer to a function", class = "zuffi_declare_error")
   expect_error(ffi_callback(identity, "int (*)(int"), class = "zuffi_declare_error")
@@ -302,7 +306,7 @@ test_that("a callback restored from a saved session points nowhere, and says so"
 })
 
 test_that("ffi_cast() to a function-pointer type gives a function that calls it", {
-  lib <- callback_lib()
+  lib <- callback_lib(types = TRUE)
   # a library symbol: the same function as its declaration
   twice <- ffi_cast(ffi_dlsym(lib, "fx_twice"), "double (*)(double)")
   expect_identical(twice(1.25), lib$fx_twice(1.25))
@@ -358,7 +362,7 @@ test_that("where closures cannot be made, ffi_callback() refuses and calls still
 test_that("a callback prints as its type", {
   lib <- callback_lib()
   cb <- ffi_callback(function(a, b) 0L, "int (*)(const void *, const void *)")
-  expect_match(format(cb), "^<zuffi_callback int \\(\\*\\)\\(const void \\*, const void \\*\\) 0x")
+  expect_match(format(cb), "^<zuffi_callback int \\(\\*\\)\\(const void \\*, const void \\*\\) (0x)?[0-9a-fA-F]+>$")
   expect_output(print(cb), "zuffi_callback")
   kept <- ffi_callback(function(a, b) 0L, "int (*)(const void *, const void *)", lib = lib)
   expect_match(format(kept), "kept by its library")

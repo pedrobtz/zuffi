@@ -1,0 +1,71 @@
+on:
+  # No `push:` (see gctorture.yaml). `labeled`/`unlabeled` so that adding or
+  # removing a CI label reruns it.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  schedule:
+    # Daily while the declaration parser is under active work (roadmap
+    # Stages 4 to 6); weekly once the version is on CRAN (pkg-post-cran).
+    # The corpus cache makes the short pull-request runs and this one a
+    # single campaign.
+    - cron: "53 9 * * *"
+  workflow_dispatch:
+
+name: fuzz
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# The declaration parser (src/zuffi_cdef.c, design §4.2) is plain C with no
+# R in it, so it is fuzzed alone. The harness's oracle is more than "no
+# crash": text that parses prints back as declarations that parse to the
+# same table, text that fails leaves the table as it was, and a type name
+# never changes it (tools/fuzz/harness.c).
+jobs:
+  fuzz:
+    # Decided without a runner (ci.md, Labels); the gate inside repeats it.
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:fuzz'))
+    uses: pedrobtz/r-actions/.github/workflows/fuzz.yml@v1
+    with:
+      harness: tools/fuzz/harness.c
+      sources: src/zuffi_cdef.c
+      cflags: -g -O1 -fno-omit-frame-pointer -std=c11 -Isrc
+      seed-corpus: tools/fuzz/corpus
+      dictionary: tools/fuzz/cdef.dict
+      # quick on an ordinary pull request (30 s), full (this) on a schedule,
+      # a dispatch and a full-ci pull request
+      profile: auto
+      max-total-time: ${{ github.event_name == 'schedule' && 1800 || 300 }}
+      # The long run keeps going after a finding and reports every distinct
+      # one; a pull request stops at the first, for a fast red.
+      keep-going: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      # Set a little under the reach first seen (assurance.md, fuzz-reach).
+      reach-floor: 0
+
+  # A red scheduled run otherwise notifies only whoever last edited the cron
+  # line. This files one issue per distinct finding, labelled fuzz, with the
+  # sanitizer's report and the crashing input; a finding's issue is closed by
+  # its fix, never by a green run.
+  report:
+    needs: fuzz
+    # always(), so a failed run is reported; skipped means a docs-only change.
+    if: ${{ always() && github.event_name == 'schedule' && needs.fuzz.result != 'skipped' }}
+    permissions:
+      issues: write
+    uses: pedrobtz/r-actions/.github/workflows/report.yml@v1
+    with:
+      name: fuzz
+      result: ${{ needs.fuzz.result }}
+      finding: ${{ needs.fuzz.outputs.finding }}
+      key: ${{ needs.fuzz.outputs.finding-key }}
+      details: ${{ needs.fuzz.outputs.report }}
+      findings: ${{ needs.fuzz.outputs.findings }}

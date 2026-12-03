@@ -410,6 +410,20 @@ through the parser.
   its `reach-floor`.
 - A full-profile run green on the pull request.
 
+**Deviation (2026-12-03).** The unexported `ffi_declare_type()` and
+`ffi_declare_typedef()` of Stage 3 are gone: layouts come from the
+parser, and typedefs resolve in it. The fixture's types and
+declarations moved into plain C headers that the compiler builds the
+fixture from and the tests give `ffi_cdef()`, so the two read the same
+text; Stage 3's structs gained tags for that. The limits (nesting 256,
+objects 2^53 - 1 bytes, alignment 2^28) are straddled in
+`test-cdef-layout.R`, and the restored-session case of the type table
+in `test-cdef-errors.R`. libFuzzer is not in Apple's clang, so the
+harness was run locally as a standalone driver (`-DZUFFI_FUZZ_MAIN`)
+under ASan and UBSan, over the seed corpus and about 1.2 million
+mutations of it; the coverage-guided run is CI's. The decisions are in
+design §4.2, "Decided 2026-12-03".
+
 **Design.** [§4.2](design.md#42-declarations-ffi_cdef),
 [§6](design.md#6-types), D4, D12.
 
@@ -475,7 +489,7 @@ written by hand, with every value of design §7.3 crossing exactly.
   seen to fail.
 - The fixture crate builds and passes on every leg.
 - A full-profile run green on the pull request, and a dispatched
-  step-20 gctorture run green on its last commit.
+  step-100 gctorture run green on its last commit.
 
 **Design.** [§7.1](design.md#71-why-uniffi),
 [§7.3](design.md#73-what-v010-of-the-rust-path-supports),
@@ -568,7 +582,7 @@ foreign frame.
 - Every `**Tests.**` line exists, compares against its oracle, and was
   seen to fail.
 - A full-profile run green on the pull request, threadcheck included,
-  and a dispatched step-20 gctorture run green on its last commit.
+  and a dispatched step-100 gctorture run green on its last commit.
 
 **Design.** [§4.5](design.md#45-callbacks), D6, D13.
 
@@ -703,7 +717,7 @@ new features.
 - Run the full profile (`full-ci` label) and fix what it finds:
   valgrind, ASan, every platform leg, `nosuggests` (`zuint`, `zumir`),
   `nold`, cran-special.
-- Dispatch gctorture at step 20 on the branch and fix what it finds,
+- Dispatch gctorture at step 100 on the branch and fix what it finds,
   with any open `gctorture` issue the scheduled run filed.
 
 **Tests.**
@@ -714,7 +728,7 @@ new features.
 **Exit criteria.**
 
 - A full-profile run green on the pull request, a dispatched one green
-  on the merge commit, and a dispatched step-20 gctorture run green on
+  on the merge commit, and a dispatched step-100 gctorture run green on
   the pull request's last commit.
 
 **Design.** [§11](design.md#11-acceptance-criteria-for-v010).

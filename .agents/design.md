@@ -327,6 +327,69 @@ This parser is the always-available path. It needs no other package,
 and the generated UniFFI bindings declare their scaffolding functions
 through it (§7).
 
+Decided 2026-12-03 (Stage 4, #6), all (C):
+
+- **Arguments.** `ffi_cdef(lib, text, errno = FALSE, annotate = list())`
+  returns `lib` invisibly. `text` may be several strings, joined by
+  newlines. `annotate` is named by function and then, as for one
+  declaration, by argument and `.return` (§4.3's `annotate`, which
+  §5's listing of `ffi_cdef()` leaves out).
+- **All or nothing.** The parser reads into a copy of the handle's
+  table, and the bindings are made with a journal, so an error, in
+  the text or while binding (an annotation that does not fit), leaves
+  the handle exactly as it was. Errors are `zuffi_declare_error` with
+  "Line L, column C" and `line` and `column` fields; columns count
+  bytes from 1, a tab as one.
+- **Declared again.** A function or `#define` declared again replaces
+  the earlier one, as a header's later declaration would. A struct,
+  union, enum or typedef declared again must be the same type, as a
+  header read twice declares it; otherwise it is an error. An
+  enumerator may be repeated with the same value.
+- **`()` is `(void)`.** A function declared with an empty parameter
+  list takes no arguments, as in C23, rather than any arguments.
+- **Constants.** Each enumerator and `#define` constant is bound into
+  the handle: an integer when R's integers hold it, a double when a
+  double holds it exactly (so `INT_MIN`, `NA_integer_` in R, is a
+  double), a string for a string constant. One R cannot hold exactly
+  (an integer past 2^53, a string that is not UTF-8 or holds a NUL) is
+  an active binding that raises a `range` or `encoding` error when
+  read. Enumerator values beyond the range of `long long` are a
+  declaration error.
+- **Pointers to functions and arrays** are `void *` until Stage 7 makes
+  callables of them; a function type itself has no size.
+- **Anonymous members** are flattened into their struct, so their
+  members are reached by name (`p$d` for `struct { union { int i;
+  double d; }; }`); a struct that holds an anonymous union is not
+  passed by value. A flexible array member or a zero-length array
+  adds no size and is not a field.
+- **A typedef's own `aligned`** changes the layout of the structs that
+  hold it, as the compiler's does, but not `ffi_new()` of the typedef
+  alone, which allocates at the underlying type's alignment.
+- **Enums.** An enum is its underlying scalar, chosen by the compiler's
+  rule (int, unsigned int, or a 64-bit type; the smallest type for
+  `packed`). Results and members read as an integer (a double where
+  the value does not fit one) of class `zuffi_enum`; arguments and
+  members take an integer or an enumerator's name. A value prints as
+  every enumerator with that value (`A = B`), else as the single-bit
+  enumerators that make it up (`A | C`), else as the number.
+- **Names.** User type text (`ffi_new()`, `ffi_sizeof()`,
+  `ffi_offsetof()`, `ffi_cast()`, `ffi_arg()`) is read by the same
+  parser against the handle's declarations and cached per handle;
+  only text that parsed is cached. An `__asm__` label is the symbol
+  as the object file names it, so on macOS its leading underscore is
+  dropped before the lookup.
+- **`ffi_functions(lib)`** is a data frame of `name`, `signature`,
+  `callable` and `reason`, in the order declared. A function with more
+  than 255 arguments is declared and not callable, with the reason
+  (D12), rather than an error.
+- **Limits.** A type, declarator or expression nests at most 256
+  levels, the outermost counting as one; an object is at most 2^53 - 1
+  bytes, so every size and offset is exact in a double; an alignment,
+  packing or vector size is a power of two at most 2^28.
+- **The parser** is C11 with no R (`src/zuffi_cdef.c`), so the fuzz
+  target links it alone; its table holds indices, not pointers, so a
+  copy is one `memcpy` per array.
+
 ### 4.3 Headers: `ffi_include()`
 
 Real headers need a preprocessor. They `#include` other headers, guard

@@ -90,8 +90,15 @@ test_that("constants bind as R holds them exactly", {
     "#define BAD \"\\xff\"",
     "#define NUL \"a\\0b\"",
     "#define C 'A'",
-    "enum { E1 = -1, E2 = 1u << 31 };"
+    "enum { E1 = -1, E2 = 1u << 31 };",
+    "#define T1 (1 ? 2 : 3)",
+    "#define T2 (0 ? 1u : -1)",
+    "#define T3 (2 > 1 ? 1.5 : 2)"
   ))
+  # C's usual arithmetic conversions: -1 becomes unsigned int
+  expect_identical(lib$T1, 2L)
+  expect_identical(lib$T2, 4294967295)
+  expect_identical(lib$T3, 1.5)
   expect_identical(lib$I, 2147483647L)
   expect_identical(lib$BIG, 2147483648)
   # INT_MIN is NA_integer_ in R, so it is a double

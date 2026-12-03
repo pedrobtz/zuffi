@@ -48,8 +48,9 @@ jobs:
       # The long run keeps going after a finding and reports every distinct
       # one; a pull request stops at the first, for a fast red.
       keep-going: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-      # Set a little under the reach first seen (assurance.md, fuzz-reach).
-      reach-floor: 0
+      # A little under the reach first seen: 88.8% of the lines on
+      # 2026-12-03, after 300 s (assurance.md, fuzz-reach).
+      reach-floor: 85
 
   # A red scheduled run otherwise notifies only whoever last edited the cron
   # line. This files one issue per distinct finding, labelled fuzz, with the

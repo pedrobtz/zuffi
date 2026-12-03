@@ -38,6 +38,12 @@ SEXP zuffi_cdef_new(void);
 SEXP zuffi_cdef_parse(SEXP, SEXP);
 SEXP zuffi_cdef_typename(SEXP, SEXP);
 SEXP zuffi_cdef_print(SEXP, SEXP);
+SEXP zuffi_decl_signature(SEXP);
+SEXP zuffi_uniffi_call(SEXP, SEXP, SEXP);
+SEXP zuffi_uniffi_free(SEXP);
+SEXP zuffi_uniffi_object_info(SEXP);
+SEXP zuffi_uniffi_contracts(void);
+void zuffi_uniffi_init(void);
 SEXP zuffi_test_xor(SEXP, SEXP, SEXP);
 SEXP zuffi_test_xor128(SEXP, SEXP, SEXP);
 SEXP zuffi_test_mix(SEXP, SEXP, SEXP);
@@ -88,6 +94,11 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_cdef_parse, 2),
     CALL(zuffi_cdef_typename, 2),
     CALL(zuffi_cdef_print, 2),
+    CALL(zuffi_decl_signature, 1),
+    CALL(zuffi_uniffi_call, 3),
+    CALL(zuffi_uniffi_free, 1),
+    CALL(zuffi_uniffi_object_info, 1),
+    CALL(zuffi_uniffi_contracts, 0),
     CALL(zuffi_test_xor, 3),
     CALL(zuffi_test_xor128, 3),
     CALL(zuffi_test_mix, 3),
@@ -108,6 +119,7 @@ static const R_CallMethodDef calls[] = {
 void attribute_visible R_init_zuffi(DllInfo *dll) {
   zuffi_lib_tag = Rf_install("zuffi_lib");
   zuffi_ptr_tag = Rf_install("zuffi_ptr");
+  zuffi_uniffi_init();
   R_registerRoutines(dll, NULL, calls, NULL, NULL);
   R_useDynamicSymbols(dll, FALSE);
   R_forceSymbols(dll, TRUE);

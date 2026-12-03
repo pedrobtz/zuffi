@@ -649,7 +649,7 @@ that asks for it.
   it returns, as in `.Call()`. An interrupt that arrives while a
   callback runs R code is a jump like any other (§4.5).
 - A Rust panic in a UniFFI crate is caught by the scaffolding and
-  becomes an R error, unless the crate was built with
+  becomes an R error of kind `panic` (§7.3), unless the crate was built with
   `panic = "abort"`, which ends the R session. `zuffi` cannot detect
   that setting.
 
@@ -991,6 +991,66 @@ Not in v0.1.0:
   cannot hold exactly, until the mapping is decided (Q8);
 - external types shared between crates, and maps with other key types.
 
+Decided 2026-12-03 (Stage 5, #7), all (C) except the contract version,
+which is the maintainer's (D9):
+
+- **The runtime's R interface is unexported.** Bindings are R code
+  evaluated in an environment whose enclosure is `zuffi`'s namespace,
+  and call `uniffi_crate(lib, namespace, contract, checksums)`,
+  `uniffi_record()`, `uniffi_enum()`, `uniffi_error(flat =)`,
+  `uniffi_custom()`, `uniffi_object(clone =, free =)`, `uniffi_fn()`
+  and `uniffi_method()` (`R/uniffi.R`). Stage 6's generator writes
+  these calls; until then the test bindings are written by hand.
+- **Type text.** `i8` to `u64`, `f32`, `f64`, `bool`, `string`,
+  `bytes`, `borrowed_bytes` (an argument only), `option<T>`,
+  `sequence<T>`, `map<string, T>`, and the name of a type the crate
+  described. A type that contains itself is refused when it is
+  described: recursive records and enums need boxing that v0.1.0 does
+  not read.
+- **Values.** A sequence of scalars, `bool` or strings is an atomic
+  vector; any other sequence is a list. `NULL` is accepted as an empty
+  sequence or map. A map is a named list whose names are unique and
+  not `NA`. A record is a named list with exactly its fields, in any
+  order, and lifts in declaration order. A flat enum is a string. A
+  data enum lifts as `list(variant = , <fields>)`, a variant without
+  fields included, and lowers from that list or, for a variant
+  without fields, from its name. A custom type is its underlying
+  type. Strings lower as UTF-8 whatever their declared encoding, and
+  a string that is not valid UTF-8 or holds a NUL is an `encoding`
+  error both ways.
+- **Lowering.** Every argument is converted and checked in R memory
+  before anything reaches the library; then each object handle is
+  cloned and each buffer is made with the crate's
+  `rustbuffer_alloc` and filled, with no R between that and the call.
+  A failed clone or allocation releases the clones and buffers already
+  made. `rustbuffer_from_bytes` is not used: it takes an `int32_t`
+  length that the allocation call does not need.
+- **Lifting** runs under `R_UnwindProtect()`, so an R error while
+  building the result (an `encoding` error, a value R cannot hold,
+  memory) still frees the returned buffer and every handle in it not
+  yet owned by an R object.
+- **Objects** are environments of class `c("<namespace>_<Name>",
+  "uniffi_object")` whose methods are reached with `$`. `ffi_free()`
+  frees one at once; a method on a freed object raises `freed`, and
+  one restored from a saved session raises `closed`. A live object
+  counts as owned memory of its library (D11), so `ffi_close()` is
+  `busy` while one lives. The finaliser frees the handle once, only in
+  the process that received it, and not at exit (§4.4).
+- **Errors.** A crate error is a condition of class
+  `c("<namespace>_<Error>", "uniffi_error", "zuffi_error", "error",
+  "condition")` with fields `variant` and `value` (the error as a
+  value, a flat error as `list(variant, message)`), and the message
+  `` `f()` failed with Error.Variant: <detail>``. New kinds join §4.6's:
+  `contract` (contract version, checksum or scaffolding signature
+  mismatch at load), `wire` (bytes that do not decode as their type,
+  trailing bytes, an unknown status code, and status 3, cancelled,
+  which only async calls return) and `panic` (a Rust panic, with its
+  message).
+- **Limits.** A length or count on the wire is an `int32_t`: lowering
+  refuses a string, byte vector, borrowed bytes, sequence or map past
+  2^31 - 1 bytes or elements with a `range` error; lifting refuses a
+  negative length as `wire`. A whole buffer has no limit but memory.
+
 ### 7.4 Where the crate comes from
 
 `zuffi` loads a library that already exists. Building the crate is the
@@ -1161,6 +1221,11 @@ decides it and the maintainer may overturn it.
   version, starting with 0.33, and carries it in its version as the Go
   and C# generators do (`0.1.0+v0.33.0`). `zuffi`'s runtime lists the
   contract versions it reads and refuses any other at load.
+  *Decided 2026-12-03 by the maintainer (M), answering Q3's second
+  half: the runtime reads exactly one contract version, 33 (UniFFI
+  0.33). A library, or bindings, reporting any other version is
+  refused at load with a classed `zuffi_contract_error` that names both
+  versions. More versions may be added later.*
 - **D10 (C).** The UniFFI wire format is read and written by `zuffi`'s
   C runtime, driven by type descriptions. Generated R files hold
   declarations, descriptions and thin wrappers, and no byte handling.
@@ -1337,8 +1402,10 @@ Each item says why it is worth doing and what it costs.
   pipeline, which is recommended for new generators and unstable, or
   on `ComponentInterface`, which the Go and C# generators use? And can
   the runtime read more than one contract version at once? The
-  generator's first release decides both after reading the 0.33
-  sources.
+  generator's first release decides the first after reading the 0.33
+  sources. *The second answered 2026-12-03 by the maintainer: one
+  version, 33, for now; any other is refused at load naming both, and
+  more may be added later (D9).*
 - **Q4.** Should `zuffi` export a C API, so other family packages can
   reuse its type table and conversions? Nothing needs it yet.
 - **Q5.** Is v0.1.0 a CRAN submission? The board's `CRAN intent`

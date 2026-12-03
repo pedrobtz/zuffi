@@ -15,6 +15,13 @@
 #   freed        a pointer freed through zuffi, or one derived from it
 #   bounds       a read or write past the size a pointer is known to have
 #   target       zuffi was built without libffi (design §4.8)
+#   contract     a UniFFI library whose contract version or checksums are
+#                not the bindings' (D9)
+#   wire         bytes from a UniFFI library that do not follow its format
+#   panic        a Rust panic, or a scaffolding helper that failed
+#
+# A Rust error a UniFFI function returns has class c("<namespace>_<Error>",
+# "uniffi_error", "zuffi_error", "error", "condition") (uniffi_signal()).
 zuffi_abort <- function(message, kind, call = NULL) {
   stop(structure(
     class = c(paste0("zuffi_", kind, "_error"), "zuffi_error", "error", "condition"),

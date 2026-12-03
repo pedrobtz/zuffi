@@ -32,8 +32,9 @@
 
 SEXP zuffi_ptr_tag = NULL;
 
-/* Owned pointers whose finaliser has not run: while any is alive, zuffi's
-   shared object stays loaded (R/zzz.R; §4.7, zumir's D31). */
+/* Owned pointers and UniFFI objects whose finaliser has not run: while any
+   is alive, zuffi's shared object stays loaded (R/zzz.R; §4.7, zumir's
+   D31). */
 static int live_finalisers = 0;
 
 int zuffi_getpid(void) {
@@ -231,6 +232,8 @@ SEXP zuffi_ptr_free(SEXP x) {
 }
 
 SEXP zuffi_live_finalisers(void) { return Rf_ScalarInteger(live_finalisers); }
+
+void zuffi_live_add(int delta) { live_finalisers += delta; }
 
 /* ---------------------------------------------------------------------- */
 /* Making and reading pointers                                             */

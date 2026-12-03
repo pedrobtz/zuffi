@@ -241,9 +241,13 @@ flat_fields <- function(p) {
 }
 
 # Tests that check limits rather than memory run smaller under gctorture
-# and valgrind, whose jobs check memory (r-actions sets R_ACTIONS_WORKFLOW).
+# and valgrind, whose jobs check memory (r-actions sets R_ACTIONS_WORKFLOW),
+# and under R_CHECK_CONSTANTS (cran-special's rcnst), which checks every
+# constant pool compiled so far at each closure call.
 heavy <- function(full, light) {
-  if (Sys.getenv("R_ACTIONS_WORKFLOW") %in% c("gctorture", "valgrind", "sanitizers")) light else full
+  instrumented <- Sys.getenv("R_ACTIONS_WORKFLOW") %in% c("gctorture", "valgrind", "sanitizers") ||
+    nzchar(Sys.getenv("R_CHECK_CONSTANTS"))
+  if (instrumented) light else full
 }
 
 # This process's resident set size in bytes, or NA where it cannot be read.

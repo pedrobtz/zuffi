@@ -10,7 +10,7 @@ columns as they are.
   example rows.
 
 Written 2026-12-02 in Stage 1 (#3), before any code beyond the
-registration entry existed; Stages 2 (#4), 3 (#5) and 4 (#6) turned their rows into facts. Every row comes from
+registration entry existed; Stages 2 (#4), 3 (#5), 4 (#6) and 5 (#7) turned their rows into facts. Every row comes from
 [design.md](design.md) and [roadmap.md](roadmap.md), not from code, so
 almost every cell is a gap. A gap names the stage issue whose pull
 request writes the test; each stage turns its rows into facts.
@@ -82,9 +82,9 @@ One row per boundary the package crosses. An oracle knows the answer:
 | Strings from C | `ffi_string()` on the fixture's known bytes, on seeded random bytes and on UTF-8's edge cases against `validUTF8()`, `iconv(from = "latin1")` and the raw bytes read back | `test-strings.R` |
 | C declaration text | round trip: declarations printed from the type table parse back to the same table (every layout, value and reason compared), over the fixture, the fuzz corpus and every fuzz input; a failed parse leaves the table byte-for-byte as it was; the same header read twice gives the same table; parsed sizes, alignments, offsets (through anonymous members, 2-D arrays and flexible arrays) and `sizeof`/`_Alignof`/cast constants against the table the leg's compiler emitted from the same text; the whole fixture declared from the header its compiler checked | `test-cdef.R`, `test-cdef-layout.R`, `test-cdef-errors.R`, `test-incomplete.R`, `test-enum.R`, `tools/fuzz/harness.c` (`fuzz.yaml`) |
 | Headers | the `c2mir` type table against the `cc -E` one on the same leg; every struct's size and offsets against the compiler's | gap #10 |
-| UniFFI wire format, read | values lifted from byte strings written by hand from UniFFI's format table, through the mock scaffolding | gap #7 |
-| UniFFI wire format, emitted | lowered values against hand-written byte strings; the fixture crate's Rust side asserting what it received | gap #7 |
-| UniFFI bindings against the library | bindings and a library from different builds refuse to load, naming the function whose checksum differs | gap #8 |
+| UniFFI wire format, read | values lifted from byte strings written by hand from UniFFI's format table (every type of design §7.3, nested, at each scalar's limits), through the mock scaffolding; malformed bytes (short, trailing, bad tags, negative lengths, unknown variants) refused as `wire` with every buffer freed; the fixture crate's values (`make_*`) against what its Rust source builds | `test-uniffi-wire.R`, `test-uniffi-fixture.R` |
+| UniFFI wire format, emitted | the bytes the mock scaffolding received against byte strings written by hand, for every type of design §7.3; the fixture crate's Rust side returning, as text, what it received (floats as the hex of their bits, maps sorted) | `test-uniffi-wire.R`, `test-uniffi-fixture.R` |
+| UniFFI bindings against the library | contract version 32 and 34 refused and 33 read, from the library and from the bindings; a checksum the mock changes, and the fixture crate built with another signature, refused naming the function; each scaffolding declaration against the signature its description needs. Generated bindings: gap #8 | `test-uniffi-wire.R`, `test-uniffi-fixture.R`; gap #8 |
 | Callbacks | `qsort` with an R comparator against `order()`; the fixture records its frames returning before a condition reaches its handler | gap #9 |
 <!-- markdownlint-enable MD013 -->
 
@@ -102,7 +102,7 @@ cannot apply.
 | `zuffi_ptr` | `test-ownership.R` (free twice, use after free, pointers derived from a freed one, own twice, collected then counted, a restored pointer), `test-pointers.R` (wrong tags) | `test-ownership.R` (a forked child frees nothing, the parent frees once; finalisers do not run at exit) | `test-ownership.R` (an `ffi_owned()` result is owned before a later conversion fails; an error after the call leaves it to its finaliser) | `test-ownership.R` (the free function's library is kept reachable and open; the fixture's counter shows each block freed once by its own function) |
 | Type table (per handle, `ffi_cdef()`) | `test-cdef-errors.R` (an error part way, in the text or while binding, then the handle used as before; a table restored from a saved session refused), `test-cdef.R` (a header read twice, a function declared again) | n/a: its finaliser frees process memory only, which a child's copy holds apart from the parent's | `test-cdef-errors.R` (the parser reads into a copy owned by an external pointer before anything can raise, and R binds through a journal undone on error) | n/a: the handle holds it, and it refers to no library memory |
 | Callback (`ffi_callback()`) | gap #9 | gap #9 | gap #9 | gap #9 |
-| UniFFI object handle | gap #7 | gap #7 | gap #7 | gap #7 |
+| UniFFI object handle | `test-uniffi-objects.R` (method and pass after free, free twice, wrong type, a restored object, collected once, a failed constructor; the mock's reference count unchanged after 10^5 calls), `test-uniffi-fixture.R` (Rust's `Arc::strong_count()` 2 during a call after 10^5 calls; live counters back to their count) | `test-uniffi-objects.R` (a forked child frees nothing, the parent frees once) | `test-uniffi-objects.R` (a failed clone or allocation releases the clones made; handles in a result that fails to lift part way freed once, wrapped or not) | `test-uniffi-objects.R` (`ffi_close()` busy while an object lives; a closed library refuses its objects) |
 <!-- markdownlint-enable MD013 -->
 
 ## Limits
@@ -120,4 +120,4 @@ One row per limit the package enforces. "Straddled by" is the test of
 | Object size in C declarations | bytes, 2^53 - 1, one array and members together | `test-cdef-layout.R` |
 | Alignment, packing and vector size | bytes, a power of two up to 2^28 | `test-cdef-layout.R` |
 | Reads through a pointer of known size | bytes, for elements, members, `ffi_string()`'s `n` and its NUL scan | `test-ownership.R`, `test-strings.R` |
-| `RustBuffer` length | bytes, 2^31 - 1 | gap #7 |
+| UniFFI lengths (`RustBuffer`, `ForeignBytes`, wire counts) | bytes or elements, 2^31 - 1: owned and borrowed bytes at 2^31 - 2, 2^31 - 1 and 2^31 on Linux legs; claimed lengths at 2^31 - 1 against the bytes that remain | `test-uniffi-wire.R` |

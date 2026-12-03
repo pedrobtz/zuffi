@@ -39,7 +39,9 @@ assurance file; Stage 2 (#4) vendored libffi and calls scalar C functions
 in a library opened with `ffi_dlopen()`; Stage 3 (#5) added pointers,
 structs and ownership; Stage 4 (#6) added the declaration parser,
 `ffi_cdef()`, which is now the only way in to the unexported
-`ffi_declare()`.
+`ffi_declare()`; Stage 5 (#7) added the UniFFI runtime (contract version
+33 only, the maintainer's decision, D9), called by bindings written by
+hand until Stage 6 generates them.
 
 ## Versions and dependents
 
@@ -105,6 +107,28 @@ See [.agents/design.md](.agents/design.md); this grows as stages land.
 - `R/declare.R`: `ffi_declare(lib, name, ret, args, variadic, errno,
   annotate, symbol)`, which `ffi_cdef()` calls with canonical types and
   which returns the R function; `ffi_arg()`.
+- `src/zuffi_uniffi.c`: the UniFFI runtime (design §7.3). A call has
+  three phases: lower every argument into R memory, checking it all;
+  clone handles and fill `rustbuffer_alloc` buffers, then call, with
+  no R in between; lift under `R_UnwindProtect()`, whose cleanup frees
+  the buffers and every handle not yet owned by an R object. Type
+  descriptions are lists (`node`s) built by `R/uniffi.R`; a function's
+  plan is `list(decl, argnodes, retnode, errnode, rt, ...)`. It calls
+  scaffolding through `zuffi_decl_invoke()` of `src/zuffi_call.c`.
+  Objects are environments holding an external pointer whose finaliser
+  frees the handle (not in a forked child, not at exit).
+- `R/uniffi.R`: the unexported runtime interface bindings call
+  (`uniffi_crate()`, which checks the contract version and checksums;
+  `uniffi_record()`, `uniffi_enum()`, `uniffi_error()`,
+  `uniffi_custom()`, `uniffi_object()`, `uniffi_fn()`,
+  `uniffi_method()`), type text, and the error condition.
+- `src/fixture/zuffi_uniffi_mock.c`: a mock UniFFI scaffolding (namespace
+  `zmock`) in the fixture library, which records the bytes it is given
+  and returns bytes it is told to, with reference counts for its
+  objects. `tools/uniffi-fixture/` is a real UniFFI 0.33 crate (rustc
+  1.88, `Cargo.lock` pinned; `--features altered` changes one
+  checksum), built by `tools/ci/platform.sh`, with bindings written by
+  hand in `tests/testthat/bindings/`.
 
 ## Invariants that are easy to break
 
@@ -139,7 +163,16 @@ types and declarations are plain C headers
 the tests give `ffi_cdef()` (`fixture_header()`, installed beside the
 fixture library). The helper is
 `fx_declare()`, not `declare()`: base R has a `declare()` primitive that
-masks a helper of that name. Runtime: about 30 seconds.
+masks a helper of that name. `helper-uniffi.R`: `h()` (bytes from hex),
+`mock_lib()`, `mock_crate()`, `lowered()`/`lifted()` (a type through
+the mock), `fixture_crate()`. The fixture crate's tests need
+`ZUFFI_UNIFFI_FIXTURE` and `ZUFFI_UNIFFI_FIXTURE_ALTERED` (paths to the
+two builds; `cargo +1.88.0 build --release` in `tools/uniffi-fixture`,
+and with `--features altered --target-dir target/altered`) and skip
+without them, except where `ZUFFI_REQUIRE_UNIFFI_FIXTURE=1`.
+`ZUFFI_TEST_BIG_MEMORY=1` runs the 2^31 straddle (about 6 GB). Write
+non-ASCII test strings as `\u` escapes and names through `setNames()`:
+the suite also runs under `LC_ALL=C`. Runtime: about 60 seconds.
 
 [.agents/assurance.md](.agents/assurance.md) records how the package meets
 the shared `assurance` rules; rows not yet filled name the stage issue

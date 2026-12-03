@@ -10,7 +10,7 @@ test_that("zuffi's type table matches the leg's compiler", {
   layout <- as.data.frame(.Call(zuffi_test_layout), stringsAsFactors = FALSE)
   types <- c_types()
   # the table's rows for scalars and pointers; test-layout.R has the structs
-  layout <- layout[!grepl("^fx_", layout$name), ]
+  layout <- layout[!grepl("^(fx_|FX_|struct |union |enum )", layout$name), ]
   i <- match(layout$name, types$name)
   expect_false(anyNA(i))
   expect_identical(types$size[i], layout$size, info = paste(layout$name, collapse = " "))
@@ -210,8 +210,9 @@ test_that("functions zuffi cannot call are declared and refused at the call (D12
   # a struct never declared has no layout: declared, and refused at the call
   fx_declare(lib, "fx_twice", "double", c("struct pt"))
   expect_refused(lib, lib$fx_twice(list()), "unsupported")
-  expect_error(fx_declare(lib, "fx_twice", "double", "void"), NA)
-  expect_refused(lib, lib$fx_twice(1), "unsupported")
+  # a `void` parameter with a name is not C; the declaration before stands
+  expect_error(fx_declare(lib, "fx_twice", "double", "void"), class = "zuffi_declare_error")
+  expect_refused(lib, lib$fx_twice(list()), "unsupported")
 })
 
 test_that("the call path gives the same results in a hostile session", {

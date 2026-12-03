@@ -20,7 +20,8 @@ LIBFFI = ffi/prep_cif.o ffi/types.o ffi/raw_api.o ffi/closures.o ffi/tramp.o \
   ffi/ffi64.o ffi/ffiw64.o ffi/aarch64.o \
   ffi/unix64.o ffi/win64.o ffi/sysv.o
 
-OBJECTS = zuffi.o zuffi_info.o zuffi_lib.o zuffi_call.o zuffi_ptr.o zuffi_test.o $(LIBFFI)
+OBJECTS = zuffi.o zuffi_info.o zuffi_lib.o zuffi_call.o zuffi_ptr.o zuffi_cdef.o zuffi_cdef_r.o \
+  zuffi_test.o $(LIBFFI)
 
 # The test fixture, a second shared object with no R in it (design §8),
 # installed beside zuffi's by install.libs.R. Its functions are exported
@@ -38,7 +39,8 @@ ffi/win64.o: ffi/win64.S
 ffi/sysv.o: ffi/sysv.S
 	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c ffi/sysv.S -o $@
 
-FIXTURE_SRC = fixture/zuffi_fixture.c fixture/zuffi_fixture.h fixture/zuffi_abi.c fixture/zuffi_abi.h
+FIXTURE_SRC = fixture/zuffi_fixture.c fixture/zuffi_fixture.h fixture/zuffi_fixture_types.h \
+  fixture/zuffi_fixture_cdef.h fixture/zuffi_abi.c fixture/zuffi_abi.h fixture/zuffi_abi_types.h
 
 zuffi_test.o: $(FIXTURE_SRC) fixture/zuffi_abi_oracle.c
 

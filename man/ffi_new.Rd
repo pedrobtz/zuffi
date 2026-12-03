@@ -7,8 +7,8 @@
 ffi_new(lib, type, ...)
 }
 \arguments{
-\item{lib}{A handle from \code{\link[=ffi_dlopen]{ffi_dlopen()}}, whose struct, union and typedef
-names \code{type} may use.}
+\item{lib}{A handle from \code{\link[=ffi_dlopen]{ffi_dlopen()}}, whose struct, union, enum and
+typedef names, declared with \code{\link[=ffi_cdef]{ffi_cdef()}}, \code{type} may use.}
 
 \item{type}{A C type, as text: \code{"int"}, \code{"struct pt"}, \code{"double[8]"}.}
 

@@ -135,7 +135,7 @@ ffi_close <- function(lib) {
 #' @export
 print.zuffi_lib <- function(x, ...) {
   open <- .Call(zuffi_lib_is_open, lib_handle(x))
-  funs <- sort(ls(x))
+  funs <- sort(ls(lib_types(x)$functions))
   cat("<zuffi_lib> ", attr(x, "path"), if (!open) " (closed)", "\n", sep = "")
   cat("int64: ", attr(x, "int64"), "\n", sep = "")
   cat(length(funs), " function", if (length(funs) != 1) "s", if (length(funs)) ": ",

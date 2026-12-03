@@ -1,19 +1,23 @@
-# C types: names, the per-library type table, and the layout engine
-# (design §4.2, §4.4, §6).
+# C types: names, the per-library type table, and the types the parser
+# lays out (design §4.2, §4.4, §6).
 #
-# A type is written as C text in a small canonical grammar, the form Stage
-# 4's parser produces:
+# Inside zuffi a type is written as C text in a small canonical grammar,
+# the form the parser (src/zuffi_cdef.c) gives every type it reads:
 #
-#   [const] base [const] {'*' [const]} {'[' n ']'}
+#   [const] base {'*'} {'[' n ']'}
 #
 # where `base` is a scalar name ("int", "unsigned long", "double", ...),
-# "void", "struct tag", "union tag", or a typedef name declared in the
-# library. Arrays appear in struct members and in ffi_new().
+# "void", "struct tag", "union tag", "enum tag", or the typedef name of an
+# anonymous struct, union or enum ("pt"). Typedefs are resolved, and a
+# pointer to a function or an array is "void *". Text a user gives
+# (ffi_new(), ffi_sizeof(), ffi_cast(), ffi_arg()) goes through the
+# parser first, by user_type().
 #
 # Each library handle has its own table (attr(lib, "types")), so two
-# libraries can each define `struct config`: `structs` holds struct and
-# union layouts by name ("struct pt"), `typedefs` the parsed form each
-# typedef name stands for.
+# libraries can each define `struct config`: `structs` holds the layouts
+# of structs and unions, and the enums, by that name; `cdef` the parser's
+# own table; `cache` user text already read; `functions` what ffi_cdef()
+# declared, for ffi_functions().
 
 # Other spellings of the scalar types, mapped to the names of the C type
 # table (src/zuffi_call.c).
@@ -61,7 +65,10 @@ scalar_bases <- function() {
 new_type_table <- function() {
   env <- new.env(parent = emptyenv())
   env$structs <- new.env(parent = emptyenv())
-  env$typedefs <- new.env(parent = emptyenv())
+  env$cache <- new.env(parent = emptyenv())
+  env$functions <- new.env(parent = emptyenv())
+  env$cdef <- NULL
+  env$seq <- 0
   env
 }
 
@@ -122,31 +129,18 @@ format_type <- function(p) {
   out
 }
 
-# The parsed form with typedefs replaced by what they name, so that equal
-# types have equal text. A typedef is stored already resolved, so one
-# lookup suffices.
+# Canonical text (or its parts) checked against the table: a base that is
+# not a scalar must be a struct, union or enum the table holds, or one
+# named by its tag (which is then incomplete, D12).
 canonical_parts <- function(lib, x) {
   p <- if (is.list(x)) x else parse_type(x)
   b <- p$base
-  if (b == "void" || b %in% scalar_bases() || grepl("^(struct|union) ", b)) {
+  if (b == "void" || b %in% scalar_bases() || grepl("^(struct|union|enum) ", b) ||
+    exists(b, envir = lib_types(lib)$structs, inherits = FALSE)) {
     return(p)
   }
-  t <- get0(b, envir = lib_types(lib)$typedefs, inherits = FALSE)
-  if (is.null(t)) {
-    zuffi_abort(sprintf("Unknown C type `%s`.", b), "declare")
-  }
-  if (length(t$dims) && p$ptr > 0) {
-    zuffi_abort(sprintf("`%s` is a pointer to an array, which zuffi does not lay out.", format_type(p)), "declare")
-  }
-  list(
-    base = t$base,
-    const = t$const || (p$const && t$ptr == 0),
-    ptr = t$ptr + p$ptr,
-    dims = c(p$dims, t$dims)
-  )
+  zuffi_abort(sprintf("Unknown C type `%s`.", b), "declare")
 }
-
-canonical_text <- function(lib, x) format_type(canonical_parts(lib, x))
 
 # What zuffi knows about a type: list(text, kind, size, align, ...), kind
 # one of "void", "scalar", "pointer", "struct", "union", "array". A
@@ -161,7 +155,7 @@ type_info <- function(lib, x) {
     elem <- type_info(lib, q)
     n <- prod(p$dims)
     return(list(
-      text = format_type(p), kind = "array", elem = elem, n = n,
+      text = format_type(p), kind = "array", elem = elem, n = n, dims = p$dims,
       size = elem$size * n, align = elem$align, incomplete = elem$incomplete
     ))
   }
@@ -186,10 +180,11 @@ type_info <- function(lib, x) {
     return(list(text = p$base, kind = "scalar", code = i - 1L,
       size = table$size[[i]], align = table$align[[i]]))
   }
-  # struct or union
+  # struct, union or enum
   s <- get0(p$base, envir = lib_types(lib)$structs, inherits = FALSE)
   if (is.null(s)) {
     kind <- sub(" .*", "", p$base)
+    if (kind == "enum") kind <- "scalar"
     return(list(text = p$base, kind = kind, size = NA_real_, align = NA_real_,
       incomplete = sprintf("`%s` is not declared", p$base)))
   }
@@ -208,87 +203,61 @@ by_value_problem <- function(info) {
 }
 
 # ---------------------------------------------------------------------------
-# Declaring types (the parser's target, like ffi_declare() for functions)
+# Types the parser laid out (R/cdef.R imports them)
 
-# Declare `struct tag` or `union tag` in lib's type table, with members
-# `fields`, a named character vector of C type texts in declaration order;
-# `fields = NULL` declares it without a body (an opaque type, which can
-# only be pointed to). `packed` is __attribute__((packed)), `pack` a
-# #pragma pack(n) in force, `aligned` __attribute__((aligned(n))) on the
-# type. `incomplete` gives the reason a parser could not lay it out (a
-# bit-field, say): pointers to it work, and its size, members and value
-# raise that reason (D12). Returns the layout, invisibly.
-ffi_declare_type <- function(lib, name, fields = NULL, packed = FALSE, pack = NULL,
-                             aligned = NULL, incomplete = NULL) {
-  types <- lib_types(lib)
-  if (!is_string(name) || !grepl("^(struct|union) [^ *]+$", name)) {
-    zuffi_abort("`name` must be \"struct <tag>\" or \"union <tag>\".", "declare")
+# A struct or union from the parser's export (src/zuffi_cdef_r.c): its
+# layout is the parser's, which is this compiler's (test-cdef-layout.R);
+# here each member gets what zuffi knows of its type. `reason` makes it
+# incomplete (D12): pointers to it work, and its size, members and value
+# raise the reason.
+import_aggregate <- function(lib, e) {
+  info <- list(text = e$name, kind = e$kind, size = NA_real_, align = NA_real_)
+  if (!is.null(e$reason)) {
+    info$incomplete <- e$reason
+    return(info)
   }
-  kind <- sub(" .*", "", name)
-  info <- list(text = name, kind = kind, size = NA_real_, align = NA_real_)
-  if (!is.null(incomplete)) {
-    if (!is_string(incomplete)) zuffi_abort("`incomplete` must be one string.", "declare")
-    info$incomplete <- incomplete
-  } else if (is.null(fields)) {
-    info$incomplete <- sprintf("`%s` is declared without its members", name)
-  }
-  if (!is.null(info$incomplete)) {
-    assign(name, info, envir = types$structs)
-    return(invisible(info))
-  }
-  if (!is.character(fields) || !length(fields) || is.null(names(fields)) ||
-    anyNA(names(fields)) || !all(nzchar(names(fields))) || anyDuplicated(names(fields))) {
-    zuffi_abort("`fields` must be a character vector of C types named by distinct members.", "declare")
-  }
-  if (!isTRUE(packed) && !isFALSE(packed)) zuffi_abort("`packed` must be TRUE or FALSE.", "declare")
-  check_pow2 <- function(v, what) {
-    if (!is.null(v) && (!is.numeric(v) || length(v) != 1 || is.na(v) || v < 1 || v > 4096 ||
-      v != trunc(v) || bitwAnd(as.integer(v), as.integer(v) - 1L) != 0L)) {
-      zuffi_abort(sprintf("`%s` must be a power of two from 1 to 4096.", what), "declare")
-    }
-  }
-  check_pow2(pack, "pack")
-  check_pow2(aligned, "aligned")
-  limit <- if (packed) 1 else if (!is.null(pack)) pack else Inf
-
-  members <- lapply(unname(fields), function(f) type_info(lib, f))
-  names(members) <- names(fields)
-  offset <- 0
-  align <- 1
-  size <- 0
+  fields <- unname(e$fields)
+  members <- lapply(fields, function(f) type_info(lib, f))
+  out <- vector("list", length(fields))
+  names(out) <- names(e$fields)
   byvalue <- NULL
-  out <- list()
-  for (m in names(members)) {
-    t <- members[[m]]
+  for (k in seq_along(fields)) {
+    t <- members[[k]]
+    m <- names(e$fields)[[k]]
     if (!is.null(t$incomplete) || t$kind == "void") {
       info$incomplete <- sprintf("member `%s` is incomplete: %s", m, t$incomplete %||% "void")
-      assign(name, info, envir = types$structs)
-      return(invisible(info))
+      return(info)
     }
-    a <- min(t$align, limit)
-    off <- if (kind == "union") 0 else ceiling(offset / a) * a
-    out[[m]] <- list(type = t, offset = off)
-    offset <- off + t$size
-    size <- max(size, offset)
-    align <- max(align, a)
+    out[[k]] <- list(type = t, offset = e$offsets[[k]])
     if (is.null(byvalue)) byvalue <- member_by_value_problem(t, m)
   }
-  if (!is.null(aligned)) align <- max(align, aligned)
-  size <- ceiling(size / align) * align
-  if (kind == "union") {
-    byvalue <- sprintf("C `%s` is a union, which is not passed by value in this version", name)
-  } else if (packed || !is.null(pack)) {
-    byvalue <- sprintf("C `%s` is packed, which is not passed by value in this version", name)
+  if (e$kind == "union") {
+    byvalue <- sprintf("C `%s` is a union, which is not passed by value in this version", e$name)
+  } else if (isTRUE(e$packed)) {
+    byvalue <- sprintf("C `%s` is packed, which is not passed by value in this version", e$name)
+  } else if (!is.null(e$byvalue)) {
+    byvalue <- sprintf("C `%s` cannot be passed by value: %s", e$name, e$byvalue)
   } else if (!is.null(byvalue)) {
-    byvalue <- sprintf("C `%s` cannot be passed by value: %s", name, byvalue)
+    byvalue <- sprintf("C `%s` cannot be passed by value: %s", e$name, byvalue)
   }
-  info$size <- size
-  info$align <- align
+  info$size <- e$size
+  info$align <- e$align
   info$fields <- out
   info$byvalue <- byvalue
-  info$packed <- packed || !is.null(pack)
-  assign(name, info, envir = types$structs)
-  invisible(info)
+  info$packed <- isTRUE(e$packed)
+  info
+}
+
+# An enum: a scalar of its underlying type (design §6), with its
+# enumerators, which results of the type print by (zuffi_enum).
+import_enum <- function(e) {
+  i <- match(e$base, c_types()$name)
+  info <- list(
+    text = e$name, kind = "scalar", code = i - 1L, size = c_types()$size[[i]],
+    align = c_types()$align[[i]], enum = list(name = e$name, names = e$names, values = e$values)
+  )
+  if (!is.null(e$reason)) info$incomplete <- e$reason
+  info
 }
 
 member_by_value_problem <- function(t, m) {
@@ -306,18 +275,6 @@ member_by_value_problem <- function(t, m) {
     },
     NULL
   )
-}
-
-# Declare a typedef: `name` stands for the type `type`.
-ffi_declare_typedef <- function(lib, name, type) {
-  types <- lib_types(lib)
-  if (!is_string(name) || !grepl("^[A-Za-z_][A-Za-z0-9_]*$", name) ||
-    name %in% c(scalar_bases(), "void", "const", "struct", "union")) {
-    zuffi_abort("`name` must be an identifier that is not a C type keyword.", "declare")
-  }
-  p <- canonical_parts(lib, type)
-  assign(name, p, envir = types$typedefs)
-  invisible(p)
 }
 
 # The libffi description of a struct for the native side: list(elements,
@@ -366,7 +323,7 @@ ffi_layout <- function(info) {
 #' ffi_close(lib)
 ffi_sizeof <- function(lib, type) {
   lib_handle(lib)
-  info <- type_info(lib, type)
+  info <- type_info(lib, user_type(lib, type))
   complete_or_abort(info)
   as.double(info$size)
 }
@@ -378,7 +335,7 @@ ffi_offsetof <- function(lib, type, member) {
   if (!is_string(member) || !nzchar(member)) {
     zuffi_abort("`member` must be one non-empty string.", "type")
   }
-  info <- type_info(lib, type)
+  info <- type_info(lib, user_type(lib, type))
   complete_or_abort(info)
   as.double(member_path(info, member)$offset)
 }
@@ -406,11 +363,22 @@ member_path <- function(info, member) {
       if (t$kind != "array") {
         zuffi_abort(sprintf("`%s` is not an array in `%s`.", member, info$text), "type")
       }
-      if (k >= t$n) {
-        zuffi_abort(sprintf("Index %s is past the %s elements of `%s`.", k, t$n, t$text), "bounds")
+      # one index per dimension: `m[1][2]` of a `short[2][3]`
+      d <- t$dims %||% t$n
+      if (k >= d[[1]]) {
+        zuffi_abort(sprintf("Index %s is past the %s elements of `%s`.", k, d[[1]], t$text), "bounds")
       }
-      off <- off + k * t$elem$size
-      t <- t$elem
+      stride <- t$size / d[[1]]
+      off <- off + k * stride
+      t <- if (length(d) > 1L) {
+        rest <- d[-1]
+        list(
+          text = paste0(t$elem$text, paste0("[", rest, "]", collapse = "")), kind = "array",
+          elem = t$elem, n = prod(rest), dims = rest, size = stride, align = t$align
+        )
+      } else {
+        t$elem
+      }
     } else {
       if (!t$kind %in% c("struct", "union") || is.null(t$fields[[p]])) {
         zuffi_abort(sprintf("C `%s` has no member `%s`.", t$text, p), "type")

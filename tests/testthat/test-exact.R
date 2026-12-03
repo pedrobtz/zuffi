@@ -232,7 +232,11 @@ test_that("a call takes at most 255 arguments, fixed and variadic together", {
   # assembly paths are tested to 255 at most; zuffi refuses beyond.
   lib <- fixture_lib()
   expect_error(fx_declare(lib, "fx_sum3", "int", rep("int", 255)), NA)
-  expect_error(fx_declare(lib, "fx_sum3", "int", rep("int", 256)), class = "zuffi_declare_error")
+  # beyond, the declaration stands and the call says why it cannot be made
+  # (D12)
+  fx_declare(lib, "fx_sum3", "int", rep("int", 256))
+  expect_refused(lib, do.call(lib$fx_sum3, as.list(seq_len(256))), "unsupported")
+  expect_false(ffi_functions(lib)$callable[ffi_functions(lib)$name == "fx_sum3"])
   fx_declare(lib, "fx_format", "const char *", c(fmt = "const char *"), variadic = TRUE)
   ints <- function(n) lapply(seq_len(n), function(i) ffi_arg(i, "int"))
   # printf ignores arguments its format does not use (C11 7.21.6.1)

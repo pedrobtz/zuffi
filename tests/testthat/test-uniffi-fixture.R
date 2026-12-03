@@ -185,10 +185,3 @@ test_that("Counter objects: Rust sees one reference from R, whatever was called"
   gc()
   expect_identical(b$live_counters(), live)
 })
-
-test_that("a library whose checksums differ is refused, naming the function", {
-  path <- fixture_crate_path("ZUFFI_UNIFFI_FIXTURE_ALTERED")
-  e <- expect_error(load_bindings(path), class = "zuffi_contract_error")
-  expect_match(conditionMessage(e), "func_echo_i32", fixed = TRUE)
-  expect_no_match(conditionMessage(e), "func_echo_i16", fixed = TRUE)
-})

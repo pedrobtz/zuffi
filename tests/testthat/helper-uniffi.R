@@ -198,14 +198,9 @@ fixture_crate_path <- function(var = "ZUFFI_UNIFFI_FIXTURE") {
   path
 }
 
-# Bindings, written by hand (tests/testthat/bindings/), evaluated as
-# generated ones will be: in an environment enclosed by zuffi's namespace.
+# Bindings from tests/testthat/bindings/, loaded with uniffi_load().
 load_bindings <- function(path, file = "zuffi_uniffi_fixture.R", int64 = "double") {
-  lib <- ffi_dlopen(path, int64 = int64)
-  b <- new.env(parent = asNamespace("zuffi"))
-  b$.lib <- lib
-  sys.source(testthat::test_path("bindings", file), envir = b)
-  b
+  uniffi_load(path, bindings = testthat::test_path("bindings", file), int64 = int64)
 }
 
 # The fixture crate's bindings, loaded once per session (the library stays

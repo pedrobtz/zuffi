@@ -214,9 +214,8 @@ bind_function <- function(lib, journal, e, errno, annotate) {
 unsupported_function <- function(name, reason) {
   env <- new.env(parent = environment(ffi_cdef), size = 2L)
   env$.zuffi_reason <- sprintf("`%s` cannot be called: %s", name, reason)
-  f <- function(...) zuffi_abort(.zuffi_reason, "unsupported")
-  environment(f) <- env
-  f
+  body <- call("zuffi_abort", as.name(".zuffi_reason"), "unsupported")
+  as.function(c(alist(... = ), body), envir = env)
 }
 
 # An enumerator or #define constant, as R holds it exactly, or an active

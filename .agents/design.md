@@ -837,7 +837,8 @@ cmp <- ffi_callback(function(a, b) ...,
                     lib = NULL, default = 0L)
 
 # Rust through UniFFI
-m <- uniffi_load("path/to/libcrate.so", bindings = "path/to/crate.R")
+m <- uniffi_load("path/to/libcrate.so", bindings = "path/to/crate.R",
+                 int64 = "double")
 
 zuffi_info()                            # libffi version, target, closures,
                                         # preprocessors found, UniFFI contract
@@ -933,8 +934,8 @@ are built on UniFFI 0.31 and 0.32 and implement the `BindingGenerator`
 trait, which 0.33.0 removed in favour of `BindgenLoader`; this crate
 starts on 0.33 and the new entry point (D9). And UniFFI's
 documentation now recommends its bindings IR pipeline to authors of
-new generators while calling it unstable; the generator's first
-release chooses between it and the older `ComponentInterface` after reading both (Q3).
+new generators while calling it unstable. The generator is built on
+that pipeline (Q3, decided 2026-12-03 by the maintainer; below).
 
 It writes one R source file per crate:
 
@@ -952,6 +953,76 @@ signed lengths, and UniFFI documents it as internal and free to change
 between versions. One reader in C, checked against one contract
 version, is easier to keep exact than byte handling repeated in every
 generated file.
+
+*Decided 2026-12-03 by the maintainer (M), answering Q3's first half:
+the generator is built on UniFFI's bindings IR pipeline, pinned to
+`uniffi_bindgen = "=0.33.0"` (and the matching UniFFI crates), with a
+committed `Cargo.lock` that builds on rustc 1.88. Because zuffi reads
+only contract version 33, any UniFFI upgrade is a deliberate step that
+changes the runtime anyway, so the pipeline's instability costs little.
+In return, the pipeline hands over FFI symbol names, checksums and type
+lowering already resolved. Three controls go with it: snapshot tests of
+the generated R over zuffi's fixture crate in the generator's
+repository, on Linux, macOS and Windows; a thin generated file that
+calls only the runtime's unexported constructors, with no byte handling
+(D10); and, before the hand-written Stage 5 bindings were replaced, a
+zuffi test comparing the generated bindings with them. Read
+2026-12-03 in the 0.33.0 sources: the general IR
+(`uniffi_bindgen::pipeline::general`, run on the output of
+`BindgenLoader::load_pipeline_initial_root()`) carries everything the
+bindings need: each namespace's FFI definitions with C signatures,
+checksums with their symbols, callables with their scaffolding
+function, argument, result and error types, objects' clone and free
+functions, and enum shapes (flat errors included). Nothing fell back to
+`ComponentInterface`.*
+
+*Decided 2026-12-03 (Stage 6, #8), all (C):*
+
+- *The command.* `uniffi-bindgen-r [--out-dir DIR] [--crate NAME]
+  LIBRARY` reads a built library's metadata only, and writes one file
+  per crate, `<crate>.R`, by default beside the library. It tries
+  `cargo metadata` so that UDL crates in the current workspace find
+  their UDL file, and goes on without it outside a workspace.
+- *What a file holds.* `ffi_cdef()` declarations of the scaffolding
+  functions it binds, written from the IR's FFI definitions; one
+  `uniffi_crate()` call with the contract version and every checksum
+  the library carries; one description per record, enum, error, custom
+  type and object; then `uniffi_fn()` per function and constructor and
+  `uniffi_method()` per method. The crate context is `.crate` and the
+  library `.lib`, hidden from `ls()`. No path, date or platform detail,
+  so every leg generates the same bytes.
+- *Names.* A constructor is `<Object>_<constructor>` (`Counter_new`).
+  A name R cannot write bare (`next`, `_x`) is quoted with backticks.
+  The runtime's `namespace` is the crate name, UniFFI's symbol prefix
+  (`uniffi_<crate>_fn_...`), so condition and object classes are
+  `<crate>_<Name>`; a UDL namespace that differs from its crate name
+  does not change them.
+- *Left out.* What §7.3 excludes (async functions and methods, callback
+  interfaces and trait objects, timestamps and durations, sets, boxed
+  and external types, maps whose keys are not strings, `&mut [u8]`),
+  methods and constructors of records and enums, objects' trait methods
+  (`Debug`, `Display`, `Eq`, `Hash`, `Ord`), errors that are objects,
+  types that contain themselves, and an enum variant with a field named
+  `variant`. Each is left out with a comment in the file and a line on
+  stderr; a function that uses one is left out with it. Default values of
+  arguments are dropped: the argument is required.
+- *`uniffi_load(path, bindings = NULL, int64 = c("double", "zuint"))`.*
+  `path` is anything `ffi_dlopen()` opens, and `int64` is passed to it,
+  since the choice belongs to the handle (D5). With `bindings = NULL`,
+  the file is the crate's name beside the file the loader opened: the
+  file name without its extension and version, and, except for a
+  `.dll`, without the `lib` cargo puts before it. A missing file is a
+  `zuffi_load_error` naming the path expected. The bindings are
+  evaluated with `sys.source()` in a new environment whose enclosure is
+  zuffi's namespace, which is returned locked. If they fail, the library
+  is closed and the error raised as it was.
+- *Where zuffi gets the generator.* `tools/uniffi-bindgen.sh` pins one
+  commit of `pedrobtz/uniffi-bindgen-r`; `tools/ci/platform.sh` installs
+  it there with `cargo install --locked --git ... --rev`. The fixture's
+  bindings are checked in (`tests/testthat/bindings/`), and
+  `test-uniffi-load.R` generates them again on every platform leg and
+  compares the lines. `tools/uniffi-bindgen.sh regenerate` writes them
+  again after the pin moves.
 
 How values arrive in R:
 
@@ -1000,7 +1071,8 @@ which is the maintainer's (D9):
   `uniffi_record()`, `uniffi_enum()`, `uniffi_error(flat =)`,
   `uniffi_custom()`, `uniffi_object(clone =, free =)`, `uniffi_fn()`
   and `uniffi_method()` (`R/uniffi.R`). Stage 6's generator writes
-  these calls; until then the test bindings are written by hand.
+  these calls (§7.2); Stage 5's hand-written test bindings were replaced
+  by generated ones.
 - **Type text.** `i8` to `u64`, `f32`, `f64`, `bool`, `string`,
   `bytes`, `borrowed_bytes` (an argument only), `option<T>`,
   `sequence<T>`, `map<string, T>`, and the name of a type the crate
@@ -1405,7 +1477,11 @@ Each item says why it is worth doing and what it costs.
   generator's first release decides the first after reading the 0.33
   sources. *The second answered 2026-12-03 by the maintainer: one
   version, 33, for now; any other is refused at load naming both, and
-  more may be added later (D9).*
+  more may be added later (D9). The first answered the same day by the
+  maintainer: the bindings IR pipeline, pinned to `uniffi_bindgen =
+  "=0.33.0"` with a `Cargo.lock` that builds on rustc 1.88, under the
+  risk controls of §7.2; the 0.33 sources showed that its general IR
+  holds all the bindings need, so `ComponentInterface` was not used.*
 - **Q4.** Should `zuffi` export a C API, so other family packages can
   reuse its type table and conversions? Nothing needs it yet.
 - **Q5.** Is v0.1.0 a CRAN submission? The board's `CRAN intent`

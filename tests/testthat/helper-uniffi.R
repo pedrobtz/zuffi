@@ -7,7 +7,10 @@
 #   R CMD check. tools/ci/platform.sh builds it and sets
 #   ZUFFI_UNIFFI_FIXTURE (and ZUFFI_UNIFFI_FIXTURE_ALTERED, a build whose
 #   checksums differ), with ZUFFI_REQUIRE_UNIFFI_FIXTURE=1 so that a
-#   missing build fails there instead of skipping.
+#   missing build fails there instead of skipping. Its bindings
+#   (bindings/zuffi_uniffi_fixture.R) are uniffi-bindgen-r's, at the commit
+#   tools/uniffi-bindgen.sh pins; platform.sh installs that generator and
+#   sets ZUFFI_UNIFFI_BINDGEN, and test-uniffi-load.R generates them again.
 
 # Bytes from hex text written by hand, spaces ignored: h("0000 0001 61").
 h <- function(...) {
@@ -179,6 +182,25 @@ lifted <- function(crate, type, bytes, code = 0L) {
   if (is.null(w)) g() else g()$v
 }
 
+# Slot s's handle, as the mock makes it (F0 0D ... 0s s0): above 2^53.
+# Here, not in test-uniffi-objects.R: tools/ci-run-tests.R shuffles a test
+# file's top-level expressions, definitions included.
+mock_handle <- function(slot) h(sprintf("f00d0000000000%02x", slot * 16L))
+
+# The mock, copied under the platform's name for a crate `zmock`, into a
+# directory of its own, with `bindings` (a file's lines) beside it.
+mock_crate_dir <- function(bindings = NULL, env = parent.frame()) {
+  dir <- withr::local_tempdir(.local_envir = env)
+  lib <- fixture_copy(dir, "zmock")
+  if (!is.null(bindings)) writeLines(bindings, file.path(dir, "zmock.R"))
+  lib
+}
+
+# The mock's hand-written bindings (bindings/zmock.R), with lines added.
+zmock_bindings <- function(...) {
+  c(readLines(testthat::test_path("bindings", "zmock.R")), ...)
+}
+
 # A scalar's bytes in host order, from its big-endian bytes written by hand.
 host_order <- function(bytes) {
   if (.Platform$endian == "little") rev(bytes) else bytes
@@ -198,14 +220,9 @@ fixture_crate_path <- function(var = "ZUFFI_UNIFFI_FIXTURE") {
   path
 }
 
-# Bindings, written by hand (tests/testthat/bindings/), evaluated as
-# generated ones will be: in an environment enclosed by zuffi's namespace.
+# Bindings from tests/testthat/bindings/, loaded with uniffi_load().
 load_bindings <- function(path, file = "zuffi_uniffi_fixture.R", int64 = "double") {
-  lib <- ffi_dlopen(path, int64 = int64)
-  b <- new.env(parent = asNamespace("zuffi"))
-  b$.lib <- lib
-  sys.source(testthat::test_path("bindings", file), envir = b)
-  b
+  uniffi_load(path, bindings = testthat::test_path("bindings", file), int64 = int64)
 }
 
 # The fixture crate's bindings, loaded once per session (the library stays

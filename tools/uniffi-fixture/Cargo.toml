@@ -18,8 +18,8 @@ crate-type = ["cdylib"]
 # from the bindings' (tests/testthat/test-uniffi-fixture.R).
 altered = []
 # The uniffi-bindgen command, for reading the C signatures and checksums
-# that UniFFI's own Swift bindings expect; the hand-written bindings
-# (tests/testthat/bindings/) were checked against them.
+# that UniFFI's own Swift bindings expect; Stage 5's hand-written bindings
+# were checked against them, and Stage 6's generated ones against those.
 bindgen = ["uniffi/cli"]
 
 [[bin]]

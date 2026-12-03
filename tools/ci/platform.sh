@@ -8,7 +8,9 @@
 # installed package (the only place it runs on Linux aarch64), libffi's own
 # call programs, and on Linux a build without libffi. Stage 5 adds the
 # UniFFI fixture crate (tools/uniffi-fixture), built with cargo before the
-# tests, which then require it; Stage 7 libffi's closure programs (roadmap).
+# tests, which then require it; Stage 6 uniffi-bindgen-r, installed at the
+# commit tools/uniffi-bindgen.sh pins; Stage 7 libffi's closure programs
+# (roadmap).
 set -euo pipefail
 os=${1:?usage: tools/ci/platform.sh <macos|windows|ubuntu>}
 profile=${R_ACTIONS_PROFILE:-quick}
@@ -90,6 +92,12 @@ cargo build --locked --release --manifest-path "$crate_dir/Cargo.toml"
 export ZUFFI_UNIFFI_FIXTURE=$(native "$PWD/$crate_dir/target/release/$dylib")
 export ZUFFI_UNIFFI_FIXTURE_ALTERED=$(native "$tmp/uniffi-altered/$dylib")
 export ZUFFI_REQUIRE_UNIFFI_FIXTURE=1
+# uniffi-bindgen-r at the pinned commit, so that test-uniffi-load.R can
+# generate the fixture's bindings again and compare them with the file
+# checked in.
+bindgen=$(tools/uniffi-bindgen.sh install "$tmp/bindgen")
+"$bindgen" --version
+export ZUFFI_UNIFFI_BINDGEN=$(native "$bindgen")
 # The 2^31 - 1 straddle of a RustBuffer needs about 6 GB: the Linux runners
 # have 16.
 [ "$os" = ubuntu ] && export ZUFFI_TEST_BIG_MEMORY=1

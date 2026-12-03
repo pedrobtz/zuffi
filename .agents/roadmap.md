@@ -20,7 +20,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 1 | [Package identity](#stage-1--package-identity) | quick | [#3](https://github.com/pedrobtz/zuffi/issues/3) | [#21](https://github.com/pedrobtz/zuffi/pull/21) | 2026-12-02 |
 | 2 | [Vendored libffi and scalar calls](#stage-2--vendored-libffi-and-scalar-calls) | full | [#4](https://github.com/pedrobtz/zuffi/issues/4) | [#22](https://github.com/pedrobtz/zuffi/pull/22) | 2026-12-02 |
 | 3 | [Pointers, structs and ownership](#stage-3--pointers-structs-and-ownership) | full | [#5](https://github.com/pedrobtz/zuffi/issues/5) | [#23](https://github.com/pedrobtz/zuffi/pull/23) | 2026-12-03 |
-| 4 | [Declaration parser](#stage-4--declaration-parser) | full | [#6](https://github.com/pedrobtz/zuffi/issues/6) | | |
+| 4 | [Declaration parser](#stage-4--declaration-parser) | full | [#6](https://github.com/pedrobtz/zuffi/issues/6) | [#25](https://github.com/pedrobtz/zuffi/pull/25) | 2026-12-03 |
 | 5 | [UniFFI runtime](#stage-5--uniffi-runtime) | full | [#7](https://github.com/pedrobtz/zuffi/issues/7) | | |
 | 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | | |
 | 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | | |

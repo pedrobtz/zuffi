@@ -31,6 +31,7 @@
 
 #include <setjmp.h>
 #include <stdatomic.h>
+#include <stdint.h>
 #include <string.h>
 
 #if defined(_WIN32)

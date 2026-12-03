@@ -1,0 +1,31 @@
+# The UniFFI fixture crate (design §8, roadmap Stage 5): a UniFFI 0.33
+# library covering design §7.3, whose Rust side reports what it received.
+# Built by cargo outside R CMD check (tools/ci/platform.sh), never shipped.
+# Cargo.lock is resolved for rustc 1.88, the oldest the legs are held to:
+#   CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo +1.88.0 generate-lockfile
+[package]
+name = "zuffi_uniffi_fixture"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+# A build whose `echo_i32` has another signature, so its checksum differs
+# from the bindings' (tests/testthat/test-uniffi-fixture.R).
+altered = []
+# The uniffi-bindgen command, for reading the C signatures and checksums
+# that UniFFI's own Swift bindings expect; the hand-written bindings
+# (tests/testthat/bindings/) were checked against them.
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[dependencies]
+uniffi = "=0.33.0"

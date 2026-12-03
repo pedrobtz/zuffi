@@ -67,7 +67,10 @@ test_that("ffi_arg() refuses types C promotes, and names the promoted one", {
     "unsigned short", "bool", "int8_t", "uint8_t", "int16_t", "uint16_t")) {
     expect_error(ffi_arg(1, type), class = "zuffi_variadic_error")
   }
-  expect_error(ffi_arg(1, "struct pt"), class = "zuffi_declare_error")
+  expect_error(ffi_arg(1, "no_such_type"), class = "zuffi_declare_error")
+  # a struct is a C type, and not one a variadic call takes here
+  expect_error(ffi_arg(1, "struct pt"), class = "zuffi_variadic_error")
+  expect_error(ffi_arg(1, "void *"), class = "zuffi_variadic_error")
   expect_error(ffi_arg(1, c("int", "int")), class = "zuffi_variadic_error")
   expect_s3_class(ffi_arg(1L, "int"), "zuffi_arg")
   expect_output(print(ffi_arg(1L, "unsigned int")), "<zuffi_arg unsigned int>")

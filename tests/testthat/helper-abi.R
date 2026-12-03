@@ -30,156 +30,156 @@ abi_structs <- list(
 abi_signatures <- list(
   list(
     types = c("fx_abi_s16m", "fx_abi_s16i", "fx_abi_s24d", "fx_abi_s16p", "fx_abi_s16i", "fx_abi_s5", "fx_abi_s32d", "fx_abi_s20", "double", "fx_abi_s20", "fx_abi_s8f", "int8_t", "uint32_t", "fx_abi_s20", "double", "fx_abi_s1", "fx_abi_s16f"),
-    values = list(list(a = -0x1.4d453dd45046bp+10, b = 3171929510903808), list(a = -2232671090507776, b = 428889142722560), list(a = 0x1.8f5e9f7b5d986p-35, b = 0x1.4e6a6b5100c68p+17, c = 0x1.23d8555547915p-60), list(a = -71L, b = 0x1.4becb6502ec0bp+35), list(a = 1628337160060928, b = -3280999091798016), list(a = c(52L, 148L, 175L, 50L, 61L)), list(a = -0x1.367ab272a73d5p-40, b = 0x1.f092ed23f886ep+45, c = -0x1.ab0783fccbca7p-44, d = 0x1.e8ee36fb65744p+8), list(a = c(303896001L, 5176879L, 738314259L, 129857249L, -333316534L)), -0x1.6047f3275beefp+50, list(a = c(1660593778L, 1544509289L, -357682716L, -812021878L, -1676192059L)), list(a = -468.000, b = -369.625), 66L, 3770494189, list(a = c(1959416412L, 796696716L, -1793676396L, 1749065473L, -952790524L)), -0x1.2094aec3eba2cp-38, list(a = -87L), list(a = -337.750, b = -376.375, c = -135.500, d = -348.750))
+    values = list(list(a = -0x1175C524A00000p-57, b = -1659192888786944), list(a = 3171929510903808, b = -2232671090507776), list(a = 0x18C30944800000p-12, b = 0x14B0ABF7E00000p-4, c = 0x14702D58A00000p-111), list(a = -12L, b = 0x1019F0C9800000p-68), list(a = -2161038470414336, b = 1572181463007232), list(a = c(50L, 61L, 143L, 94L, 8L)), list(a = -0x186F6FB2300000p-13, b = 0x1038716C100000p17, c = 0x1AD761CBE00000p-33, d = 0x19373083700000p-56), list(a = c(129857249L, -333316534L, -1757404057L, -442118105L, -474420803L)), 0x1EA472B2100000p-93, list(a = c(-812021878L, -1676192059L, -484333309L, -936297077L, 822656461L)), list(a = -476.375, b = 440.875), -48L, 4025528399, list(a = c(-952790524L, -636531833L, 1026282887L, -308016520L, 282071004L)), 0x1851210DB00000p-20, list(a = 86L), list(a = -494.125, b = 352.000, c = -292.375, d = 368.250))
   ),
   list(
     types = c("fx_abi_s16i", "fx_abi_s16d", "int16_t", "int8_t", "fx_abi_s12i", "fx_abi_s2", "fx_abi_s12i", "fx_abi_s5", "int32_t", "int64_t", "fx_abi_s3", "uint32_t", "fx_abi_snest3", "int8_t", "int32_t"),
-    values = list(list(a = -2245296666968064, b = 4314548341309440), list(a = 0x1.b4ed1f666a494p-28, b = -0x1.5b6a56d18ab7bp+13), 17636L, 93L, list(a = 653021147L, b = -1926635972L, c = 1692610717L), list(a = 27665L), list(a = 482040455L, b = -119207589L, c = -96226740L), list(a = c(64L, 42L, 255L, 42L, 147L)), -750152524L, -3101192630566912, list(a = 236L, b = 205L, c = 91L), 4015502279, list(a = 147L, b = list(a = 142L, b = 94L, c = 210L), c = 24589L), -4L, -1069441287L)
+    values = list(list(a = -3736488009269248, b = -3304495589097472), list(a = 0x1AD6B6D7E00000p-77, b = 0x1FB2AA04800000p-100), 13467L, 77L, list(a = 1692610717L, b = 1418744034L, c = 1519643990L), list(a = 814L), list(a = -96226740L, b = 316448449L, c = -1138046596L), list(a = c(255L, 42L, 147L, 253L, 219L)), -844946832L, -1730929135452160, list(a = 91L, b = 87L, c = 147L), 3700336230, list(a = 94L, b = list(a = 210L, b = 236L, c = 61L), c = -14754L), -66L, -602989139L)
   ),
   list(
     types = c("uint32_t", "uint32_t", "fx_abi_s20", "fx_abi_s8m", "fx_abi_s3", "fx_abi_s5", "fx_abi_s8m", "fx_abi_snest", "float", "fx_abi_s6", "fx_abi_s6", "fx_abi_s16m", "fx_abi_s16m", "fx_abi_s16f"),
-    values = list(203602666, 1500028990, list(a = c(-533753735L, 1896841929L, -180309809L, 373751296L, 1161640417L)), list(a = 1842357727L, b = 114.250), list(a = 98L, b = 156L, c = 212L), list(a = c(105L, 36L, 176L, 142L, 235L)), list(a = -1870656085L, b = 97.000), list(a = list(a = 173.875, b = -405.750), b = -0x1.f58c74f320258p-3), 261.125, list(a = -7881L, b = 24358L, c = 2800L), list(a = 22819L, b = 9883L, c = -26246L), list(a = -0x1.939593fde06fcp-28, b = -122705581965312), list(a = -0x1.1adda8fe76185p+4, b = 491281857904640), list(a = -239.000, b = -106.125, c = 316.750, d = -272.125))
+    values = list(1574369939, 4184202160, list(a = c(-180309809L, 373751296L, 1161640417L, 1842357727L, 799953519L)), list(a = 130992224L, b = -128.500), list(a = 212L, b = 105L, c = 36L), list(a = c(176L, 142L, 235L, 71L, 168L)), list(a = -170957019L, b = -405.750), list(a = list(a = -268.500, b = -5.375), b = 0x13814DEA500000p-86), 216.875, list(a = 24358L, b = 2800L, c = 22819L), list(a = 9883L, b = -26246L, c = 1041L), list(a = 0x1252B6FF300000p11, b = -631979156439040), list(a = -0x142D3CF8100000p-80, b = 433094383370240), list(a = 316.750, b = -272.125, c = 65.875, d = -211.250))
   ),
   list(
     types = c("fx_abi_s12f", "fx_abi_s8m", "fx_abi_snest3", "fx_abi_s32i", "uint32_t", "fx_abi_s16p", "fx_abi_s1", "int64_t", "fx_abi_s8f", "int16_t", "fx_abi_s6", "fx_abi_s16i", "fx_abi_s4f", "fx_abi_s12f", "fx_abi_s6", "fx_abi_s2", "double", "fx_abi_snest"),
-    values = list(list(a = 65.875, b = -211.250, c = -288.125), list(a = 598289317L, b = 394.625), list(a = 251L, b = list(a = 20L, b = 130L, c = 51L), c = -12358L), list(a = -3276793173770240, b = -491646303076352, c = -4403179036868608, d = -1253036009717760), 569730459, list(a = 79L, b = 0x1.6a7306395a4d3p-43), list(a = 0L), -2133564680306688, list(a = 387.000, b = -91.375), 12055L, list(a = -20075L, b = 20895L, c = 4186L), list(a = -3175861882716160, b = 4305794036137984), list(a = 314.750), list(a = -430.000, b = -81.250, c = 435.875), list(a = 23227L, b = -17398L, c = -22140L), list(a = -12624L), -0x1.3300bf246425ap-32, list(a = list(a = -285.625, b = 68.250), b = -0x1.536d32781e27bp-19))
+    values = list(list(a = -288.125, b = -298.750, c = 394.625), list(a = -1703409113L, b = -369.500), list(a = 130L, b = list(a = 51L, b = 45L, c = 234L), c = -810L), list(a = -4403179036868608, b = -1253036009717760, c = -3308788253720576, d = -2262293838561280), 4064143745, list(a = 62L, b = 0x1A887971700000p-28), list(a = 84L), 1575241618817024, list(a = 47.875, b = -363.125), -20075L, list(a = 20895L, b = 4186L, c = 3328L), list(a = 1586415731212288, b = 4406824352612352), list(a = 219.250), list(a = 9.375, b = 273.250, c = 176.750), list(a = -17398L, b = -22140L, c = -12624L), list(a = -8555L), 0x1F27AF04E00000p-45, list(a = list(a = -285.625, b = 68.250), b = -0x10176E83700000p-45))
   ),
   list(
     types = c("fx_abi_s3", "uint32_t", "fx_abi_s16i", "fx_abi_s5", "fx_abi_s16m", "fx_abi_s16f", "fx_abi_s32d", "fx_abi_s12f", "fx_abi_s5", "fx_abi_s16f", "fx_abi_s3", "fx_abi_s32i", "int64_t", "uint32_t", "fx_abi_s32d"),
-    values = list(list(a = 153L, b = 75L, c = 32L), 460393981, list(a = -1374362254966784, b = -3321691306459136), list(a = c(211L, 106L, 238L, 245L, 63L)), list(a = -0x1.303d50d92622dp-35, b = -3402001408851968), list(a = -400.875, b = 321.750, c = 138.750, d = -307.750), list(a = 0x1.aecac549cb3f6p+22, b = 0x1.1e272ec9a338cp-13, c = 0x1.5281f8f8da6a3p+52, d = 0x1.6e335115cdp+21), list(a = 372.625, b = 472.750, c = -333.250), list(a = c(13L, 35L, 52L, 218L, 236L)), list(a = 68.625, b = -293.500, c = 292.750, d = 307.500), list(a = 175L, b = 235L, c = 143L), list(a = -2444685886881792, b = 4107875385344000, c = -310132542013440, d = 2274083565731840), 2830331522580480, 3453752884, list(a = -0x1.29a20dad00fe2p-53, b = -0x1.8cffb8810012ep-40, c = 0x1.195f85ab95dfdp+33, d = 0x1.2df14ba5216dbp-19))
+    values = list(list(a = 32L, b = 113L, c = 240L), 563577804, list(a = 4180832421937152, b = -1814994882658304), list(a = c(238L, 245L, 63L, 94L, 125L)), list(a = -0x184CA458E00000p-95, b = 3155336689090560), list(a = 138.750, b = -307.750, c = -419.375, d = 477.125), list(a = -0x1F62F23D200000p-16, b = -0x16D15651300000p-74, c = 0x1BEE4B41600000p-76, d = 0x1E81B259F00000p-51), list(a = 472.750, b = -333.250, c = -18.375), list(a = c(35L, 52L, 218L, 236L, 197L)), list(a = -293.500, b = 292.750, c = 307.500, d = 65.875), list(a = 235L, b = 143L, c = 132L), list(a = 4107875385344000, b = -310132542013440, c = 2274083565731840, d = 2830331522580480), 2739445142913024, 422583667, list(a = -0x165D87AE500000p-50, b = 0x1788B2DEF00000p-40, c = 0x1055E7E9300000p-92, d = 0x14610B1F000000p-5))
   ),
   list(
     types = c("fx_abi_s16f", "fx_abi_s16i", "fx_abi_s20", "int32_t", "fx_abi_s8f", "fx_abi_s12f", "fx_abi_s5", "int32_t", "fx_abi_s20", "fx_abi_s16d", "fx_abi_s5", "fx_abi_s12i", "fx_abi_s16i", "uint8_t", "fx_abi_s4f", "fx_abi_s6", "fx_abi_s8m"),
-    values = list(list(a = 143.500, b = -306.000, c = -481.250, d = -156.250), list(a = 1260428114001920, b = 3569465610469376), list(a = c(101401464L, -1020429766L, -952433354L, -688614385L, -1838349071L)), 745127230L, list(a = -288.000, b = -177.250), list(a = 115.125, b = -144.125, c = 264.125), list(a = c(231L, 255L, 9L, 168L, 28L)), 845928833L, list(a = c(-669431324L, 1475129703L, 888355630L, -1096947644L, -1191840155L)), list(a = 0x1.3cf2ba1d8d32p+5, b = -0x1.13f0505cee7b7p+4), list(a = c(10L, 62L, 70L, 32L, 74L)), list(a = -1695740405L, b = 302658758L, c = -167826131L), list(a = 1941166333362176, b = -1860789331820544), 120L, list(a = -365.000), list(a = 9152L, b = -29150L, c = 29696L), list(a = -1556863194L, b = -178.000))
+    values = list(list(a = -292.375, b = 482.125, c = -402.625, d = 137.625), list(a = -4139594094215168, b = 1677877359673344), list(a = c(-896483507L, 1157622049L, -1199596394L, 1673791125L, 373144469L)), 545390048L, list(a = 171.875, b = -18.875), list(a = 65.000, b = -304.500, c = 208.375), list(a = c(40L, 104L, 218L, 203L, 184L)), 616063152L, list(a = c(807124337L, -477375250L, 1925717848L, -166602112L, -273850866L)), list(a = 0x1AD3BB03A00000p-110, b = 0x1B73EF49F00000p-88), list(a = c(74L, 120L, 94L, 66L, 43L)), list(a = -826356465L, b = 757372302L, c = 1565953602L), list(a = -655336874704896, b = 877529353158656), 202L, list(a = -393.750), list(a = 29696L, b = 29920L, c = 8887L), list(a = -437247517L, b = 440.750))
   ),
   list(
     types = c("int64_t", "fx_abi_s1", "fx_abi_snest", "int64_t", "fx_abi_s16m", "uint32_t", "uint32_t", "fx_abi_snest3", "fx_abi_s24d", "uint8_t", "fx_abi_s8i", "uint32_t", "fx_abi_s2", "fx_abi_s16d", "fx_abi_s20", "float", "fx_abi_s8i", "fx_abi_s8m"),
-    values = list(-3298624507215872, list(a = 16L), list(a = list(a = 277.375, b = 264.875), b = -0x1.8ff5068a53cc6p-49), 4000323007938560, list(a = 0x1.deb0baf908a67p-45, b = -1799347366789120), 2248652118, 4260158794, list(a = 60L, b = list(a = 86L, b = 93L, c = 232L), c = -8479L), list(a = -0x1.f145ff06c9492p+5, b = -0x1.9b35c9c537801p+27, c = -0x1.ef9610df5cec2p+25), 205L, list(a = -390373914L, b = -1125648985L), 1467514908, list(a = -6943L), list(a = -0x1.3e288807c2889p+60, b = 0x1.74b43678e1ca6p+26), list(a = c(1614525060L, -338218702L, 759262244L, -634209024L, -1556575854L)), -376.875, list(a = -810085373L, b = -1028966038L), list(a = -1881463590L, b = -336.375))
+    values = list(-899044574494720, list(a = 88L), list(a = list(a = 379.375, b = -109.125), b = 0x1E946242E00000p-79), -3026921971515392, list(a = -0x1B387F0A800000p-113, b = 4430600909881344), 3728499044, 4166446028, list(a = 93L, b = list(a = 232L, b = 163L, c = 17L), c = -11212L), list(a = 0x1E8B5864700000p-109, b = 0x141B266C200000p-116, c = -0x137F55DF600000p12), 17L, list(a = -1696203013L, b = 1924678627L), 3497388124, list(a = 7500L), list(a = 0x1AE26347200000p9, b = 0x1C99DAE1F00000p-30), list(a = c(759262244L, -634209024L, -1556575854L, -939828987L, -810085373L)), 464.625, list(a = -1881463590L, b = 79901692L), list(a = -104292615L, b = 414.875))
   ),
   list(
     types = c("uint32_t", "fx_abi_s32d", "int64_t", "fx_abi_s32d", "int64_t", "fx_abi_s6", "fx_abi_s1", "int8_t", "fx_abi_s8f", "fx_abi_s32i", "fx_abi_snest3", "fx_abi_snest3", "fx_abi_s12i"),
-    values = list(2035500305, list(a = 0x1.c1e2448d667dcp+55, b = 0x1.bcb50130b40dp+25, c = 0x1.ef699d8608908p+8, d = -0x1.645c9ac381a47p-65), 2545579288690688, list(a = -0x1.595ebf2ee3d5cp+17, b = -0x1.5b06765bb0899p+47, c = -0x1.99d3abe613a99p-27, d = -0x1.347256167c528p-50), 2705540713021440, list(a = -5460L, b = -7911L, c = -15610L), list(a = 71L), -42L, list(a = -416.750, b = -228.250), list(a = -2890358339928064, b = -1773690280738816, c = 3646003934658560, d = 2739251051495424), list(a = 150L, b = list(a = 139L, b = 87L, c = 219L), c = 16727L), list(a = 250L, b = list(a = 125L, b = 1L, c = 73L), c = 17444L), list(a = -377581869L, b = 1360309258L, c = -505912724L))
+    values = list(2640562740, list(a = -0x1ABEF8C5E00000p-83, b = -0x1B852E92400000p-92, c = -0x1B099B79800000p-97, d = 0x17F9D59E400000p-31), -4156770180136960, list(a = -0x1A9E648C700000p-105, b = -0x14CE30E2400000p-119, c = -0x141CC493800000p-64, d = 0x1AD45C28000000p-27), -1130832469164032, list(a = -7911L, b = -15610L, c = -16963L), list(a = -42L), 54L, list(a = -228.250, b = -56.875), list(a = -1773690280738816, b = 3646003934658560, c = 2739251051495424, d = 1463230562041856), list(a = 139L, b = list(a = 87L, b = 219L, c = 230L), c = 2506L), list(a = 125L, b = list(a = 1L, b = 73L, c = 64L), c = -3419L), list(a = 1360309258L, b = -505912724L, c = 301635249L))
   ),
   list(
     types = c("uint8_t", "fx_abi_s12i", "fx_abi_s8m"),
-    values = list(77L, list(a = 1752060797L, b = -791336089L, c = -365743813L), list(a = 1079093497L, b = -368.000))
+    values = list(33L, list(a = -791336089L, b = -365743813L, c = 1079093497L), list(a = 564508165L, b = 480.750))
   ),
   list(
     types = c("fx_abi_s3", "int64_t", "fx_abi_s12i", "fx_abi_s12f", "fx_abi_s16p"),
-    values = list(list(a = 166L, b = 121L, c = 28L), -264370900697088, list(a = 693460273L, b = -418987623L, c = -1676241341L), list(a = 43.375, b = 71.875, c = -442.625), list(a = -3L, b = -0x1.bc146dac28bf6p+56))
+    values = list(list(a = 121L, b = 28L, c = 124L), 1561533714792448, list(a = -418987623L, b = -1676241341L, c = 265375093L), list(a = 71.875, b = -442.625, c = -359.875), list(a = -88L, b = -0x10222391100000p-50))
   ),
   list(
     types = c("fx_abi_s4f", "fx_abi_s16d", "fx_abi_s8i", "uint8_t", "fx_abi_s3", "double", "fx_abi_s12i"),
-    values = list(list(a = 84.750), list(a = 0x1.53aced0f40516p-1, b = -0x1.549199e647384p-55), list(a = 1946068629L, b = 1652013820L), 5L, list(a = 149L, b = 247L, c = 252L), -0x1.1e2f844f30c06p-3, list(a = -1837308925L, b = -898440158L, c = -1188215790L))
+    values = list(list(a = 495.000), list(a = -0x1AB3627B900000p-87, b = 0x1D6D0910D00000p-116), list(a = 1946068629L, b = 1652013820L), 5L, list(a = 149L, b = 247L, c = 252L), -0x114C61E9100000p-78, list(a = -483196352L, b = -1837308925L, c = -898440158L))
   ),
   list(
     types = c("fx_abi_s16m", "fx_abi_s4f", "fx_abi_s16i", "fx_abi_s2", "fx_abi_s16f", "fx_abi_s1", "uint32_t"),
-    values = list(list(a = 0x1.96860f0165d53p+52, b = -3412657059135488), list(a = 66.000), list(a = -3392321569685504, b = 3665261718667264), list(a = -7011L), list(a = -377.375, b = 482.250, c = -11.125, d = -10.250), list(a = 9L), 41898731)
+    values = list(list(a = 0x133F445C300000p17, b = -900975158099968), list(a = 492.125), list(a = -2755281645731840, b = -3392321569685504), list(a = 12243L), list(a = 325.625, b = -377.375, c = 482.250, d = -11.125), list(a = -22L), 577574975)
   ),
   list(
     types = c("fx_abi_s16m", "int8_t", "fx_abi_s16d", "fx_abi_s16p", "fx_abi_s24d", "uint8_t"),
-    values = list(list(a = -0x1.f5f31eb320c7p-48, b = -1591319656923136), -77L, list(a = 0x1.03ee99fe65b02p-56, b = 0x1.d7ffce4566232p+43), list(a = -7L, b = -0x1.e4cd5a98cfd5bp-47), list(a = 0x1.13ef7e63faa5dp+25, b = 0x1.17d384adb032dp-53, c = 0x1.3ca034ad90662p+4), 194L)
+    values = list(list(a = -0x1027F52EC00000p-46, b = -2796278798876672), 97L, list(a = 0x12B17A40300000p-53, b = -0x1F2943D5A00000p-23), list(a = -7L, b = 0x116D6E24A00000p-114), list(a = 0x1A425D48900000p-67, b = -0x167CD8EF600000p14, c = -0x13215AA5000000p-26), 208L)
   ),
   list(
     types = c("fx_abi_s16f", "int64_t", "fx_abi_s16m", "fx_abi_snest", "fx_abi_s3", "fx_abi_s2", "fx_abi_s16m", "fx_abi_s16f", "fx_abi_s12f"),
-    values = list(list(a = 343.750, b = 358.000, c = -478.250, d = 184.500), -250958640578560, list(a = 0x1.a9a966b907181p+66, b = 67043470606336), list(a = list(a = 37.875, b = -207.875), b = 0x1.88abbc1ee53d9p+42), list(a = 248L, b = 10L, c = 249L), list(a = -12691L), list(a = 0x1.aff49c9d4a1dap-27, b = -4438184213610496), list(a = -298.125, b = -408.750, c = -8.250, d = 190.875), list(a = 490.750, b = 142.250, c = 347.250))
+    values = list(list(a = -478.250, b = 184.500, c = 295.750, d = -376.625), 2496063265046528, list(a = 0x12F6869E000000p-87, b = 2252124975005696), list(a = list(a = -457.750, b = -423.875), b = -0x13BF8278400000p-47), list(a = 243L, b = 76L, c = 219L), list(a = -21078L), list(a = -0x10F5E016500000p-102, b = -1320105807970304), list(a = 446.000, b = 484.375, c = 115.375, d = -274.500), list(a = 12.500, b = 36.375, c = 124.750))
   ),
   list(
     types = c("fx_abi_s8m", "fx_abi_s12f", "int32_t", "fx_abi_s16d", "fx_abi_s16p", "fx_abi_s6", "fx_abi_s12f", "fx_abi_s24d"),
-    values = list(list(a = -1038045995L, b = 484.375), list(a = 115.375, b = -274.500, c = 12.500), 261939370L, list(a = -0x1.d73d387def58fp-41, b = 0x1.3c1dee5a25e72p+63), list(a = -1L, b = -0x1.83cdf531ea254p+43), list(a = -8246L, b = 22701L, c = -12376L), list(a = 186.750, b = -91.500, c = -373.250), list(a = -0x1.b196f11292776p-62, b = 0x1.43c969c81addcp+10, c = 0x1.20a5da2d63ap-50))
+    values = list(list(a = -61172074L, b = 429.000), list(a = -459.125, b = 80.875, c = -327.625), -1634599055L, list(a = -0x15A11A70300000p-41, b = 0x1CDDD219A00000p-86), list(a = 18L, b = -0x16CC4EFEC00000p-39), list(a = 14524L, b = 29137L, c = 11200L), list(a = 430.875, b = 251.125, c = 178.875), list(a = 0x113854A4600000p-64, b = 0x1D7D00E7E00000p-12, c = -0x110AA7AA400000p-37))
   ),
   list(
     types = c("fx_abi_s16i", "double", "fx_abi_s32d", "fx_abi_s16f", "fx_abi_s16f", "fx_abi_s16d", "int8_t"),
-    values = list(list(a = 3984242019139584, b = 2787327323668480), 0x1.7c695c32de9f4p-67, list(a = 0x1.d7c47006d2c74p-17, b = 0x1.fb9c557c5191bp+0, c = -0x1.c4f68c8667b9dp+18, d = -0x1.a415fae9d4c4cp+57), list(a = -201.875, b = -321.250, c = -383.875, d = -158.250), list(a = -33.750, b = 9.750, c = -80.000, d = 1.375), list(a = 0x1.888e185760942p+28, b = 0x1.5697f8884eafap-12), -31L)
+    values = list(list(a = 2258804513177600, b = 3330809670926336), -0x1F8D49DAE00000p-90, list(a = 0x141B124F400000p-102, b = -0x12990380400000p-39, c = 0x1A596D84B00000p-88, d = 0x1CFABFE3F00000p6), list(a = -396.625, b = 143.625, c = -475.000, d = 94.375), list(a = -13.125, b = -396.125, c = 42.500, d = 30.125), list(a = 0x16A45BB2F00000p-88, b = 0x1481D51A900000p-117), -31L)
   ),
   list(
     types = c("uint8_t", "fx_abi_s20", "fx_abi_s16p", "fx_abi_s16p"),
-    values = list(88L, list(a = c(1650509982L, -1843949987L, -951151053L, -873210512L, 1018236253L)), list(a = -97L, b = 0x1.889b26cef5559p-1), list(a = -97L, b = 0x1.cdc8b0cc6bb66p-57))
+    values = list(175L, list(a = c(1110610757L, -1968520027L, 1578618170L, 1623540672L, -550587371L)), list(a = 66L, b = 0x128982E5700000p3), list(a = 64L, b = 0x1D9F0E6FD00000p-113))
   ),
   list(
     types = c("fx_abi_s24d", "fx_abi_s24d", "uint8_t"),
-    values = list(list(a = -0x1.10ca583f1f289p+12, b = 0x1.120cab75fa24bp+49, c = 0x1.a0dd92804f689p+6), list(a = -0x1.fedaf1ae6c8ebp-43, b = 0x1.2dddf2b3a11fbp+21, c = 0x1.a708b6a32c553p-60), 208L)
+    values = list(list(a = -0x14944CE7F00000p-48, b = 0x1C236709D00000p-43, c = 0x1FBF6989A00000p10), list(a = -0x1C4D0E39400000p-118, b = 0x10B6726B200000p-114, c = 0x184BD67F700000p-21), 144L)
   ),
   list(
     types = c("fx_abi_s8m", "fx_abi_s16d", "int64_t", "fx_abi_s32d", "int32_t", "fx_abi_s6", "fx_abi_s8i", "uint32_t", "fx_abi_s3"),
-    values = list(list(a = -333646468L, b = -371.750), list(a = -0x1.8bde51235f3f5p+40, b = -0x1.04eb3d1c53048p-47), -920706961375232, list(a = 0x1.43f4c3ed7ba5cp+59, b = -0x1.dbc5b28e8543ap+53, c = 0x1.307d457d7e60ep+19, d = 0x1.deb875dcc3876p-7), 803082516L, list(a = 2973L, b = 23782L, c = -6914L), list(a = 1223842934L, b = 744260493L), 2941941753, list(a = 162L, b = 51L, c = 62L))
+    values = list(list(a = -1559234423L, b = -380.250), list(a = -0x19DA65CD400000p-27, b = -0x10D8C01FA00000p-62), 434815862046720, list(a = -0x1ED905AE000000p-19, b = 0x1F81988FE00000p0, c = -0x1D2168E0800000p-74, d = 0x1CE53715100000p-30), 1072428671L, list(a = 7022L, b = 9766L, c = 14866L), list(a = 1718794520L, b = 753071002L), 3276339004, list(a = 73L, b = 213L, c = 125L))
   ),
   list(
     types = c("float", "fx_abi_s4f", "fx_abi_s32i", "uint32_t"),
-    values = list(-293.875, list(a = 31.750), list(a = -3315337518907392, b = 4421546368040960, c = 1325754430259200, d = 961889555185664), 2212072528)
+    values = list(-360.750, list(a = -217.125), list(a = 545377092632576, b = -2194270276550656, c = 3785366488219648, d = -1591617762885632), 2173839317)
   ),
   list(
     types = c("fx_abi_snest", "fx_abi_s16f", "fx_abi_s5", "fx_abi_s20"),
-    values = list(list(a = list(a = -11.750, b = -52.000), b = 0x1.5979015619a67p-38), list(a = -217.375, b = 219.625, c = -360.750, d = -217.125), list(a = c(128L, 162L, 150L, 195L, 146L)), list(a = c(1391901052L, -1000448025L, -706240909L, -206517455L, 254436238L)))
+    values = list(list(a = list(a = 302.500, b = 101.500), b = 0x172C86B0400000p11), list(a = -261.125, b = -120.125, c = -485.125, d = -277.625), list(a = c(135L, 28L, 248L, 95L, 233L)), list(a = c(-1861378217L, 1064537934L, 317367290L, -755091693L, -1018281368L)))
   ),
   list(
     types = c("double", "uint32_t", "double", "fx_abi_s8f", "fx_abi_s16f", "fx_abi_snest3", "int32_t"),
-    values = list(0x1.fee995d6e2237p+35, 3229049487, 0x1.22e9e366d48c5p+26, list(a = -309.000, b = 279.875), list(a = 233.125, b = -216.125, c = -367.875, d = 149.875), list(a = 172L, b = list(a = 212L, b = 14L, c = 74L), c = 9720L), -1731767608L)
+    values = list(0x1700E3FA500000p-80, 288012337, -0x1F126223600000p-47, list(a = 384.875, b = -371.000), list(a = -271.500, b = -202.125, c = -187.125, d = 236.375), list(a = 187L, b = list(a = 98L, b = 12L, c = 181L), c = 26517L), -149187371L)
   ),
   list(
     types = c("uint32_t", "fx_abi_s16f", "fx_abi_s3", "fx_abi_s16i", "fx_abi_s1"),
-    values = list(4045808181, list(a = 360.000, b = -170.875, c = 384.875, d = -371.000), list(a = 36L, b = 79L, c = 199L), list(a = 1935586535407616, b = -3211227178205184), list(a = -2L))
+    values = list(3262618592, list(a = -406.875, b = 457.125, c = -234.000, d = 432.625), list(a = 110L, b = 205L, c = 240L), list(a = 2631164567224320, b = -1557891842572288), list(a = -4L))
   ),
   list(
     types = c("int64_t", "fx_abi_s8i", "int64_t", "double", "double", "fx_abi_s8m", "fx_abi_s8m", "fx_abi_s32d", "fx_abi_s8i", "fx_abi_s2"),
-    values = list(4047975730905088, list(a = 1776701224L, b = 753156313L), 3264136240693248, -0x1.3a280db27216ep-17, 0x1.d7828b24ce51bp-24, list(a = 592833463L, b = -155.000), list(a = -691842958L, b = 248.000), list(a = -0x1.c4aa50724fa5cp-25, b = 0x1.069dccb170bf6p-49, c = -0x1.6a04cd17c58e4p-50, d = 0x1.b1aad6945d82dp+43), list(a = 410058730L, b = -1849306152L), list(a = -14963L))
+    values = list(-1809486893285376, list(a = 74934612L, b = 1121944870L), 4195488429506560, -0x188A1B49300000p-69, 0x1C905A5C800000p5, list(a = -1267485860L, b = 339.750), list(a = -1849306152L, b = 496.625), list(a = 0x13ABD657700000p-108, b = -0x102DDEE9D00000p-19, c = 0x11AF4B88D00000p-2, d = 0x108512A1B00000p-89), list(a = 1756971473L, b = -1642944926L), list(a = 11957L))
   ),
   list(
     types = c("double", "fx_abi_s3", "fx_abi_s16d", "fx_abi_snest", "fx_abi_s32d"),
-    values = list(0x1.1900e4b2f9bbdp+30, list(a = 190L, b = 101L, c = 244L), list(a = 0x1.d572cfeb1a07bp-10, b = 0x1.f6a5a7f0be7b7p+36), list(a = list(a = 26.250, b = 231.125), b = 0x1.bffccf9d8beb2p+59), list(a = -0x1.e315d81f229d2p-67, b = 0x1.c0091096abb39p-52, c = 0x1.23f73a0cea409p-24, d = 0x1.fb74cfac51189p+14))
+    values = list(-0x1BC3863FF00000p-84, list(a = 183L, b = 128L, c = 182L), list(a = -0x18BF6FE5E00000p-51, b = -0x1C06E184A00000p-107), list(a = list(a = -481.000, b = -235.000), b = -0x17999982000000p-33), list(a = -0x172604DF700000p-90, b = 0x175E568A600000p-106, c = -0x179428A6000000p-10, d = -0x17550523100000p-70))
   ),
   list(
     types = c("fx_abi_s6", "fx_abi_snest3", "fx_abi_s8i", "fx_abi_s20", "fx_abi_s1", "fx_abi_s20", "int32_t", "fx_abi_s16m", "fx_abi_s4f"),
-    values = list(list(a = -117L, b = -720L, c = 23919L), list(a = 30L, b = list(a = 229L, b = 205L, c = 183L), c = -7970L), list(a = -105313689L, b = -123205197L), list(a = c(-1068511324L, -191460980L, 209851550L, -166972592L, -1385430305L)), list(a = -50L), list(a = c(-1352805785L, 785445165L, 684924817L, -1776274601L, -638107527L)), -1923958906L, list(a = 0x1.846f822d20458p+49, b = -3202069909471232), list(a = 95.375))
+    values = list(list(a = 15636L, b = -26335L, c = -28755L), list(a = 177L, b = list(a = 203L, b = 121L, c = 123L), c = 371L), list(a = -1422004696L, b = -209285887L), list(a = c(809899899L, 1112461753L, 657914578L, 1672544784L, -1199036135L)), list(a = 98L), list(a = c(997145308L, -1188235046L, 1701957312L, 1579189780L, 596646117L)), 1933073494L, list(a = 0x16E35E66000000p-86, b = -3729602251849728), list(a = 486.625))
   ),
   list(
     types = c("fx_abi_s5", "fx_abi_s5"),
-    values = list(list(a = c(213L, 50L, 27L, 10L, 66L)), list(a = c(198L, 209L, 243L, 236L, 17L)))
+    values = list(list(a = c(148L, 153L, 242L, 132L, 45L)), list(a = c(127L, 47L, 3L, 71L, 51L)))
   ),
   list(
     types = c("fx_abi_s6", "fx_abi_snest3"),
-    values = list(list(a = -19726L, b = 18853L, c = 15209L), list(a = 242L, b = list(a = 132L, b = 45L, c = 127L), c = 8147L))
+    values = list(list(a = 11880L, b = -11947L, c = 14749L), list(a = 18L, b = list(a = 97L, b = 244L, c = 157L), c = 17465L))
   ),
   list(
     types = c("fx_abi_s1", "fx_abi_s16i", "fx_abi_s8i", "int16_t", "double"),
-    values = list(list(a = -29L), list(a = -1611426844114944, b = -1085181934960640), list(a = 1722038773L, b = -1541742688L), 14318L, -0x1.dd12ed7103b09p+5)
+    values = list(list(a = 92L), list(a = 1479844755931136, b = -1722165319696384), list(a = -1315380400L, b = -361554993L), 4849L, 0x1DD76B6D900000p0)
   ),
   list(
     types = c("fx_abi_s12i", "fx_abi_s5", "fx_abi_snest3", "uint32_t", "fx_abi_s12f", "int16_t", "fx_abi_s8f", "fx_abi_s12f"),
-    values = list(list(a = 589147459L, b = 731318700L, c = -1045720518L), list(a = c(97L, 244L, 157L, 11L, 105L)), list(a = 192L, b = list(a = 15L, b = 13L, c = 208L), c = 9184L), 2283890017, list(a = 442.750, b = 325.625, c = 136.625), 14408L, list(a = -359.125, b = -67.625), list(a = -481.875, b = -5.875, c = 234.375))
+    values = list(list(a = -431206129L, b = -788837495L, c = 1008857865L), list(a = c(113L, 243L, 61L, 186L, 76L)), list(a = 117L, b = list(a = 142L, b = 229L, c = 97L), c = 17662L), 659321371, list(a = -218.500, b = 208.875, c = -95.875), -18851L, list(a = 401.375, b = -323.625), list(a = -289.625, b = 319.875, c = -358.375))
   ),
   list(
     types = c("fx_abi_s6", "fx_abi_s8m", "fx_abi_s32i", "fx_abi_s16f", "int8_t", "fx_abi_s24d", "fx_abi_snest3", "fx_abi_s16i", "fx_abi_s12f", "fx_abi_s8m"),
-    values = list(list(a = -18763L, b = -8509L, c = -19940L), list(a = -362490980L, b = 208.875), list(a = 1570321247240192, b = 3686123589074944, c = -2971159131848704, d = 2116984470765568), list(a = -323.625, b = -289.625, c = 319.875, d = -358.375), 86L, list(a = -0x1.c6dbd6458830ap-28, b = 0x1.2fd99df640623p-1, c = 0x1.d8c663b450cfap+46), list(a = 93L, b = list(a = 173L, b = 45L, c = 103L), c = -17239L), list(a = -294781741694976, b = -719458066759680), list(a = -453.875, b = -303.875, c = -72.500), list(a = 862328018L, b = -28.375))
+    values = list(list(a = 1038L, b = -16035L, c = -1753L), list(a = 348905340L, b = -269.625), list(a = 585297794433024, b = -1006795319410688, c = -2485174061236224, d = 4105191139835904), list(a = -206.375, b = 216.875, c = -148.125, d = 71.125), 59L, list(a = -0x16B8D40EC00000p-87, b = 0x18D5C7AE900000p-61, c = -0x175C3880700000p14), list(a = 156L, b = list(a = 6L, b = 55L, c = 236L), c = 115L), list(a = 520067603234816, b = -2260514004533248), list(a = -139.250, b = -398.125, c = -235.875), list(a = 644149009L, b = -332.125))
   ),
   list(
     types = c("fx_abi_s12f"),
-    values = list(list(a = 257.375, b = -460.625, c = 196.375))
+    values = list(list(a = 52.750, b = 32.500, c = 241.750))
   )
 )
 
 # The value each echo oracle passes, per struct class, in order.
 abi_echo_values <- list(
-  fx_abi_s1 = list(a = 34L),
-  fx_abi_s2 = list(a = 13782L),
-  fx_abi_s3 = list(a = 55L, b = 236L, c = 248L),
-  fx_abi_s4f = list(a = 192.375),
-  fx_abi_s5 = list(a = c(199L, 192L, 70L, 47L, 65L)),
-  fx_abi_s6 = list(a = 28687L, b = -25740L, c = 12100L),
-  fx_abi_s8i = list(a = -245709563L, b = -578698624L),
-  fx_abi_s8f = list(a = -418.500, b = -403.250),
-  fx_abi_s8m = list(a = 88121411L, b = -195.750),
-  fx_abi_s12f = list(a = 338.500, b = 451.250, c = -84.500),
-  fx_abi_s12i = list(a = -967169487L, b = 1424009153L, c = 1779791509L),
-  fx_abi_s16i = list(a = 841569745764352, b = 3454227714146304),
-  fx_abi_s16d = list(a = -0x1.c3d9b58b75e8cp+46, b = -0x1.61774523ed7b4p-46),
-  fx_abi_s16m = list(a = -0x1.de191e2595849p+1, b = 4257695213289472),
-  fx_abi_s16p = list(a = 58L, b = 0x1.6d7eec9757c3fp-65),
-  fx_abi_s16f = list(a = -423.125, b = 473.500, c = 212.500, d = 146.875),
-  fx_abi_s20 = list(a = c(-439310694L, -311841799L, -662311830L, 1565817657L, -877696281L)),
-  fx_abi_s24d = list(a = 0x1.530d0318adf4dp+51, b = 0x1.91fd9cea6e505p-70, c = -0x1.3481d12e41b35p+26),
-  fx_abi_s32d = list(a = 0x1.6802e049d873ep+17, b = 0x1.e7cd56efb4af9p-48, c = -0x1.37f6b8e22022p+13, d = 0x1.3c3697792be6dp-44),
-  fx_abi_s32i = list(a = -2907179094900736, b = 1988880465133568, c = -2393779162054656, d = 3375780092444672),
-  fx_abi_snest = list(a = list(a = 485.500, b = -405.500), b = 0x1.435dd0e4e1b5p+46),
-  fx_abi_snest3 = list(a = 7L, b = list(a = 116L, b = 28L, c = 161L), c = 14006L)
+  fx_abi_s1 = list(a = 16L),
+  fx_abi_s2 = list(a = -6714L),
+  fx_abi_s3 = list(a = 140L, b = 6L, c = 163L),
+  fx_abi_s4f = list(a = -195.750),
+  fx_abi_s5 = list(a = c(52L, 186L, 252L, 25L, 34L)),
+  fx_abi_s6 = list(a = 8891L, b = -471L, c = 7306L),
+  fx_abi_s8i = list(a = 1654525248L, b = -311113073L),
+  fx_abi_s8f = list(a = -218.000, b = 75.875),
+  fx_abi_s8m = list(a = -1444846167L, b = 355.000),
+  fx_abi_s12f = list(a = 191.250, b = 222.625, c = 300.250),
+  fx_abi_s12i = list(a = 650312904L, b = 602463510L, c = -957922345L),
+  fx_abi_s16i = list(a = -405476974002176, b = -52604119810048),
+  fx_abi_s16d = list(a = 0x19F5219E300000p-12, b = -0x15644854600000p-110),
+  fx_abi_s16m = list(a = 0x1559CAED800000p-7, b = -4454718361305088),
+  fx_abi_s16p = list(a = 39L, b = 0x121D2BD7D00000p-95),
+  fx_abi_s16f = list(a = -232.500, b = 256.500, c = 382.875, d = 403.375),
+  fx_abi_s20 = list(a = c(-646894979L, 1003139114L, 544234496L, -437079650L, -1363716695L)),
+  fx_abi_s24d = list(a = 0x1C2E0A49600000p-62, b = 0x1AEE7C69D00000p-25, c = -0x1B887028D00000p-90),
+  fx_abi_s32d = list(a = -0x115CC6E3800000p-113, b = -0x11E741D0800000p-18, c = -0x1ABE6DE5100000p-15, d = -0x1E99F91BB00000p-82),
+  fx_abi_s32i = list(a = 2196144287383552, b = -1097574710771712, c = 2867493383176192, d = 4161806937358336),
+  fx_abi_snest = list(a = list(a = -213.375, b = 471.000), b = -0x1C9CD582B00000p-62),
+  fx_abi_snest3 = list(a = 69L, b = list(a = 137L, b = 128L, c = 66L), c = 19405L)
 )

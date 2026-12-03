@@ -6,38 +6,38 @@ SEXP zuffi_test_abi(SEXP k_) {
   int k = Rf_asInteger(k_);
   uint32_t h = 0;
   switch (k) {
-  case 1: h = fx_abi_1((fx_abi_s16m){-0x1.4d453dd45046bp+10, INT64_C(3171929510903808)}, (fx_abi_s16i){INT64_C(-2232671090507776), INT64_C(428889142722560)}, (fx_abi_s24d){0x1.8f5e9f7b5d986p-35, 0x1.4e6a6b5100c68p+17, 0x1.23d8555547915p-60}, (fx_abi_s16p){-71, 0x1.4becb6502ec0bp+35}, (fx_abi_s16i){INT64_C(1628337160060928), INT64_C(-3280999091798016)}, (fx_abi_s5){{52, 148, 175, 50, 61}}, (fx_abi_s32d){-0x1.367ab272a73d5p-40, 0x1.f092ed23f886ep+45, -0x1.ab0783fccbca7p-44, 0x1.e8ee36fb65744p+8}, (fx_abi_s20){{303896001, 5176879, 738314259, 129857249, -333316534}}, (double)-0x1.6047f3275beefp+50, (fx_abi_s20){{1660593778, 1544509289, -357682716, -812021878, -1676192059}}, (fx_abi_s8f){-468.000f, -369.625f}, (int8_t)66, (uint32_t)3770494189u, (fx_abi_s20){{1959416412, 796696716, -1793676396, 1749065473, -952790524}}, (double)-0x1.2094aec3eba2cp-38, (fx_abi_s1){-87}, (fx_abi_s16f){-337.750f, -376.375f, -135.500f, -348.750f}); break;
-  case 2: h = fx_abi_2((fx_abi_s16i){INT64_C(-2245296666968064), INT64_C(4314548341309440)}, (fx_abi_s16d){0x1.b4ed1f666a494p-28, -0x1.5b6a56d18ab7bp+13}, (int16_t)17636, (int8_t)93, (fx_abi_s12i){653021147, -1926635972, 1692610717}, (fx_abi_s2){27665}, (fx_abi_s12i){482040455, -119207589, -96226740}, (fx_abi_s5){{64, 42, 255, 42, 147}}, (int32_t)-750152524, (int64_t)INT64_C(-3101192630566912), (fx_abi_s3){236, 205, 91}, (uint32_t)4015502279u, (fx_abi_snest3){147, {142, 94, 210}, 24589}, (int8_t)-4, (int32_t)-1069441287); break;
-  case 3: h = fx_abi_3((uint32_t)203602666u, (uint32_t)1500028990u, (fx_abi_s20){{-533753735, 1896841929, -180309809, 373751296, 1161640417}}, (fx_abi_s8m){1842357727, 114.250f}, (fx_abi_s3){98, 156, 212}, (fx_abi_s5){{105, 36, 176, 142, 235}}, (fx_abi_s8m){-1870656085, 97.000f}, (fx_abi_snest){{173.875f, -405.750f}, -0x1.f58c74f320258p-3}, (float)261.125f, (fx_abi_s6){-7881, 24358, 2800}, (fx_abi_s6){22819, 9883, -26246}, (fx_abi_s16m){-0x1.939593fde06fcp-28, INT64_C(-122705581965312)}, (fx_abi_s16m){-0x1.1adda8fe76185p+4, INT64_C(491281857904640)}, (fx_abi_s16f){-239.000f, -106.125f, 316.750f, -272.125f}); break;
-  case 4: h = fx_abi_4((fx_abi_s12f){65.875f, -211.250f, -288.125f}, (fx_abi_s8m){598289317, 394.625f}, (fx_abi_snest3){251, {20, 130, 51}, -12358}, (fx_abi_s32i){INT64_C(-3276793173770240), INT64_C(-491646303076352), INT64_C(-4403179036868608), INT64_C(-1253036009717760)}, (uint32_t)569730459u, (fx_abi_s16p){79, 0x1.6a7306395a4d3p-43}, (fx_abi_s1){0}, (int64_t)INT64_C(-2133564680306688), (fx_abi_s8f){387.000f, -91.375f}, (int16_t)12055, (fx_abi_s6){-20075, 20895, 4186}, (fx_abi_s16i){INT64_C(-3175861882716160), INT64_C(4305794036137984)}, (fx_abi_s4f){314.750f}, (fx_abi_s12f){-430.000f, -81.250f, 435.875f}, (fx_abi_s6){23227, -17398, -22140}, (fx_abi_s2){-12624}, (double)-0x1.3300bf246425ap-32, (fx_abi_snest){{-285.625f, 68.250f}, -0x1.536d32781e27bp-19}); break;
-  case 5: h = fx_abi_5((fx_abi_s3){153, 75, 32}, (uint32_t)460393981u, (fx_abi_s16i){INT64_C(-1374362254966784), INT64_C(-3321691306459136)}, (fx_abi_s5){{211, 106, 238, 245, 63}}, (fx_abi_s16m){-0x1.303d50d92622dp-35, INT64_C(-3402001408851968)}, (fx_abi_s16f){-400.875f, 321.750f, 138.750f, -307.750f}, (fx_abi_s32d){0x1.aecac549cb3f6p+22, 0x1.1e272ec9a338cp-13, 0x1.5281f8f8da6a3p+52, 0x1.6e335115cdp+21}, (fx_abi_s12f){372.625f, 472.750f, -333.250f}, (fx_abi_s5){{13, 35, 52, 218, 236}}, (fx_abi_s16f){68.625f, -293.500f, 292.750f, 307.500f}, (fx_abi_s3){175, 235, 143}, (fx_abi_s32i){INT64_C(-2444685886881792), INT64_C(4107875385344000), INT64_C(-310132542013440), INT64_C(2274083565731840)}, (int64_t)INT64_C(2830331522580480), (uint32_t)3453752884u, (fx_abi_s32d){-0x1.29a20dad00fe2p-53, -0x1.8cffb8810012ep-40, 0x1.195f85ab95dfdp+33, 0x1.2df14ba5216dbp-19}); break;
-  case 6: h = fx_abi_6((fx_abi_s16f){143.500f, -306.000f, -481.250f, -156.250f}, (fx_abi_s16i){INT64_C(1260428114001920), INT64_C(3569465610469376)}, (fx_abi_s20){{101401464, -1020429766, -952433354, -688614385, -1838349071}}, (int32_t)745127230, (fx_abi_s8f){-288.000f, -177.250f}, (fx_abi_s12f){115.125f, -144.125f, 264.125f}, (fx_abi_s5){{231, 255, 9, 168, 28}}, (int32_t)845928833, (fx_abi_s20){{-669431324, 1475129703, 888355630, -1096947644, -1191840155}}, (fx_abi_s16d){0x1.3cf2ba1d8d32p+5, -0x1.13f0505cee7b7p+4}, (fx_abi_s5){{10, 62, 70, 32, 74}}, (fx_abi_s12i){-1695740405, 302658758, -167826131}, (fx_abi_s16i){INT64_C(1941166333362176), INT64_C(-1860789331820544)}, (uint8_t)120, (fx_abi_s4f){-365.000f}, (fx_abi_s6){9152, -29150, 29696}, (fx_abi_s8m){-1556863194, -178.000f}); break;
-  case 7: h = fx_abi_7((int64_t)INT64_C(-3298624507215872), (fx_abi_s1){16}, (fx_abi_snest){{277.375f, 264.875f}, -0x1.8ff5068a53cc6p-49}, (int64_t)INT64_C(4000323007938560), (fx_abi_s16m){0x1.deb0baf908a67p-45, INT64_C(-1799347366789120)}, (uint32_t)2248652118u, (uint32_t)4260158794u, (fx_abi_snest3){60, {86, 93, 232}, -8479}, (fx_abi_s24d){-0x1.f145ff06c9492p+5, -0x1.9b35c9c537801p+27, -0x1.ef9610df5cec2p+25}, (uint8_t)205, (fx_abi_s8i){-390373914, -1125648985}, (uint32_t)1467514908u, (fx_abi_s2){-6943}, (fx_abi_s16d){-0x1.3e288807c2889p+60, 0x1.74b43678e1ca6p+26}, (fx_abi_s20){{1614525060, -338218702, 759262244, -634209024, -1556575854}}, (float)-376.875f, (fx_abi_s8i){-810085373, -1028966038}, (fx_abi_s8m){-1881463590, -336.375f}); break;
-  case 8: h = fx_abi_8((uint32_t)2035500305u, (fx_abi_s32d){0x1.c1e2448d667dcp+55, 0x1.bcb50130b40dp+25, 0x1.ef699d8608908p+8, -0x1.645c9ac381a47p-65}, (int64_t)INT64_C(2545579288690688), (fx_abi_s32d){-0x1.595ebf2ee3d5cp+17, -0x1.5b06765bb0899p+47, -0x1.99d3abe613a99p-27, -0x1.347256167c528p-50}, (int64_t)INT64_C(2705540713021440), (fx_abi_s6){-5460, -7911, -15610}, (fx_abi_s1){71}, (int8_t)-42, (fx_abi_s8f){-416.750f, -228.250f}, (fx_abi_s32i){INT64_C(-2890358339928064), INT64_C(-1773690280738816), INT64_C(3646003934658560), INT64_C(2739251051495424)}, (fx_abi_snest3){150, {139, 87, 219}, 16727}, (fx_abi_snest3){250, {125, 1, 73}, 17444}, (fx_abi_s12i){-377581869, 1360309258, -505912724}); break;
-  case 9: h = fx_abi_9((uint8_t)77, (fx_abi_s12i){1752060797, -791336089, -365743813}, (fx_abi_s8m){1079093497, -368.000f}); break;
-  case 10: h = fx_abi_10((fx_abi_s3){166, 121, 28}, (int64_t)INT64_C(-264370900697088), (fx_abi_s12i){693460273, -418987623, -1676241341}, (fx_abi_s12f){43.375f, 71.875f, -442.625f}, (fx_abi_s16p){-3, -0x1.bc146dac28bf6p+56}); break;
-  case 11: h = fx_abi_11((fx_abi_s4f){84.750f}, (fx_abi_s16d){0x1.53aced0f40516p-1, -0x1.549199e647384p-55}, (fx_abi_s8i){1946068629, 1652013820}, (uint8_t)5, (fx_abi_s3){149, 247, 252}, (double)-0x1.1e2f844f30c06p-3, (fx_abi_s12i){-1837308925, -898440158, -1188215790}); break;
-  case 12: h = fx_abi_12((fx_abi_s16m){0x1.96860f0165d53p+52, INT64_C(-3412657059135488)}, (fx_abi_s4f){66.000f}, (fx_abi_s16i){INT64_C(-3392321569685504), INT64_C(3665261718667264)}, (fx_abi_s2){-7011}, (fx_abi_s16f){-377.375f, 482.250f, -11.125f, -10.250f}, (fx_abi_s1){9}, (uint32_t)41898731u); break;
-  case 13: h = fx_abi_13((fx_abi_s16m){-0x1.f5f31eb320c7p-48, INT64_C(-1591319656923136)}, (int8_t)-77, (fx_abi_s16d){0x1.03ee99fe65b02p-56, 0x1.d7ffce4566232p+43}, (fx_abi_s16p){-7, -0x1.e4cd5a98cfd5bp-47}, (fx_abi_s24d){0x1.13ef7e63faa5dp+25, 0x1.17d384adb032dp-53, 0x1.3ca034ad90662p+4}, (uint8_t)194); break;
-  case 14: h = fx_abi_14((fx_abi_s16f){343.750f, 358.000f, -478.250f, 184.500f}, (int64_t)INT64_C(-250958640578560), (fx_abi_s16m){0x1.a9a966b907181p+66, INT64_C(67043470606336)}, (fx_abi_snest){{37.875f, -207.875f}, 0x1.88abbc1ee53d9p+42}, (fx_abi_s3){248, 10, 249}, (fx_abi_s2){-12691}, (fx_abi_s16m){0x1.aff49c9d4a1dap-27, INT64_C(-4438184213610496)}, (fx_abi_s16f){-298.125f, -408.750f, -8.250f, 190.875f}, (fx_abi_s12f){490.750f, 142.250f, 347.250f}); break;
-  case 15: h = fx_abi_15((fx_abi_s8m){-1038045995, 484.375f}, (fx_abi_s12f){115.375f, -274.500f, 12.500f}, (int32_t)261939370, (fx_abi_s16d){-0x1.d73d387def58fp-41, 0x1.3c1dee5a25e72p+63}, (fx_abi_s16p){-1, -0x1.83cdf531ea254p+43}, (fx_abi_s6){-8246, 22701, -12376}, (fx_abi_s12f){186.750f, -91.500f, -373.250f}, (fx_abi_s24d){-0x1.b196f11292776p-62, 0x1.43c969c81addcp+10, 0x1.20a5da2d63ap-50}); break;
-  case 16: h = fx_abi_16((fx_abi_s16i){INT64_C(3984242019139584), INT64_C(2787327323668480)}, (double)0x1.7c695c32de9f4p-67, (fx_abi_s32d){0x1.d7c47006d2c74p-17, 0x1.fb9c557c5191bp+0, -0x1.c4f68c8667b9dp+18, -0x1.a415fae9d4c4cp+57}, (fx_abi_s16f){-201.875f, -321.250f, -383.875f, -158.250f}, (fx_abi_s16f){-33.750f, 9.750f, -80.000f, 1.375f}, (fx_abi_s16d){0x1.888e185760942p+28, 0x1.5697f8884eafap-12}, (int8_t)-31); break;
-  case 17: h = fx_abi_17((uint8_t)88, (fx_abi_s20){{1650509982, -1843949987, -951151053, -873210512, 1018236253}}, (fx_abi_s16p){-97, 0x1.889b26cef5559p-1}, (fx_abi_s16p){-97, 0x1.cdc8b0cc6bb66p-57}); break;
-  case 18: h = fx_abi_18((fx_abi_s24d){-0x1.10ca583f1f289p+12, 0x1.120cab75fa24bp+49, 0x1.a0dd92804f689p+6}, (fx_abi_s24d){-0x1.fedaf1ae6c8ebp-43, 0x1.2dddf2b3a11fbp+21, 0x1.a708b6a32c553p-60}, (uint8_t)208); break;
-  case 19: h = fx_abi_19((fx_abi_s8m){-333646468, -371.750f}, (fx_abi_s16d){-0x1.8bde51235f3f5p+40, -0x1.04eb3d1c53048p-47}, (int64_t)INT64_C(-920706961375232), (fx_abi_s32d){0x1.43f4c3ed7ba5cp+59, -0x1.dbc5b28e8543ap+53, 0x1.307d457d7e60ep+19, 0x1.deb875dcc3876p-7}, (int32_t)803082516, (fx_abi_s6){2973, 23782, -6914}, (fx_abi_s8i){1223842934, 744260493}, (uint32_t)2941941753u, (fx_abi_s3){162, 51, 62}); break;
-  case 20: h = fx_abi_20((float)-293.875f, (fx_abi_s4f){31.750f}, (fx_abi_s32i){INT64_C(-3315337518907392), INT64_C(4421546368040960), INT64_C(1325754430259200), INT64_C(961889555185664)}, (uint32_t)2212072528u); break;
-  case 21: h = fx_abi_21((fx_abi_snest){{-11.750f, -52.000f}, 0x1.5979015619a67p-38}, (fx_abi_s16f){-217.375f, 219.625f, -360.750f, -217.125f}, (fx_abi_s5){{128, 162, 150, 195, 146}}, (fx_abi_s20){{1391901052, -1000448025, -706240909, -206517455, 254436238}}); break;
-  case 22: h = fx_abi_22((double)0x1.fee995d6e2237p+35, (uint32_t)3229049487u, (double)0x1.22e9e366d48c5p+26, (fx_abi_s8f){-309.000f, 279.875f}, (fx_abi_s16f){233.125f, -216.125f, -367.875f, 149.875f}, (fx_abi_snest3){172, {212, 14, 74}, 9720}, (int32_t)-1731767608); break;
-  case 23: h = fx_abi_23((uint32_t)4045808181u, (fx_abi_s16f){360.000f, -170.875f, 384.875f, -371.000f}, (fx_abi_s3){36, 79, 199}, (fx_abi_s16i){INT64_C(1935586535407616), INT64_C(-3211227178205184)}, (fx_abi_s1){-2}); break;
-  case 24: h = fx_abi_24((int64_t)INT64_C(4047975730905088), (fx_abi_s8i){1776701224, 753156313}, (int64_t)INT64_C(3264136240693248), (double)-0x1.3a280db27216ep-17, (double)0x1.d7828b24ce51bp-24, (fx_abi_s8m){592833463, -155.000f}, (fx_abi_s8m){-691842958, 248.000f}, (fx_abi_s32d){-0x1.c4aa50724fa5cp-25, 0x1.069dccb170bf6p-49, -0x1.6a04cd17c58e4p-50, 0x1.b1aad6945d82dp+43}, (fx_abi_s8i){410058730, -1849306152}, (fx_abi_s2){-14963}); break;
-  case 25: h = fx_abi_25((double)0x1.1900e4b2f9bbdp+30, (fx_abi_s3){190, 101, 244}, (fx_abi_s16d){0x1.d572cfeb1a07bp-10, 0x1.f6a5a7f0be7b7p+36}, (fx_abi_snest){{26.250f, 231.125f}, 0x1.bffccf9d8beb2p+59}, (fx_abi_s32d){-0x1.e315d81f229d2p-67, 0x1.c0091096abb39p-52, 0x1.23f73a0cea409p-24, 0x1.fb74cfac51189p+14}); break;
-  case 26: h = fx_abi_26((fx_abi_s6){-117, -720, 23919}, (fx_abi_snest3){30, {229, 205, 183}, -7970}, (fx_abi_s8i){-105313689, -123205197}, (fx_abi_s20){{-1068511324, -191460980, 209851550, -166972592, -1385430305}}, (fx_abi_s1){-50}, (fx_abi_s20){{-1352805785, 785445165, 684924817, -1776274601, -638107527}}, (int32_t)-1923958906, (fx_abi_s16m){0x1.846f822d20458p+49, INT64_C(-3202069909471232)}, (fx_abi_s4f){95.375f}); break;
-  case 27: h = fx_abi_27((fx_abi_s5){{213, 50, 27, 10, 66}}, (fx_abi_s5){{198, 209, 243, 236, 17}}); break;
-  case 28: h = fx_abi_28((fx_abi_s6){-19726, 18853, 15209}, (fx_abi_snest3){242, {132, 45, 127}, 8147}); break;
-  case 29: h = fx_abi_29((fx_abi_s1){-29}, (fx_abi_s16i){INT64_C(-1611426844114944), INT64_C(-1085181934960640)}, (fx_abi_s8i){1722038773, -1541742688}, (int16_t)14318, (double)-0x1.dd12ed7103b09p+5); break;
-  case 30: h = fx_abi_30((fx_abi_s12i){589147459, 731318700, -1045720518}, (fx_abi_s5){{97, 244, 157, 11, 105}}, (fx_abi_snest3){192, {15, 13, 208}, 9184}, (uint32_t)2283890017u, (fx_abi_s12f){442.750f, 325.625f, 136.625f}, (int16_t)14408, (fx_abi_s8f){-359.125f, -67.625f}, (fx_abi_s12f){-481.875f, -5.875f, 234.375f}); break;
-  case 31: h = fx_abi_31((fx_abi_s6){-18763, -8509, -19940}, (fx_abi_s8m){-362490980, 208.875f}, (fx_abi_s32i){INT64_C(1570321247240192), INT64_C(3686123589074944), INT64_C(-2971159131848704), INT64_C(2116984470765568)}, (fx_abi_s16f){-323.625f, -289.625f, 319.875f, -358.375f}, (int8_t)86, (fx_abi_s24d){-0x1.c6dbd6458830ap-28, 0x1.2fd99df640623p-1, 0x1.d8c663b450cfap+46}, (fx_abi_snest3){93, {173, 45, 103}, -17239}, (fx_abi_s16i){INT64_C(-294781741694976), INT64_C(-719458066759680)}, (fx_abi_s12f){-453.875f, -303.875f, -72.500f}, (fx_abi_s8m){862328018, -28.375f}); break;
-  case 32: h = fx_abi_32((fx_abi_s12f){257.375f, -460.625f, 196.375f}); break;
+  case 1: h = fx_abi_1((fx_abi_s16m){-0x1175C524A00000p-57, INT64_C(-1659192888786944)}, (fx_abi_s16i){INT64_C(3171929510903808), INT64_C(-2232671090507776)}, (fx_abi_s24d){0x18C30944800000p-12, 0x14B0ABF7E00000p-4, 0x14702D58A00000p-111}, (fx_abi_s16p){-12, 0x1019F0C9800000p-68}, (fx_abi_s16i){INT64_C(-2161038470414336), INT64_C(1572181463007232)}, (fx_abi_s5){{50, 61, 143, 94, 8}}, (fx_abi_s32d){-0x186F6FB2300000p-13, 0x1038716C100000p17, 0x1AD761CBE00000p-33, 0x19373083700000p-56}, (fx_abi_s20){{129857249, -333316534, -1757404057, -442118105, -474420803}}, (double)0x1EA472B2100000p-93, (fx_abi_s20){{-812021878, -1676192059, -484333309, -936297077, 822656461}}, (fx_abi_s8f){-476.375f, 440.875f}, (int8_t)-48, (uint32_t)4025528399u, (fx_abi_s20){{-952790524, -636531833, 1026282887, -308016520, 282071004}}, (double)0x1851210DB00000p-20, (fx_abi_s1){86}, (fx_abi_s16f){-494.125f, 352.000f, -292.375f, 368.250f}); break;
+  case 2: h = fx_abi_2((fx_abi_s16i){INT64_C(-3736488009269248), INT64_C(-3304495589097472)}, (fx_abi_s16d){0x1AD6B6D7E00000p-77, 0x1FB2AA04800000p-100}, (int16_t)13467, (int8_t)77, (fx_abi_s12i){1692610717, 1418744034, 1519643990}, (fx_abi_s2){814}, (fx_abi_s12i){-96226740, 316448449, -1138046596}, (fx_abi_s5){{255, 42, 147, 253, 219}}, (int32_t)-844946832, (int64_t)INT64_C(-1730929135452160), (fx_abi_s3){91, 87, 147}, (uint32_t)3700336230u, (fx_abi_snest3){94, {210, 236, 61}, -14754}, (int8_t)-66, (int32_t)-602989139); break;
+  case 3: h = fx_abi_3((uint32_t)1574369939u, (uint32_t)4184202160u, (fx_abi_s20){{-180309809, 373751296, 1161640417, 1842357727, 799953519}}, (fx_abi_s8m){130992224, -128.500f}, (fx_abi_s3){212, 105, 36}, (fx_abi_s5){{176, 142, 235, 71, 168}}, (fx_abi_s8m){-170957019, -405.750f}, (fx_abi_snest){{-268.500f, -5.375f}, 0x13814DEA500000p-86}, (float)216.875f, (fx_abi_s6){24358, 2800, 22819}, (fx_abi_s6){9883, -26246, 1041}, (fx_abi_s16m){0x1252B6FF300000p11, INT64_C(-631979156439040)}, (fx_abi_s16m){-0x142D3CF8100000p-80, INT64_C(433094383370240)}, (fx_abi_s16f){316.750f, -272.125f, 65.875f, -211.250f}); break;
+  case 4: h = fx_abi_4((fx_abi_s12f){-288.125f, -298.750f, 394.625f}, (fx_abi_s8m){-1703409113, -369.500f}, (fx_abi_snest3){130, {51, 45, 234}, -810}, (fx_abi_s32i){INT64_C(-4403179036868608), INT64_C(-1253036009717760), INT64_C(-3308788253720576), INT64_C(-2262293838561280)}, (uint32_t)4064143745u, (fx_abi_s16p){62, 0x1A887971700000p-28}, (fx_abi_s1){84}, (int64_t)INT64_C(1575241618817024), (fx_abi_s8f){47.875f, -363.125f}, (int16_t)-20075, (fx_abi_s6){20895, 4186, 3328}, (fx_abi_s16i){INT64_C(1586415731212288), INT64_C(4406824352612352)}, (fx_abi_s4f){219.250f}, (fx_abi_s12f){9.375f, 273.250f, 176.750f}, (fx_abi_s6){-17398, -22140, -12624}, (fx_abi_s2){-8555}, (double)0x1F27AF04E00000p-45, (fx_abi_snest){{-285.625f, 68.250f}, -0x10176E83700000p-45}); break;
+  case 5: h = fx_abi_5((fx_abi_s3){32, 113, 240}, (uint32_t)563577804u, (fx_abi_s16i){INT64_C(4180832421937152), INT64_C(-1814994882658304)}, (fx_abi_s5){{238, 245, 63, 94, 125}}, (fx_abi_s16m){-0x184CA458E00000p-95, INT64_C(3155336689090560)}, (fx_abi_s16f){138.750f, -307.750f, -419.375f, 477.125f}, (fx_abi_s32d){-0x1F62F23D200000p-16, -0x16D15651300000p-74, 0x1BEE4B41600000p-76, 0x1E81B259F00000p-51}, (fx_abi_s12f){472.750f, -333.250f, -18.375f}, (fx_abi_s5){{35, 52, 218, 236, 197}}, (fx_abi_s16f){-293.500f, 292.750f, 307.500f, 65.875f}, (fx_abi_s3){235, 143, 132}, (fx_abi_s32i){INT64_C(4107875385344000), INT64_C(-310132542013440), INT64_C(2274083565731840), INT64_C(2830331522580480)}, (int64_t)INT64_C(2739445142913024), (uint32_t)422583667u, (fx_abi_s32d){-0x165D87AE500000p-50, 0x1788B2DEF00000p-40, 0x1055E7E9300000p-92, 0x14610B1F000000p-5}); break;
+  case 6: h = fx_abi_6((fx_abi_s16f){-292.375f, 482.125f, -402.625f, 137.625f}, (fx_abi_s16i){INT64_C(-4139594094215168), INT64_C(1677877359673344)}, (fx_abi_s20){{-896483507, 1157622049, -1199596394, 1673791125, 373144469}}, (int32_t)545390048, (fx_abi_s8f){171.875f, -18.875f}, (fx_abi_s12f){65.000f, -304.500f, 208.375f}, (fx_abi_s5){{40, 104, 218, 203, 184}}, (int32_t)616063152, (fx_abi_s20){{807124337, -477375250, 1925717848, -166602112, -273850866}}, (fx_abi_s16d){0x1AD3BB03A00000p-110, 0x1B73EF49F00000p-88}, (fx_abi_s5){{74, 120, 94, 66, 43}}, (fx_abi_s12i){-826356465, 757372302, 1565953602}, (fx_abi_s16i){INT64_C(-655336874704896), INT64_C(877529353158656)}, (uint8_t)202, (fx_abi_s4f){-393.750f}, (fx_abi_s6){29696, 29920, 8887}, (fx_abi_s8m){-437247517, 440.750f}); break;
+  case 7: h = fx_abi_7((int64_t)INT64_C(-899044574494720), (fx_abi_s1){88}, (fx_abi_snest){{379.375f, -109.125f}, 0x1E946242E00000p-79}, (int64_t)INT64_C(-3026921971515392), (fx_abi_s16m){-0x1B387F0A800000p-113, INT64_C(4430600909881344)}, (uint32_t)3728499044u, (uint32_t)4166446028u, (fx_abi_snest3){93, {232, 163, 17}, -11212}, (fx_abi_s24d){0x1E8B5864700000p-109, 0x141B266C200000p-116, -0x137F55DF600000p12}, (uint8_t)17, (fx_abi_s8i){-1696203013, 1924678627}, (uint32_t)3497388124u, (fx_abi_s2){7500}, (fx_abi_s16d){0x1AE26347200000p9, 0x1C99DAE1F00000p-30}, (fx_abi_s20){{759262244, -634209024, -1556575854, -939828987, -810085373}}, (float)464.625f, (fx_abi_s8i){-1881463590, 79901692}, (fx_abi_s8m){-104292615, 414.875f}); break;
+  case 8: h = fx_abi_8((uint32_t)2640562740u, (fx_abi_s32d){-0x1ABEF8C5E00000p-83, -0x1B852E92400000p-92, -0x1B099B79800000p-97, 0x17F9D59E400000p-31}, (int64_t)INT64_C(-4156770180136960), (fx_abi_s32d){-0x1A9E648C700000p-105, -0x14CE30E2400000p-119, -0x141CC493800000p-64, 0x1AD45C28000000p-27}, (int64_t)INT64_C(-1130832469164032), (fx_abi_s6){-7911, -15610, -16963}, (fx_abi_s1){-42}, (int8_t)54, (fx_abi_s8f){-228.250f, -56.875f}, (fx_abi_s32i){INT64_C(-1773690280738816), INT64_C(3646003934658560), INT64_C(2739251051495424), INT64_C(1463230562041856)}, (fx_abi_snest3){139, {87, 219, 230}, 2506}, (fx_abi_snest3){125, {1, 73, 64}, -3419}, (fx_abi_s12i){1360309258, -505912724, 301635249}); break;
+  case 9: h = fx_abi_9((uint8_t)33, (fx_abi_s12i){-791336089, -365743813, 1079093497}, (fx_abi_s8m){564508165, 480.750f}); break;
+  case 10: h = fx_abi_10((fx_abi_s3){121, 28, 124}, (int64_t)INT64_C(1561533714792448), (fx_abi_s12i){-418987623, -1676241341, 265375093}, (fx_abi_s12f){71.875f, -442.625f, -359.875f}, (fx_abi_s16p){-88, -0x10222391100000p-50}); break;
+  case 11: h = fx_abi_11((fx_abi_s4f){495.000f}, (fx_abi_s16d){-0x1AB3627B900000p-87, 0x1D6D0910D00000p-116}, (fx_abi_s8i){1946068629, 1652013820}, (uint8_t)5, (fx_abi_s3){149, 247, 252}, (double)-0x114C61E9100000p-78, (fx_abi_s12i){-483196352, -1837308925, -898440158}); break;
+  case 12: h = fx_abi_12((fx_abi_s16m){0x133F445C300000p17, INT64_C(-900975158099968)}, (fx_abi_s4f){492.125f}, (fx_abi_s16i){INT64_C(-2755281645731840), INT64_C(-3392321569685504)}, (fx_abi_s2){12243}, (fx_abi_s16f){325.625f, -377.375f, 482.250f, -11.125f}, (fx_abi_s1){-22}, (uint32_t)577574975u); break;
+  case 13: h = fx_abi_13((fx_abi_s16m){-0x1027F52EC00000p-46, INT64_C(-2796278798876672)}, (int8_t)97, (fx_abi_s16d){0x12B17A40300000p-53, -0x1F2943D5A00000p-23}, (fx_abi_s16p){-7, 0x116D6E24A00000p-114}, (fx_abi_s24d){0x1A425D48900000p-67, -0x167CD8EF600000p14, -0x13215AA5000000p-26}, (uint8_t)208); break;
+  case 14: h = fx_abi_14((fx_abi_s16f){-478.250f, 184.500f, 295.750f, -376.625f}, (int64_t)INT64_C(2496063265046528), (fx_abi_s16m){0x12F6869E000000p-87, INT64_C(2252124975005696)}, (fx_abi_snest){{-457.750f, -423.875f}, -0x13BF8278400000p-47}, (fx_abi_s3){243, 76, 219}, (fx_abi_s2){-21078}, (fx_abi_s16m){-0x10F5E016500000p-102, INT64_C(-1320105807970304)}, (fx_abi_s16f){446.000f, 484.375f, 115.375f, -274.500f}, (fx_abi_s12f){12.500f, 36.375f, 124.750f}); break;
+  case 15: h = fx_abi_15((fx_abi_s8m){-61172074, 429.000f}, (fx_abi_s12f){-459.125f, 80.875f, -327.625f}, (int32_t)-1634599055, (fx_abi_s16d){-0x15A11A70300000p-41, 0x1CDDD219A00000p-86}, (fx_abi_s16p){18, -0x16CC4EFEC00000p-39}, (fx_abi_s6){14524, 29137, 11200}, (fx_abi_s12f){430.875f, 251.125f, 178.875f}, (fx_abi_s24d){0x113854A4600000p-64, 0x1D7D00E7E00000p-12, -0x110AA7AA400000p-37}); break;
+  case 16: h = fx_abi_16((fx_abi_s16i){INT64_C(2258804513177600), INT64_C(3330809670926336)}, (double)-0x1F8D49DAE00000p-90, (fx_abi_s32d){0x141B124F400000p-102, -0x12990380400000p-39, 0x1A596D84B00000p-88, 0x1CFABFE3F00000p6}, (fx_abi_s16f){-396.625f, 143.625f, -475.000f, 94.375f}, (fx_abi_s16f){-13.125f, -396.125f, 42.500f, 30.125f}, (fx_abi_s16d){0x16A45BB2F00000p-88, 0x1481D51A900000p-117}, (int8_t)-31); break;
+  case 17: h = fx_abi_17((uint8_t)175, (fx_abi_s20){{1110610757, -1968520027, 1578618170, 1623540672, -550587371}}, (fx_abi_s16p){66, 0x128982E5700000p3}, (fx_abi_s16p){64, 0x1D9F0E6FD00000p-113}); break;
+  case 18: h = fx_abi_18((fx_abi_s24d){-0x14944CE7F00000p-48, 0x1C236709D00000p-43, 0x1FBF6989A00000p10}, (fx_abi_s24d){-0x1C4D0E39400000p-118, 0x10B6726B200000p-114, 0x184BD67F700000p-21}, (uint8_t)144); break;
+  case 19: h = fx_abi_19((fx_abi_s8m){-1559234423, -380.250f}, (fx_abi_s16d){-0x19DA65CD400000p-27, -0x10D8C01FA00000p-62}, (int64_t)INT64_C(434815862046720), (fx_abi_s32d){-0x1ED905AE000000p-19, 0x1F81988FE00000p0, -0x1D2168E0800000p-74, 0x1CE53715100000p-30}, (int32_t)1072428671, (fx_abi_s6){7022, 9766, 14866}, (fx_abi_s8i){1718794520, 753071002}, (uint32_t)3276339004u, (fx_abi_s3){73, 213, 125}); break;
+  case 20: h = fx_abi_20((float)-360.750f, (fx_abi_s4f){-217.125f}, (fx_abi_s32i){INT64_C(545377092632576), INT64_C(-2194270276550656), INT64_C(3785366488219648), INT64_C(-1591617762885632)}, (uint32_t)2173839317u); break;
+  case 21: h = fx_abi_21((fx_abi_snest){{302.500f, 101.500f}, 0x172C86B0400000p11}, (fx_abi_s16f){-261.125f, -120.125f, -485.125f, -277.625f}, (fx_abi_s5){{135, 28, 248, 95, 233}}, (fx_abi_s20){{-1861378217, 1064537934, 317367290, -755091693, -1018281368}}); break;
+  case 22: h = fx_abi_22((double)0x1700E3FA500000p-80, (uint32_t)288012337u, (double)-0x1F126223600000p-47, (fx_abi_s8f){384.875f, -371.000f}, (fx_abi_s16f){-271.500f, -202.125f, -187.125f, 236.375f}, (fx_abi_snest3){187, {98, 12, 181}, 26517}, (int32_t)-149187371); break;
+  case 23: h = fx_abi_23((uint32_t)3262618592u, (fx_abi_s16f){-406.875f, 457.125f, -234.000f, 432.625f}, (fx_abi_s3){110, 205, 240}, (fx_abi_s16i){INT64_C(2631164567224320), INT64_C(-1557891842572288)}, (fx_abi_s1){-4}); break;
+  case 24: h = fx_abi_24((int64_t)INT64_C(-1809486893285376), (fx_abi_s8i){74934612, 1121944870}, (int64_t)INT64_C(4195488429506560), (double)-0x188A1B49300000p-69, (double)0x1C905A5C800000p5, (fx_abi_s8m){-1267485860, 339.750f}, (fx_abi_s8m){-1849306152, 496.625f}, (fx_abi_s32d){0x13ABD657700000p-108, -0x102DDEE9D00000p-19, 0x11AF4B88D00000p-2, 0x108512A1B00000p-89}, (fx_abi_s8i){1756971473, -1642944926}, (fx_abi_s2){11957}); break;
+  case 25: h = fx_abi_25((double)-0x1BC3863FF00000p-84, (fx_abi_s3){183, 128, 182}, (fx_abi_s16d){-0x18BF6FE5E00000p-51, -0x1C06E184A00000p-107}, (fx_abi_snest){{-481.000f, -235.000f}, -0x17999982000000p-33}, (fx_abi_s32d){-0x172604DF700000p-90, 0x175E568A600000p-106, -0x179428A6000000p-10, -0x17550523100000p-70}); break;
+  case 26: h = fx_abi_26((fx_abi_s6){15636, -26335, -28755}, (fx_abi_snest3){177, {203, 121, 123}, 371}, (fx_abi_s8i){-1422004696, -209285887}, (fx_abi_s20){{809899899, 1112461753, 657914578, 1672544784, -1199036135}}, (fx_abi_s1){98}, (fx_abi_s20){{997145308, -1188235046, 1701957312, 1579189780, 596646117}}, (int32_t)1933073494, (fx_abi_s16m){0x16E35E66000000p-86, INT64_C(-3729602251849728)}, (fx_abi_s4f){486.625f}); break;
+  case 27: h = fx_abi_27((fx_abi_s5){{148, 153, 242, 132, 45}}, (fx_abi_s5){{127, 47, 3, 71, 51}}); break;
+  case 28: h = fx_abi_28((fx_abi_s6){11880, -11947, 14749}, (fx_abi_snest3){18, {97, 244, 157}, 17465}); break;
+  case 29: h = fx_abi_29((fx_abi_s1){92}, (fx_abi_s16i){INT64_C(1479844755931136), INT64_C(-1722165319696384)}, (fx_abi_s8i){-1315380400, -361554993}, (int16_t)4849, (double)0x1DD76B6D900000p0); break;
+  case 30: h = fx_abi_30((fx_abi_s12i){-431206129, -788837495, 1008857865}, (fx_abi_s5){{113, 243, 61, 186, 76}}, (fx_abi_snest3){117, {142, 229, 97}, 17662}, (uint32_t)659321371u, (fx_abi_s12f){-218.500f, 208.875f, -95.875f}, (int16_t)-18851, (fx_abi_s8f){401.375f, -323.625f}, (fx_abi_s12f){-289.625f, 319.875f, -358.375f}); break;
+  case 31: h = fx_abi_31((fx_abi_s6){1038, -16035, -1753}, (fx_abi_s8m){348905340, -269.625f}, (fx_abi_s32i){INT64_C(585297794433024), INT64_C(-1006795319410688), INT64_C(-2485174061236224), INT64_C(4105191139835904)}, (fx_abi_s16f){-206.375f, 216.875f, -148.125f, 71.125f}, (int8_t)59, (fx_abi_s24d){-0x16B8D40EC00000p-87, 0x18D5C7AE900000p-61, -0x175C3880700000p14}, (fx_abi_snest3){156, {6, 55, 236}, 115}, (fx_abi_s16i){INT64_C(520067603234816), INT64_C(-2260514004533248)}, (fx_abi_s12f){-139.250f, -398.125f, -235.875f}, (fx_abi_s8m){644149009, -332.125f}); break;
+  case 32: h = fx_abi_32((fx_abi_s12f){52.750f, 32.500f, 241.750f}); break;
   default: Rf_error("no ABI signature %d", k);
   }
   return Rf_ScalarReal((double)h);
@@ -55,29 +55,29 @@ SEXP zuffi_test_abi_ret(SEXP cls_, SEXP seed_, SEXP echo_) {
   double v[32];
   switch (cls) {
   case 1: {
-    fx_abi_s1 r = echo ? fx_abi_echo_s1((fx_abi_s1){34}, seed) : fx_abi_ret_s1(seed);
+    fx_abi_s1 r = echo ? fx_abi_echo_s1((fx_abi_s1){16}, seed) : fx_abi_ret_s1(seed);
     v[0] = (double)r.a;
     return fx_abi_members(1, v);
   }
   case 2: {
-    fx_abi_s2 r = echo ? fx_abi_echo_s2((fx_abi_s2){13782}, seed) : fx_abi_ret_s2(seed);
+    fx_abi_s2 r = echo ? fx_abi_echo_s2((fx_abi_s2){-6714}, seed) : fx_abi_ret_s2(seed);
     v[0] = (double)r.a;
     return fx_abi_members(1, v);
   }
   case 3: {
-    fx_abi_s3 r = echo ? fx_abi_echo_s3((fx_abi_s3){55, 236, 248}, seed) : fx_abi_ret_s3(seed);
+    fx_abi_s3 r = echo ? fx_abi_echo_s3((fx_abi_s3){140, 6, 163}, seed) : fx_abi_ret_s3(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     v[2] = (double)r.c;
     return fx_abi_members(3, v);
   }
   case 4: {
-    fx_abi_s4f r = echo ? fx_abi_echo_s4f((fx_abi_s4f){192.375f}, seed) : fx_abi_ret_s4f(seed);
+    fx_abi_s4f r = echo ? fx_abi_echo_s4f((fx_abi_s4f){-195.750f}, seed) : fx_abi_ret_s4f(seed);
     v[0] = (double)r.a;
     return fx_abi_members(1, v);
   }
   case 5: {
-    fx_abi_s5 r = echo ? fx_abi_echo_s5((fx_abi_s5){{199, 192, 70, 47, 65}}, seed) : fx_abi_ret_s5(seed);
+    fx_abi_s5 r = echo ? fx_abi_echo_s5((fx_abi_s5){{52, 186, 252, 25, 34}}, seed) : fx_abi_ret_s5(seed);
     v[0] = (double)r.a[0];
     v[1] = (double)r.a[1];
     v[2] = (double)r.a[2];
@@ -86,70 +86,70 @@ SEXP zuffi_test_abi_ret(SEXP cls_, SEXP seed_, SEXP echo_) {
     return fx_abi_members(5, v);
   }
   case 6: {
-    fx_abi_s6 r = echo ? fx_abi_echo_s6((fx_abi_s6){28687, -25740, 12100}, seed) : fx_abi_ret_s6(seed);
+    fx_abi_s6 r = echo ? fx_abi_echo_s6((fx_abi_s6){8891, -471, 7306}, seed) : fx_abi_ret_s6(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     v[2] = (double)r.c;
     return fx_abi_members(3, v);
   }
   case 7: {
-    fx_abi_s8i r = echo ? fx_abi_echo_s8i((fx_abi_s8i){-245709563, -578698624}, seed) : fx_abi_ret_s8i(seed);
+    fx_abi_s8i r = echo ? fx_abi_echo_s8i((fx_abi_s8i){1654525248, -311113073}, seed) : fx_abi_ret_s8i(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     return fx_abi_members(2, v);
   }
   case 8: {
-    fx_abi_s8f r = echo ? fx_abi_echo_s8f((fx_abi_s8f){-418.500f, -403.250f}, seed) : fx_abi_ret_s8f(seed);
+    fx_abi_s8f r = echo ? fx_abi_echo_s8f((fx_abi_s8f){-218.000f, 75.875f}, seed) : fx_abi_ret_s8f(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     return fx_abi_members(2, v);
   }
   case 9: {
-    fx_abi_s8m r = echo ? fx_abi_echo_s8m((fx_abi_s8m){88121411, -195.750f}, seed) : fx_abi_ret_s8m(seed);
+    fx_abi_s8m r = echo ? fx_abi_echo_s8m((fx_abi_s8m){-1444846167, 355.000f}, seed) : fx_abi_ret_s8m(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     return fx_abi_members(2, v);
   }
   case 10: {
-    fx_abi_s12f r = echo ? fx_abi_echo_s12f((fx_abi_s12f){338.500f, 451.250f, -84.500f}, seed) : fx_abi_ret_s12f(seed);
+    fx_abi_s12f r = echo ? fx_abi_echo_s12f((fx_abi_s12f){191.250f, 222.625f, 300.250f}, seed) : fx_abi_ret_s12f(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     v[2] = (double)r.c;
     return fx_abi_members(3, v);
   }
   case 11: {
-    fx_abi_s12i r = echo ? fx_abi_echo_s12i((fx_abi_s12i){-967169487, 1424009153, 1779791509}, seed) : fx_abi_ret_s12i(seed);
+    fx_abi_s12i r = echo ? fx_abi_echo_s12i((fx_abi_s12i){650312904, 602463510, -957922345}, seed) : fx_abi_ret_s12i(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     v[2] = (double)r.c;
     return fx_abi_members(3, v);
   }
   case 12: {
-    fx_abi_s16i r = echo ? fx_abi_echo_s16i((fx_abi_s16i){INT64_C(841569745764352), INT64_C(3454227714146304)}, seed) : fx_abi_ret_s16i(seed);
+    fx_abi_s16i r = echo ? fx_abi_echo_s16i((fx_abi_s16i){INT64_C(-405476974002176), INT64_C(-52604119810048)}, seed) : fx_abi_ret_s16i(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     return fx_abi_members(2, v);
   }
   case 13: {
-    fx_abi_s16d r = echo ? fx_abi_echo_s16d((fx_abi_s16d){-0x1.c3d9b58b75e8cp+46, -0x1.61774523ed7b4p-46}, seed) : fx_abi_ret_s16d(seed);
+    fx_abi_s16d r = echo ? fx_abi_echo_s16d((fx_abi_s16d){0x19F5219E300000p-12, -0x15644854600000p-110}, seed) : fx_abi_ret_s16d(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     return fx_abi_members(2, v);
   }
   case 14: {
-    fx_abi_s16m r = echo ? fx_abi_echo_s16m((fx_abi_s16m){-0x1.de191e2595849p+1, INT64_C(4257695213289472)}, seed) : fx_abi_ret_s16m(seed);
+    fx_abi_s16m r = echo ? fx_abi_echo_s16m((fx_abi_s16m){0x1559CAED800000p-7, INT64_C(-4454718361305088)}, seed) : fx_abi_ret_s16m(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     return fx_abi_members(2, v);
   }
   case 15: {
-    fx_abi_s16p r = echo ? fx_abi_echo_s16p((fx_abi_s16p){58, 0x1.6d7eec9757c3fp-65}, seed) : fx_abi_ret_s16p(seed);
+    fx_abi_s16p r = echo ? fx_abi_echo_s16p((fx_abi_s16p){39, 0x121D2BD7D00000p-95}, seed) : fx_abi_ret_s16p(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     return fx_abi_members(2, v);
   }
   case 16: {
-    fx_abi_s16f r = echo ? fx_abi_echo_s16f((fx_abi_s16f){-423.125f, 473.500f, 212.500f, 146.875f}, seed) : fx_abi_ret_s16f(seed);
+    fx_abi_s16f r = echo ? fx_abi_echo_s16f((fx_abi_s16f){-232.500f, 256.500f, 382.875f, 403.375f}, seed) : fx_abi_ret_s16f(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     v[2] = (double)r.c;
@@ -157,7 +157,7 @@ SEXP zuffi_test_abi_ret(SEXP cls_, SEXP seed_, SEXP echo_) {
     return fx_abi_members(4, v);
   }
   case 17: {
-    fx_abi_s20 r = echo ? fx_abi_echo_s20((fx_abi_s20){{-439310694, -311841799, -662311830, 1565817657, -877696281}}, seed) : fx_abi_ret_s20(seed);
+    fx_abi_s20 r = echo ? fx_abi_echo_s20((fx_abi_s20){{-646894979, 1003139114, 544234496, -437079650, -1363716695}}, seed) : fx_abi_ret_s20(seed);
     v[0] = (double)r.a[0];
     v[1] = (double)r.a[1];
     v[2] = (double)r.a[2];
@@ -166,14 +166,14 @@ SEXP zuffi_test_abi_ret(SEXP cls_, SEXP seed_, SEXP echo_) {
     return fx_abi_members(5, v);
   }
   case 18: {
-    fx_abi_s24d r = echo ? fx_abi_echo_s24d((fx_abi_s24d){0x1.530d0318adf4dp+51, 0x1.91fd9cea6e505p-70, -0x1.3481d12e41b35p+26}, seed) : fx_abi_ret_s24d(seed);
+    fx_abi_s24d r = echo ? fx_abi_echo_s24d((fx_abi_s24d){0x1C2E0A49600000p-62, 0x1AEE7C69D00000p-25, -0x1B887028D00000p-90}, seed) : fx_abi_ret_s24d(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     v[2] = (double)r.c;
     return fx_abi_members(3, v);
   }
   case 19: {
-    fx_abi_s32d r = echo ? fx_abi_echo_s32d((fx_abi_s32d){0x1.6802e049d873ep+17, 0x1.e7cd56efb4af9p-48, -0x1.37f6b8e22022p+13, 0x1.3c3697792be6dp-44}, seed) : fx_abi_ret_s32d(seed);
+    fx_abi_s32d r = echo ? fx_abi_echo_s32d((fx_abi_s32d){-0x115CC6E3800000p-113, -0x11E741D0800000p-18, -0x1ABE6DE5100000p-15, -0x1E99F91BB00000p-82}, seed) : fx_abi_ret_s32d(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     v[2] = (double)r.c;
@@ -181,7 +181,7 @@ SEXP zuffi_test_abi_ret(SEXP cls_, SEXP seed_, SEXP echo_) {
     return fx_abi_members(4, v);
   }
   case 20: {
-    fx_abi_s32i r = echo ? fx_abi_echo_s32i((fx_abi_s32i){INT64_C(-2907179094900736), INT64_C(1988880465133568), INT64_C(-2393779162054656), INT64_C(3375780092444672)}, seed) : fx_abi_ret_s32i(seed);
+    fx_abi_s32i r = echo ? fx_abi_echo_s32i((fx_abi_s32i){INT64_C(2196144287383552), INT64_C(-1097574710771712), INT64_C(2867493383176192), INT64_C(4161806937358336)}, seed) : fx_abi_ret_s32i(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b;
     v[2] = (double)r.c;
@@ -189,14 +189,14 @@ SEXP zuffi_test_abi_ret(SEXP cls_, SEXP seed_, SEXP echo_) {
     return fx_abi_members(4, v);
   }
   case 21: {
-    fx_abi_snest r = echo ? fx_abi_echo_snest((fx_abi_snest){{485.500f, -405.500f}, 0x1.435dd0e4e1b5p+46}, seed) : fx_abi_ret_snest(seed);
+    fx_abi_snest r = echo ? fx_abi_echo_snest((fx_abi_snest){{-213.375f, 471.000f}, -0x1C9CD582B00000p-62}, seed) : fx_abi_ret_snest(seed);
     v[0] = (double)r.a.a;
     v[1] = (double)r.a.b;
     v[2] = (double)r.b;
     return fx_abi_members(3, v);
   }
   case 22: {
-    fx_abi_snest3 r = echo ? fx_abi_echo_snest3((fx_abi_snest3){7, {116, 28, 161}, 14006}, seed) : fx_abi_ret_snest3(seed);
+    fx_abi_snest3 r = echo ? fx_abi_echo_snest3((fx_abi_snest3){69, {137, 128, 66}, 19405}, seed) : fx_abi_ret_snest3(seed);
     v[0] = (double)r.a;
     v[1] = (double)r.b.a;
     v[2] = (double)r.b.b;

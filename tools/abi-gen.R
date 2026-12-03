@@ -69,7 +69,7 @@ flat_members <- function(cls, prefix) {
 
 # A value of a scalar type, as C literal text and R literal text. Every one
 # is exact in both languages: integers within 2^53, floats with few
-# significant bits, doubles as hexadecimal literals.
+# significant bits, doubles as hexadecimal literals built by hand.
 scalar_value <- function(type) {
   switch(type,
     int8_t = { v <- sample(-100:100, 1); list(c = sprintf("%d", v), r = sprintf("%dL", v)) },
@@ -83,8 +83,15 @@ scalar_value <- function(type) {
     },
     float = { v <- sample(-4000:4000, 1) / 8; list(c = sprintf("%.3ff", v), r = sprintf("%.3f", v)) },
     double = {
-      v <- stats::rnorm(1) * 10^sample(-20:20, 1)
-      h <- sprintf("%a", v)
+      # a 53-bit significand and a binary exponent, written in hex by
+      # hand: runif() and integer arithmetic only, so every platform's
+      # libm and printf("%a") give the same text
+      m <- 2^52 + floor(stats::runif(1) * 2^52)
+      hi <- floor(m / 2^28)
+      h <- sprintf(
+        "%s0x%X%07Xp%d", if (stats::runif(1) < 0.5) "-" else "",
+        as.integer(hi), as.integer(m - hi * 2^28), sample(-120:20, 1)
+      )
       list(c = h, r = h)
     }
   )

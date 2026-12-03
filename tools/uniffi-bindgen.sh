@@ -21,7 +21,7 @@ install() {
   local root=$1
   cargo install --quiet --locked --git "$repo" --rev "$rev" --root "$root" uniffi-bindgen-r >&2
   local bin="$root/bin/uniffi-bindgen-r"
-  [ -x "$bin" ] || bin="$bin.exe"
+  [ -f "$bin.exe" ] && bin="$bin.exe"
   echo "$bin"
 }
 

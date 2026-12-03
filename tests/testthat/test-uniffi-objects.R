@@ -5,9 +5,6 @@
 # for the fixture crate, Rust's Arc::strong_count() and its count of live
 # objects.
 
-# Slot s's handle, as the mock makes it (F0 0D ... 0s s0): above 2^53.
-mock_handle <- function(slot) h(sprintf("f00d0000000000%02x", slot * 16L))
-
 test_that("a constructor's handle is held whole, and each method call clones it", {
   lib <- mock_lib()
   crate <- mock_crate(lib)

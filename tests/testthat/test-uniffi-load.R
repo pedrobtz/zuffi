@@ -3,19 +3,6 @@
 # with hand-written bindings in the generated form) runs on every leg; the
 # fixture crate and the generator where tools/ci/platform.sh builds them.
 
-# The mock, copied under the platform's name for a crate `zmock`, into a
-# directory of its own, with `bindings` (a file's lines) beside it.
-mock_crate_dir <- function(bindings = NULL, env = parent.frame()) {
-  dir <- withr::local_tempdir(.local_envir = env)
-  lib <- fixture_copy(dir, "zmock")
-  if (!is.null(bindings)) writeLines(bindings, file.path(dir, "zmock.R"))
-  lib
-}
-
-zmock_bindings <- function(...) {
-  c(readLines(testthat::test_path("bindings", "zmock.R")), ...)
-}
-
 test_that("the bindings beside the library are found, evaluated and returned", {
   lib <- mock_crate_dir(zmock_bindings('marker <- "beside"'))
   m <- uniffi_load(lib)
@@ -32,6 +19,17 @@ test_that("the bindings beside the library are found, evaluated and returned", {
   expect_identical(parent.env(m), asNamespace("zuffi"))
   expect_true(environmentIsLocked(m))
   expect_error(assign("scalar_i32", 1, envir = m))
+})
+
+test_that("bindings are found beside a library whose path has spaces and non-ASCII", {
+  skip_if_not(l10n_info()[["UTF-8"]] || .Platform$OS.type == "windows", "a locale that can name the file")
+  dir <- file.path(withr::local_tempdir(), "d\u00e9j\u00e0 vu.x")
+  dir.create(dir)
+  lib <- fixture_copy(dir, "zmock")
+  writeLines(zmock_bindings('marker <- "accents"'), file.path(dir, "zmock.R"))
+  m <- uniffi_load(lib)
+  expect_identical(m$marker, "accents")
+  expect_identical(m$scalar_i32(1L), 1L)
 })
 
 test_that("`bindings` names another file, which wins over the one beside", {

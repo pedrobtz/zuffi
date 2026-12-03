@@ -1,5 +1,6 @@
 # The fixture crate (tools/uniffi-fixture), a real UniFFI 0.33 library,
-# through hand-written bindings (tests/testthat/bindings/). The oracle is
+# through the bindings uniffi-bindgen-r generated for it
+# (tests/testthat/bindings/, loaded with uniffi_load()). The oracle is
 # the Rust side: functions that return, as text, what Rust received
 # (floats as the hex of their bits), and Rust's own counts of live objects
 # and references. Built by tools/ci/platform.sh; skipped elsewhere.

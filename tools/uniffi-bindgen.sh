@@ -13,7 +13,9 @@
 set -euo pipefail
 
 repo=https://github.com/pedrobtz/uniffi-bindgen-r
-rev=c44a5d173dbfa246d78e09c055c08562e8df7040
+# Release v0.1.0+v0.33.0, pinned by its commit: a tag can move, a commit
+# cannot.
+rev=ea7d0d2e2124f48c2002c2e96a71de561880a994
 
 cmd=${1:?usage: tools/uniffi-bindgen.sh install DIR | regenerate}
 

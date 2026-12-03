@@ -1942,6 +1942,22 @@ static int is_type_keyword(zp *p, const ztok *k) {
   return is_ignored_word(p, k);
 }
 
+/* `typedef` and the storage classes and function specifiers: keywords,
+   so never a declarator's name either (`typedef void (static(void));`). */
+static const char *const storage_words[] = {
+    "typedef",  "extern",        "static",   "inline",       "__inline",
+    "__inline__", "_Noreturn",   "__noreturn__", "register", "auto",
+    "_Thread_local", "__thread", "thread_local", "constexpr"};
+
+static int is_storage_word(zp *p, const ztok *k) {
+  if (k->kind != K_IDENT)
+    return 0;
+  for (size_t i = 0; i < sizeof storage_words / sizeof storage_words[0]; i++)
+    if (tok_is(p, k, storage_words[i]))
+      return 1;
+  return 0;
+}
+
 static int is_type_start(zp *p, const ztok *k) {
   return is_type_keyword(p, k) || is_type_name(p, k);
 }
@@ -2306,7 +2322,8 @@ static int declarator(zp *p, int base, uint32_t *name, int *name_line, int *name
   ztok *k = cur(p);
   /* A typedef name here names the declaration, as in a typedef repeated:
      the specifiers already hold the type (C11 6.7.2p2). */
-  if (k->kind == K_IDENT && !is_type_keyword(p, k) && name_ok && *name == NOSTR) {
+  if (k->kind == K_IDENT && !is_type_keyword(p, k) && !is_storage_word(p, k) && name_ok &&
+      *name == NOSTR) {
     *name = intern_tok(p, k);
     if (name_line) {
       *name_line = k->line;

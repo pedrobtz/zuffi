@@ -53,8 +53,9 @@ test_that("every integer type crosses into and out of a callback exactly", {
       b
     }, sprintf("%s (*)(%s, %s)", t$type, t$type, t$type))
     v <- xor_values(int_limits(t$size, t$signed), t$size, t$signed, kind, n = heavy(8, 0))
-    # under the memory checks, the limits and zero only
-    v <- heavy(v, v[c(1L, 3L, 6L)])
+    # under the memory checks, the limits and zero only (v starts with the
+    # lowest value and ends, without the sample, with the highest)
+    v <- heavy(v, unique(c(v[[1]], "0", v[[length(v)]])))
     # one comparison per type, of every case as text, so that the memory
     # checks spend their time in the calls rather than in testthat
     want <- got <- character()

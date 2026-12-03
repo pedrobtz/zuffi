@@ -636,8 +636,12 @@ finaliser's warnings out of reach of handlers: the warning is tested
 through `ffi_free()`, and the finaliser path with a callback that
 succeeds. The real-SIGINT test runs on Unix only, in a child R. In
 `libffi.closures`, `closure_mmap_failure.c` runs only on x86-64 Linux,
-the only target its `dg-do` names. The callback decisions are in
-design §4.5, "Decided 2026-12-03".
+the only target its `dg-do` names. The pull request's fuzz run found a
+Stage 4 parser defect, fixed here with a seed in `tools/fuzz/corpus` and
+a test in `test-cdef-errors.R`: a storage-class keyword in a
+parenthesised declarator (`typedef void (static(void));`) was read as
+the name declared, and printed back as text that does not parse. The
+callback decisions are in design §4.5, "Decided 2026-12-03".
 
 **Design.** [§4.5](design.md#45-callbacks), D6, D13.
 

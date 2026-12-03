@@ -22,6 +22,19 @@ test_that("an error gives its line and column", {
   })
 })
 
+test_that("a keyword is never the name a declarator declares", {
+  # A fuzz finding: `typedef void (static(void));` was read as a typedef
+  # named `static`, which the printer wrote back as text that does not
+  # parse. Every storage class and function specifier is refused there.
+  lib <- fixture_lib()
+  for (w in c("typedef", "extern", "static", "inline", "register", "auto", "_Noreturn", "_Thread_local")) {
+    expect_error(ffi_cdef(lib, sprintf("typedef void (%s(void));", w)), class = "zuffi_declare_error", info = w)
+    expect_error(ffi_cdef(lib, sprintf("int (%s);", w)), class = "zuffi_declare_error", info = w)
+  }
+  # the same words as storage classes are still read
+  expect_no_error(ffi_cdef(lib, "static int f(void); extern int (g)(int);"))
+})
+
 test_that("an error part way leaves the handle as it was", {
   lib <- typed_fixture()
   ffi_cdef(lib, "int fx_sum3(int a, int b, int c);\n#define K 1")

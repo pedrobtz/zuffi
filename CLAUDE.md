@@ -134,8 +134,10 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
   `rchk`, `analyzers` (skipping `src/vendor` and `src/ffi`),
   `cran-special`.
 - `gctorture.yaml`: the wide step on pull requests under a 10-minute
-  budget; step 20 daily (`43 9 * * *`) and on dispatch. Dispatch it
-  before merging a change to `PROTECT`s, finalisers or handles.
+  budget; step 100 daily (`43 9 * * *`) and on dispatch. Dispatch it
+  before merging a change to `PROTECT`s, finalisers or handles. Step 100,
+  not the shared rules' step 20, by the maintainer's decision of
+  2026-12-03: step 20 took over an hour on this suite.
 - `platforms.yaml`: `platforms.yml` running `tools/ci/platform.sh` on
   Linux x86-64 and aarch64, macOS and Windows: install, symbols, the
   suite on the installed package, libffi's call programs, and on Linux

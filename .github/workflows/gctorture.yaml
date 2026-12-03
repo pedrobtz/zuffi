@@ -23,8 +23,9 @@ permissions:
   contents: read
 
 # Pull requests run the wide quick-step under a 10-minute budget; past it the
-# check fails. The schedule and a manual dispatch run step 20, the sensitive
-# setting, which can take hours: dispatch it on a branch with
+# check fails. The schedule and a manual dispatch run step 100 (decided
+# 2026-12-03: step 20 took over an hour on this suite; 100 is the r-actions
+# README's measured ~18 minutes): dispatch it on a branch with
 # `gh workflow run gctorture.yaml --ref <branch>` before a release, or before
 # merging a change to PROTECTs, finalizers or handles.
 jobs:
@@ -42,6 +43,7 @@ jobs:
       # Inverted, because `cond && 0 || 10` is always 10: an expression
       # treats 0 as false.
       test-timeout-minutes: ${{ (github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') && 10 || 0 }}
+      step: 100
       timeout-minutes: 240
 
   # A scheduled failure otherwise notifies only whoever last edited the cron
@@ -77,7 +79,7 @@ jobs:
           fi
           # A job that reached timeout-minutes is `cancelled`; that is a
           # failure here too.
-          body="Scheduled gctorture at step 20 ended \`$RESULT\` on ${SHA:0:7}: $RUN"
+          body="Scheduled gctorture at step 100 ended \`$RESULT\` on ${SHA:0:7}: $RUN"
           if [ -n "$open" ]; then
             gh issue comment "$open" --repo "$REPO" --body "$body"
           else

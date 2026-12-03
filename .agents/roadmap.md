@@ -23,7 +23,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 4 | [Declaration parser](#stage-4--declaration-parser) | full | [#6](https://github.com/pedrobtz/zuffi/issues/6) | [#25](https://github.com/pedrobtz/zuffi/pull/25) | 2026-12-03 |
 | 5 | [UniFFI runtime](#stage-5--uniffi-runtime) | full | [#7](https://github.com/pedrobtz/zuffi/issues/7) | [#26](https://github.com/pedrobtz/zuffi/pull/26) | 2026-12-03 |
 | 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | [#27](https://github.com/pedrobtz/zuffi/pull/27) | 2026-12-03 |
-| 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | | |
+| 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | [#31](https://github.com/pedrobtz/zuffi/pull/31) | 2026-12-03 |
 | 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | | |
 | 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | |
 | 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | | |

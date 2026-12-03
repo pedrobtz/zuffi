@@ -86,7 +86,14 @@
   differ from its bindings’ is refused at load. Objects hold their
   handle whole, clone it for every call and free it once;
   [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
-  frees one at once. The bindings that call this runtime are still
-  written by hand; `uniffi_load()` and the generator come next.
+  frees one at once.
+
+- [`uniffi_load()`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)
+  loads a UniFFI crate’s library with the R bindings that
+  [uniffi-bindgen-r](https://github.com/pedrobtz/uniffi-bindgen-r)
+  generates from it, found by default beside the library and named after
+  the crate. A library and bindings from different builds refuse to
+  load, naming the functions whose checksums differ. Rust and cargo
+  build the crate and its bindings; R needs neither.
 
 - Initial CRAN submission.

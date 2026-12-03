@@ -25,6 +25,8 @@
 - [`ffi_sizeof()`](https://pedrobtz.github.io/zuffi/reference/ffi_sizeof.md)
   [`ffi_offsetof()`](https://pedrobtz.github.io/zuffi/reference/ffi_sizeof.md)
   : Sizes and member offsets of C types
+- [`uniffi_load()`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)
+  : Load a Rust crate built with UniFFI
 - [`zuffi_info()`](https://pedrobtz.github.io/zuffi/reference/zuffi_info.md)
   : What this build of zuffi has
 - [`ffi_cast()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)

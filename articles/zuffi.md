@@ -74,13 +74,21 @@ ffi_offsetof(lib, "pt", "y")
 ## Rust crates through UniFFI
 
 A Rust crate annotated for UniFFI loads with the R bindings that
-`uniffi-bindgen-r` generated beside it when the crate was built, so R
-compiles nothing. Its objects, records and errors arrive as R values.
+[uniffi-bindgen-r](https://github.com/pedrobtz/uniffi-bindgen-r) writes
+beside the library once the crate is built, so R compiles nothing:
+
+``` sh
+cargo build --release
+uniffi-bindgen-r target/release/libregex_ffi.so  # writes regex_ffi.R
+```
+
+Its functions, objects, records and errors arrive as R values. This
+chunk needs that crate, so it is not run here:
 
 ``` r
 
-re <- uniffi_load("libregex_ffi.so") # with regex_ffi.R beside it
-m <- re$Regex$new("[0-9]+")
+re <- uniffi_load("target/release/libregex_ffi.so")
+m <- re$Regex_new("[0-9]+")
 m$find_all("a1b22c333") # c("1", "22", "333")
 ```
 

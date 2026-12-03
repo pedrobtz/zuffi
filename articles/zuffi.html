@@ -123,13 +123,16 @@ allocates is freed by R’s garbage collector.</p>
 <div class="section level2">
 <h2 id="rust-crates-through-uniffi">Rust crates through UniFFI<a class="anchor" aria-label="anchor" href="#rust-crates-through-uniffi"></a>
 </h2>
-<p>A Rust crate annotated for UniFFI loads with the R bindings that
-<code>uniffi-bindgen-r</code> generated beside it when the crate was
-built, so R compiles nothing. Its objects, records and errors arrive as
-R values.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">re</span> <span class="op">&lt;-</span> <span class="fu">uniffi_load</span><span class="op">(</span><span class="st">"libregex_ffi.so"</span><span class="op">)</span> <span class="co"># with regex_ffi.R beside it</span></span>
-<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="va">re</span><span class="op">$</span><span class="va">Regex</span><span class="op">$</span><span class="fu">new</span><span class="op">(</span><span class="st">"[0-9]+"</span><span class="op">)</span></span>
+<p>A Rust crate annotated for UniFFI loads with the R bindings that <a href="https://github.com/pedrobtz/uniffi-bindgen-r" class="external-link">uniffi-bindgen-r</a>
+writes beside the library once the crate is built, so R compiles
+nothing:</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="ex">cargo</span> build <span class="at">--release</span></span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="ex">uniffi-bindgen-r</span> target/release/libregex_ffi.so  <span class="co"># writes regex_ffi.R</span></span></code></pre></div>
+<p>Its functions, objects, records and errors arrive as R values. This
+chunk needs that crate, so it is not run here:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/uniffi_load.html">uniffi_load</a></span><span class="op">(</span><span class="st">"target/release/libregex_ffi.so"</span><span class="op">)</span></span>
+<span><span class="va">m</span> <span class="op">&lt;-</span> <span class="va">re</span><span class="op">$</span><span class="fu">Regex_new</span><span class="op">(</span><span class="st">"[0-9]+"</span><span class="op">)</span></span>
 <span><span class="va">m</span><span class="op">$</span><span class="fu">find_all</span><span class="op">(</span><span class="st">"a1b22c333"</span><span class="op">)</span> <span class="co"># c("1", "22", "333")</span></span></code></pre></div>
 </div>
 <div class="section level2">

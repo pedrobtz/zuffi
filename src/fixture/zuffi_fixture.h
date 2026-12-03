@@ -76,9 +76,64 @@ FX_API int fx_set_errno(int value);
 FX_API int fx_set_last_error(unsigned int value);
 #endif
 
+/* Structs for the layout table (design §8): padding, nesting, arrays,
+   packed, #pragma pack, aligned and unions. test-layout.R declares the same
+   types to zuffi and compares its layout with the compiler's. */
+typedef struct { int x, y; } fx_pt;
+typedef struct { char c; double d; short s; } fx_padded;
+typedef struct { char c; fx_padded p; int a[3]; } fx_nested;
+typedef struct __attribute__((packed)) { char c; int i; double d; } fx_packed;
+#pragma pack(push, 2)
+typedef struct { char c; int i; double d; } fx_pack2;
+#pragma pack(pop)
+typedef struct __attribute__((aligned(16))) { int x; } fx_aligned;
+typedef struct { char c; fx_aligned a; char d; } fx_has_aligned;
+typedef union { char c; double d; int a[3]; } fx_union;
+typedef struct { short s; fx_union u; char tail; } fx_with_union;
+typedef struct { bool b; long double ld; char *p; const char *s; } fx_misc;
+typedef struct { uint8_t bytes[7]; } fx_bytes7;
+typedef struct { fx_pt pts[3]; long long n; } fx_pt_array;
+
+#include "zuffi_abi.h"
+
+/* Pointers, buffers and structs (test-buffers.R, test-pointers.R). */
+FX_API uintptr_t fx_addr(const void *p);
+FX_API double fx_sum_double(const double *x, size_t n);
+FX_API double fx_sum_int(const int *x, size_t n);
+FX_API int64_t fx_sum_int64(const int64_t *x, size_t n);
+FX_API size_t fx_sum_bytes(const uint8_t *x, size_t n);
+FX_API void fx_fill_int(int *out, int n);
+FX_API void fx_fill_double(double *out, int n);
+FX_API size_t fx_fill_bytes(void *out, size_t n);
+FX_API void fx_scale(double *x, size_t n, double k);
+FX_API int fx_pt_sum(fx_pt p);
+FX_API fx_pt fx_pt_make(int x, int y);
+FX_API int fx_pt_sum_ptr(const fx_pt *p);
+FX_API void fx_pt_move(fx_pt *p, int dx, int dy);
+FX_API double fx_padded_sum(fx_padded p);
+FX_API double fx_union_d(fx_union u);
+FX_API int fx_packed_i(fx_packed p);
+FX_API int fx_misc_bool(fx_misc m);
+FX_API int fx_pt_array_sum(const fx_pt_array *a);
+FX_API char *fx_bytes(int which);
+
+/* Ownership (test-ownership.R): the allocation counter is the oracle. */
+FX_API void *fx_alloc(size_t n);
+FX_API void fx_free(void *p);
+FX_API int fx_live(void);
+FX_API int fx_freed(void);
+typedef struct fx_obj fx_obj; /* opaque */
+FX_API fx_obj *fx_obj_new(int v);
+FX_API int fx_obj_value(const fx_obj *o);
+FX_API void fx_obj_free(fx_obj *o);
+FX_API fx_obj *fx_obj_new_fill(int v, int *out, int n);
+FX_API int fx_two_args(void *a, void *b);
+FX_API void fx_mark_path(const char *path);
+FX_API void fx_free_marked(void *p);
+
 /* The build-time layout table (design §8): sizeof and alignment of each
-   type as this leg's compiler lays it out. Stage 3 adds the fixture's
-   structs, with their member offsets. */
+   type and struct as this leg's compiler lays it out, and the offset of
+   each struct member. */
 typedef struct {
   const char *name;
   size_t size;
@@ -87,5 +142,13 @@ typedef struct {
 } fx_layout_row;
 extern const fx_layout_row fx_layout[];
 extern const int fx_layout_n;
+
+typedef struct {
+  const char *type;
+  const char *member;
+  size_t offset;
+} fx_offset_row;
+extern const fx_offset_row fx_offsets[];
+extern const int fx_offsets_n;
 
 #endif

@@ -14,6 +14,13 @@
 
 #include "fixture/zuffi_fixture.c"
 
+/* The plain declarations ffi_cdef() reads (helper-fixture.R) redeclare
+   every fixture function: this compiler refuses any that is not the same
+   function. */
+#if defined(__SIZEOF_INT128__)
+#include "fixture/zuffi_fixture_cdef.h"
+#endif
+
 static const char *text_of(SEXP x, int i) {
   if (TYPEOF(x) != STRSXP || XLENGTH(x) <= i || STRING_ELT(x, i) == NA_STRING)
     Rf_error("expected a string");

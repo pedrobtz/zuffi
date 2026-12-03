@@ -12,3 +12,10 @@ if (file.exists("symbols.rds")) {
 fixture <- file.path(R_PACKAGE_DIR, paste0("fixture", R_ARCH))
 dir.create(fixture, recursive = TRUE, showWarnings = FALSE)
 file.copy(paste0("zuffi_fixture", SHLIB_EXT), fixture, overwrite = TRUE)
+# The fixture's declarations as plain C, which the tests give ffi_cdef()
+# (tests/testthat/helper-fixture.R) and this compiler also reads.
+file.copy(
+  file.path("fixture", c("zuffi_fixture_types.h", "zuffi_abi_types.h", "zuffi_fixture_cdef.h")),
+  fixture,
+  overwrite = TRUE
+)

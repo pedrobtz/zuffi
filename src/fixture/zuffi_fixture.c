@@ -248,6 +248,35 @@ FX_API int fx_pt_array_sum(const fx_pt_array *a) {
   return s + (int)a->n;
 }
 
+FX_API enum fx_flags fx_flags_or(enum fx_flags a, enum fx_flags b) {
+  fx_calls++;
+  return (enum fx_flags)((int)a | (int)b);
+}
+
+FX_API enum fx_color fx_color_next(enum fx_color c) {
+  fx_calls++;
+  return c == FX_RED ? FX_GREEN : c == FX_GREEN ? FX_BLUE : FX_RED;
+}
+
+FX_API enum fx_small fx_small_twice(enum fx_small s) {
+  fx_calls++;
+  return (enum fx_small)(s * 2);
+}
+
+FX_API int fx_anon_sum(const struct fx_anon *a) {
+  fx_calls++;
+  return a->tag + a->i + a->pair.a * 10 + a->pair.b * 100 + a->s1 * 1000 + a->s2 * 10000;
+}
+
+/* The flexible array's first `n` elements, n in the struct's first byte. */
+FX_API double fx_flex_sum(const struct fx_flex *f) {
+  fx_calls++;
+  double s = 0;
+  for (int i = 0; i < f->n; i++)
+    s += f->data[i];
+  return s;
+}
+
 /* The strings of fx_string(), as non-const char *: test-strings.R reads
    them with ffi_string(). */
 FX_API char *fx_bytes(int which) {
@@ -351,7 +380,17 @@ const fx_layout_row fx_layout[] = {
     FX_STRUCT(fx_pack2) FX_STRUCT(fx_aligned) FX_STRUCT(fx_has_aligned)
     FX_STRUCT(fx_union) FX_STRUCT(fx_with_union) FX_STRUCT(fx_misc)
     FX_STRUCT(fx_bytes7) FX_STRUCT(fx_pt_array)
+    FX_STRUCT(struct fx_member_aligned) FX_STRUCT(struct fx_packed_aligned)
+    FX_STRUCT(struct fx_pack_capped) FX_STRUCT(struct fx_pack4) FX_STRUCT(struct fx_alignas)
+    FX_STRUCT(struct fx_with_aligned_int) FX_STRUCT(struct fx_flex) FX_STRUCT(struct fx_anon)
+    FX_STRUCT(enum fx_color) FX_STRUCT(enum fx_flags) FX_STRUCT(enum fx_small)
+    FX_STRUCT(enum fx_neg) FX_STRUCT(struct fx_with_enum) FX_STRUCT(struct fx_fnptr)
+    FX_STRUCT(struct fx_arr2d) FX_STRUCT(fx_rgb) FX_STRUCT(struct fx_rgb_line)
 #undef FX_STRUCT
+    /* constants the compiler evaluated, in `size` (test-cdef-layout.R) */
+    {"FX_SZ_PADDED", FX_SZ_PADDED, 0, 0}, {"FX_SZ_NESTED", FX_SZ_NESTED, 0, 0},
+    {"FX_AL_ALIGNED", FX_AL_ALIGNED, 0, 0}, {"FX_SZ_FLEX", FX_SZ_FLEX, 0, 0},
+    {"FX_SZ_CAST", FX_SZ_CAST, 0, 0},
     FX_ABI_LAYOUT_ROWS
 };
 #undef FX_ROW
@@ -372,6 +411,20 @@ const fx_offset_row fx_offsets[] = {
     FX_OFF(fx_misc, b) FX_OFF(fx_misc, ld) FX_OFF(fx_misc, p) FX_OFF(fx_misc, s)
     FX_OFF(fx_bytes7, bytes)
     FX_OFF(fx_pt_array, pts) FX_OFF(fx_pt_array, n) FX_OFF(fx_pt_array, pts[2].y)
+    FX_OFF(struct fx_member_aligned, c) FX_OFF(struct fx_member_aligned, x)
+    FX_OFF(struct fx_member_aligned, d)
+    FX_OFF(struct fx_packed_aligned, x) FX_OFF(struct fx_packed_aligned, d)
+    FX_OFF(struct fx_pack_capped, x)
+    FX_OFF(struct fx_pack4, d) FX_OFF(struct fx_pack4, ll)
+    FX_OFF(struct fx_alignas, x)
+    FX_OFF(struct fx_with_aligned_int, x)
+    FX_OFF(struct fx_anon, tag) FX_OFF(struct fx_anon, i) FX_OFF(struct fx_anon, d)
+    FX_OFF(struct fx_anon, pair) FX_OFF(struct fx_anon, pair.b) FX_OFF(struct fx_anon, s1)
+    FX_OFF(struct fx_anon, s2)
+    FX_OFF(struct fx_with_enum, s) FX_OFF(struct fx_with_enum, col)
+    FX_OFF(struct fx_fnptr, ctx) FX_OFF(struct fx_fnptr, c)
+    FX_OFF(struct fx_arr2d, m[1][2]) FX_OFF(struct fx_arr2d, tail)
+    FX_OFF(fx_rgb, b) FX_OFF(struct fx_rgb_line, px[2].g) FX_OFF(struct fx_rgb_line, filter[1])
     FX_ABI_OFFSET_ROWS
 };
 #undef FX_OFF

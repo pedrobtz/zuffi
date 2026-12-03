@@ -76,23 +76,11 @@ FX_API int fx_set_errno(int value);
 FX_API int fx_set_last_error(unsigned int value);
 #endif
 
-/* Structs for the layout table (design §8): padding, nesting, arrays,
-   packed, #pragma pack, aligned and unions. test-layout.R declares the same
-   types to zuffi and compares its layout with the compiler's. */
-typedef struct { int x, y; } fx_pt;
-typedef struct { char c; double d; short s; } fx_padded;
-typedef struct { char c; fx_padded p; int a[3]; } fx_nested;
-typedef struct __attribute__((packed)) { char c; int i; double d; } fx_packed;
-#pragma pack(push, 2)
-typedef struct { char c; int i; double d; } fx_pack2;
-#pragma pack(pop)
-typedef struct __attribute__((aligned(16))) { int x; } fx_aligned;
-typedef struct { char c; fx_aligned a; char d; } fx_has_aligned;
-typedef union { char c; double d; int a[3]; } fx_union;
-typedef struct { short s; fx_union u; char tail; } fx_with_union;
-typedef struct { bool b; long double ld; char *p; const char *s; } fx_misc;
-typedef struct { uint8_t bytes[7]; } fx_bytes7;
-typedef struct { fx_pt pts[3]; long long n; } fx_pt_array;
+/* The fixture's types, in plain C that both this compiler and ffi_cdef()
+   read (tests/testthat/helper-fixture.R): padding, nesting, arrays,
+   packed, #pragma pack, aligned and unions, compared with the compiler's
+   layout table (design §8). */
+#include "zuffi_fixture_types.h"
 
 #include "zuffi_abi.h"
 
@@ -122,7 +110,6 @@ FX_API void *fx_alloc(size_t n);
 FX_API void fx_free(void *p);
 FX_API int fx_live(void);
 FX_API int fx_freed(void);
-typedef struct fx_obj fx_obj; /* opaque */
 FX_API fx_obj *fx_obj_new(int v);
 FX_API int fx_obj_value(const fx_obj *o);
 FX_API void fx_obj_free(fx_obj *o);
@@ -130,6 +117,13 @@ FX_API fx_obj *fx_obj_new_fill(int v, int *out, int n);
 FX_API int fx_two_args(void *a, void *b);
 FX_API void fx_mark_path(const char *path);
 FX_API void fx_free_marked(void *p);
+
+/* Enums and anonymous members (test-enum.R, test-cdef.R). */
+FX_API enum fx_flags fx_flags_or(enum fx_flags a, enum fx_flags b);
+FX_API enum fx_color fx_color_next(enum fx_color c);
+FX_API enum fx_small fx_small_twice(enum fx_small s);
+FX_API int fx_anon_sum(const struct fx_anon *a);
+FX_API double fx_flex_sum(const struct fx_flex *f);
 
 /* The build-time layout table (design §8): sizeof and alignment of each
    type and struct as this leg's compiler lays it out, and the offset of

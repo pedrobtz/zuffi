@@ -70,7 +70,15 @@ uniffi_crate <- function(lib, namespace, contract, checksums = integer()) {
     zuffi_abort("`checksums` must be numbers named func_<f>, method_<object>_<m> or constructor_<object>_<c>.", "type")
   }
 
+  # the scaffolding's own structs; declared again differently, ffi_cdef()
+  # refuses them, so their layout is checked once, here
   ffi_cdef(lib, uniffi_core_types)
+  for (t in c("RustBuffer", "RustCallStatus", "ForeignBytes")) {
+    size <- ffi_sizeof(lib, t)
+    if (size != c(RustBuffer = 24, RustCallStatus = 32, ForeignBytes = 16)[[t]]) {
+      zuffi_abort(sprintf("`%s` is declared with another layout than UniFFI's.", t), "declare")
+    }
+  }
   version <- paste0("ffi_", namespace, "_uniffi_contract_version")
   ffi_cdef(lib, sprintf(
     "uint32_t %s(void);
@@ -345,13 +353,6 @@ check_signature <- function(crate, decl, symbol, argnodes, retnode, self) {
       "`%s` declares %s as C `%s`, and its UniFFI description needs `%s`.",
       symbol, what, typenames[[i]], want[[i]]
     ), "declare")
-  }
-  # the structs are the scaffolding's own
-  for (t in c("RustBuffer", "RustCallStatus", "ForeignBytes")) {
-    size <- ffi_sizeof(crate$lib, t)
-    if (size != c(RustBuffer = 24, RustCallStatus = 32, ForeignBytes = 16)[[t]]) {
-      zuffi_abort(sprintf("`%s` is declared with another layout than UniFFI's.", t), "declare")
-    }
   }
   invisible(TRUE)
 }

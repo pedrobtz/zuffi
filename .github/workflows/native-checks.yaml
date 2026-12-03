@@ -102,3 +102,17 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/cran-special.yml@v1
     with:
       profile: auto
+
+  # R-devel built with -DTHREADCHECK: the process ends if a thread other
+  # than R's main one calls the R API. The suite's thread test
+  # (test-callback-thread.R) calls a callback from a second fixture thread,
+  # which must return its default there without touching R (design D6).
+  threadcheck:
+    # Decided without a runner (ci.md, Labels); the gate inside repeats it.
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:threadcheck'))
+    uses: pedrobtz/r-actions/.github/workflows/threadcheck.yml@v1

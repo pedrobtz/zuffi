@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # tools/ci/libffi-tests.sh [--archive FILE] [--opt "-O0 -O2"]: libffi's own
-# call programs (testsuite/libffi.call), built against the vendored tree as
+# call and closure programs (testsuite/libffi.call and libffi.closures, the
+# C ones; the C++ ones are not run), built against the vendored tree as
 # zuffi compiles it and run on this machine (design §8). Each program checks
-# its own results and exits non-zero on a wrong one; nine also print, and
-# their dg-output patterns are matched as DejaGnu would (dg-output.R).
+# its own results and exits non-zero on a wrong one; those that also print
+# have their dg-output patterns matched as DejaGnu would (dg-output.R). A
+# program whose `dg-do run { target ... }` excludes this machine is skipped,
+# and `dg-options` for a target this machine matches are applied, as DejaGnu
+# does.
 #
 # The objects are the package's own translation units (src/ffi/), compiled
 # with R's C compiler and the package's preprocessor flags, so what passes
@@ -52,13 +56,39 @@ if [ "$actual" != "$sha" ]; then
 fi
 mkdir "$tmp/up"
 tar -xzf "$archive" -C "$tmp/up"
-suite="$tmp/up/libffi-$version/testsuite/libffi.call"
+suites="$tmp/up/libffi-$version/testsuite/libffi.call $tmp/up/libffi-$version/testsuite/libffi.closures"
 
 exe=""
-case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) exe=.exe ;; esac
+libs="-lm"
+arch=$(uname -m)
+case "$arch" in arm64) arch=aarch64 ;; amd64) arch=x86_64 ;; esac
+case "$(uname -s)" in
+  MINGW* | MSYS* | CYGWIN*) exe=.exe; triple="$arch-w64-mingw32" ;;
+  Darwin) triple="$arch-apple-darwin" ;;
+  Linux) triple="$arch-pc-linux-gnu"; libs="-lm -ldl" ;;
+  *) triple="$arch-unknown-$(uname -s | tr '[:upper:]' '[:lower:]')" ;;
+esac
+
+# Whether this machine's triple matches a DejaGnu target list: glob
+# patterns separated by blanks or `or` (in a subshell without globbing,
+# so a pattern is never matched against file names).
+target_matches() (
+  set -f
+  for pat in $1; do
+    [ "$pat" = or ] && continue
+    # shellcheck disable=SC2254
+    case "$triple" in $pat) exit 0 ;; esac
+  done
+  exit 1
+)
+
+# The `{ target ... }` list of a dg directive in file $2, or nothing.
+dg_target() {
+  sed -n "s/.*{ *$1 .*{ *target \([^}]*\)}.*/\1/p" "$2" | head -1
+}
 cppflags="-I$here/src/vendor/libffi-config -I$here/src/vendor/libffi/include"
 
-echo "::group::libffi $version call programs: $CC, $opts"
+echo "::group::libffi $version call and closure programs on $triple: $CC, $opts"
 cat > "$tmp/abort_stub.c" <<'EOF'
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,6 +99,7 @@ void zuffi_libffi_abort(void) {
 EOF
 
 total=0
+skipped=0
 failed=""
 for opt in $opts; do
   obj="$tmp/obj$opt"
@@ -79,11 +110,25 @@ for opt in $opts; do
     $CC $cppflags $CPICFLAGS $opt -c "$src" -o "$o"
     objects="$objects $o"
   done
-  for t in "$suite"/*.c; do
+  for t in $(for d in $suites; do ls "$d"/*.c; done); do
+    suite=$(dirname "$t")
     name=$(basename "$t" .c)
     bin="$obj/$name$exe"
+    only=$(dg_target dg-do "$t")
+    if [ -n "$only" ] && ! target_matches "$only"; then
+      skipped=$((skipped + 1))
+      continue
+    fi
+    extra=""
+    if grep -q "dg-options" "$t"; then
+      ot=$(dg_target dg-options "$t")
+      if [ -n "$ot" ] && target_matches "$ot"; then
+        extra=$(sed -n 's/.*dg-options *"\([^"]*\)".*/\1/p' "$t" | head -1)
+      fi
+    fi
     total=$((total + 1))
-    if ! $CC $cppflags -I"$suite" $opt -W -Wall -Wno-unused-parameter -o "$bin" "$t" $objects -lm \
+    # shellcheck disable=SC2086
+    if ! $CC $cppflags -I"$suite" $opt -W -Wall -Wno-unused-parameter $extra -o "$bin" "$t" $objects $libs \
       >"$obj/$name.build" 2>&1; then
       echo "FAIL build $opt $name"
       sed 's/^/    /' "$obj/$name.build" | head -20
@@ -106,7 +151,7 @@ done
 echo "::endgroup::"
 
 if [ -n "$failed" ]; then
-  echo "libffi call programs: $(echo $failed | wc -w | tr -d ' ') of $total failed:$failed" >&2
+  echo "libffi programs: $(echo $failed | wc -w | tr -d ' ') of $total failed:$failed" >&2
   exit 1
 fi
-echo "libffi call programs: all $total passed ($opts)"
+echo "libffi programs: all $total passed ($opts; $skipped not for $triple)"

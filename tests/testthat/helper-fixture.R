@@ -24,8 +24,46 @@ fixture_lib <- function(int64 = "double", env = parent.frame()) {
   lib
 }
 
-fx_declare <- function(lib, name, ret, args = character(), ...) {
-  ffi_declare(lib, name, ret, args, ...)
+# Declare one fixture function through ffi_cdef(), from its types as
+# text: c(x = "int", out = "double *", a = "int[3]").
+fx_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
+                       errno = FALSE, annotate = list()) {
+  ffi_cdef(lib, fx_decl_text(name, ret, args, variadic),
+    errno = errno,
+    annotate = if (length(annotate)) stats::setNames(list(annotate), name) else list()
+  )
+  invisible(lib[[name]])
+}
+
+fx_decl_text <- function(name, ret, args = character(), variadic = FALSE) {
+  n <- length(args)
+  nm <- names(args) %||% rep("", n)
+  nm[is.na(nm) | !nzchar(nm)] <- sprintf("a%d", seq_len(n))[is.na(nm) | !nzchar(nm)]
+  params <- vapply(seq_len(n), function(i) {
+    t <- unname(args[[i]])
+    if (grepl("[", t, fixed = TRUE)) {
+      sub("^([^[]*?) *(\\[.*)$", paste0("\\1 ", nm[[i]], "\\2"), t, perl = TRUE)
+    } else {
+      paste(t, nm[[i]])
+    }
+  }, "")
+  if (variadic) params <- c(params, "...")
+  if (!length(params)) params <- "void"
+  sprintf("%s %s(%s);", ret, name, paste(params, collapse = ", "))
+}
+
+# A plain C header of the fixture's (src/fixture/), installed beside the
+# fixture library; under devtools::load_all() it is in src/fixture/.
+fixture_header <- function(name) {
+  candidates <- c(
+    file.path(dirname(fixture_path()), name),
+    file.path(find.package("zuffi"), "src", "fixture", name)
+  )
+  hit <- candidates[file.exists(candidates)]
+  if (!length(hit)) {
+    stop("the fixture header ", name, " is missing; looked for:\n", paste(candidates, collapse = "\n"))
+  }
+  paste(readLines(hit[[1]], warn = FALSE), collapse = "\n")
 }
 
 # How many fixture functions have run, as the fixture counts them: a call
@@ -168,29 +206,11 @@ expected_target <- function() {
   }
 }
 
-# The fixture's structs (src/fixture/zuffi_fixture.h and the generated
-# zuffi_abi.h), declared to zuffi as the C declares them: what Stage 4's
-# parser will produce from the header. Each struct also gets its typedef.
+# The fixture's types, declared from the very text this compiler built the
+# fixture from (src/fixture/zuffi_fixture_types.h and the generated
+# zuffi_abi_types.h).
 declare_fixture_types <- function(lib) {
-  def <- function(name, fields, ..., kind = "struct") {
-    ffi_declare_type(lib, paste(kind, name), fields, ...)
-    ffi_declare_typedef(lib, name, paste(kind, name))
-  }
-  def("fx_pt", c(x = "int", y = "int"))
-  def("fx_padded", c(c = "char", d = "double", s = "short"))
-  def("fx_nested", c(c = "char", p = "fx_padded", a = "int[3]"))
-  def("fx_packed", c(c = "char", i = "int", d = "double"), packed = TRUE)
-  def("fx_pack2", c(c = "char", i = "int", d = "double"), pack = 2)
-  def("fx_aligned", c(x = "int"), aligned = 16)
-  def("fx_has_aligned", c(c = "char", a = "fx_aligned", d = "char"))
-  def("fx_union", c(c = "char", d = "double", a = "int[3]"), kind = "union")
-  def("fx_with_union", c(s = "short", u = "fx_union", tail = "char"))
-  def("fx_misc", c(b = "bool", ld = "long double", p = "char *", s = "const char *"))
-  def("fx_bytes7", c(bytes = "uint8_t[7]"))
-  def("fx_pt_array", c(pts = "fx_pt[3]", n = "long long"))
-  def("fx_obj", NULL)
-  for (name in names(abi_structs)) def(name, abi_structs[[name]])
-  invisible(lib)
+  ffi_cdef(lib, c(fixture_header("zuffi_fixture_types.h"), fixture_header("zuffi_abi_types.h")))
 }
 
 # The fixture with its types declared.

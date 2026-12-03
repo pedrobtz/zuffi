@@ -21,8 +21,8 @@
 #' `p[i] <- value`, counting from 1. Reads and writes are checked against
 #' the size zuffi knows the memory has.
 #'
-#' @param lib A handle from [ffi_dlopen()], whose struct, union and typedef
-#'   names `type` may use.
+#' @param lib A handle from [ffi_dlopen()], whose struct, union, enum and
+#'   typedef names, declared with [ffi_cdef()], `type` may use.
 #' @param type A C type, as text: `"int"`, `"struct pt"`, `"double[8]"`.
 #' @param ... The value, or the members by name.
 #' @return A `zuffi_ptr` to the new memory, `r_owned`, of known size.
@@ -36,7 +36,7 @@
 #' ffi_close(lib)
 ffi_new <- function(lib, type, ...) {
   lib_handle(lib)
-  info <- type_info(lib, type)
+  info <- type_info(lib, user_type(lib, type))
   complete_or_abort(info)
   tag <- if (info$kind == "array") info$elem$text else info$text
   p <- .Call(zuffi_ptr_new, lib, tag, info$size, info$align)
@@ -80,6 +80,7 @@ store <- function(p, offset, info, value, what) {
         if (length(value) != 1L) {
           zuffi_abort(sprintf("%s must have length 1, not %d.", what, length(value)), "type")
         }
+        if (!is.null(info$enum)) value <- enum_value(value, info$enum, what)
         .Call(zuffi_ptr_write, p, offset, info$code, value, what)
       }
     },
@@ -122,6 +123,7 @@ store <- function(p, offset, info, value, what) {
         zuffi_abort(sprintf("%s holds %s elements, and %d were given.", what, info$n, length(value)), "range")
       }
       if (e$kind == "scalar" && e$text != "const char *") {
+        if (!is.null(e$enum)) value <- enum_value(value, e$enum, what)
         if (length(value)) .Call(zuffi_ptr_write, p, offset, e$code, value, what)
       } else {
         if (!is.list(value)) {
@@ -156,20 +158,24 @@ derive <- function(p, offset, info) {
 # pointer into the memory for structs, unions and other arrays.
 fetch <- function(p, offset, info, what) {
   switch(info$kind,
-    scalar = .Call(zuffi_ptr_read, p, offset, info$code, 1, what),
+    scalar = as_enum(.Call(zuffi_ptr_read, p, offset, info$code, 1, what), info),
     pointer = .Call(zuffi_ptr_read_ptr, p, offset, info$to, what),
     struct = ,
     union = derive(p, offset, info),
     array = {
       e <- info$elem
       if (e$kind == "scalar" && e$text != "const char *") {
-        .Call(zuffi_ptr_read, p, offset, e$code, info$n, what)
+        as_enum(.Call(zuffi_ptr_read, p, offset, e$code, info$n, what), e)
       } else {
         .Call(zuffi_ptr_derive, p, offset, e$text, info$size)
       }
     },
     zuffi_abort(sprintf("%s: C `%s` cannot be read.", what, info$text), "unsupported")
   )
+}
+
+as_enum <- function(x, info) {
+  if (is.null(info$enum)) x else new_enum(x, info$enum)
 }
 
 pointee <- function(x) {
@@ -242,13 +248,21 @@ element_index <- function(i, t) {
 fetch_elems <- function(x, e, i) {
   scalar <- e$kind == "scalar" && e$text != "const char *"
   if (!length(i)) {
-    return(.Call(zuffi_ptr_read, x, 0, e$code, 0, "the elements"))
+    return(as_enum(.Call(zuffi_ptr_read, x, 0, e$code, 0, "the elements"), e))
   }
   if (scalar && length(i) > 1L && all(diff(i) == 1)) {
-    return(.Call(zuffi_ptr_read, x, (i[[1]] - 1) * e$size, e$code, length(i), "the elements"))
+    return(as_enum(.Call(zuffi_ptr_read, x, (i[[1]] - 1) * e$size, e$code, length(i), "the elements"), e))
   }
   out <- lapply(i, function(k) fetch(x, (k - 1) * e$size, e, sprintf("element %s", format(k, scientific = FALSE))))
-  if (length(out) == 1L) out[[1]] else if (scalar) do.call(c, out) else out
+  if (length(out) == 1L) {
+    out[[1]]
+  } else if (scalar && !is.null(e$enum)) {
+    as_enum(do.call(c, lapply(out, unclass_enum)), e)
+  } else if (scalar) {
+    do.call(c, out)
+  } else {
+    out
+  }
 }
 
 #' @export
@@ -264,6 +278,7 @@ fetch_elems <- function(x, e, i) {
   i <- element_index(i, t)
   scalar <- e$kind == "scalar" && e$text != "const char *"
   if (scalar) {
+    if (!is.null(e$enum)) value <- enum_value(value, e$enum, "the elements")
     if (length(value) != length(i)) {
       zuffi_abort(sprintf("%d elements given for %d indices.", length(value), length(i)), "type")
     }
@@ -338,7 +353,7 @@ NULL
 #' @export
 ffi_cast <- function(ptr, type) {
   i <- ptr_info(ptr)
-  t <- type_info(i$lib, type)
+  t <- type_info(i$lib, user_type(i$lib, type))
   if (t$kind == "scalar" && t$text == "const char *") {
     t <- list(kind = "pointer", to = "char")
   }

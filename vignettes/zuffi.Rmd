@@ -35,9 +35,9 @@ Declarations are C text, the same text you would read in a header, so
 you can paste them. Each declared function becomes an R function in the
 library handle.
 
-```{r, eval = FALSE}
+```{r}
 ffi_cdef(lib, "double cos(double);")
-lib$cos(0) # 1
+lib$cos(0)
 ffi_functions(lib)
 ```
 
@@ -47,11 +47,11 @@ A value that C cannot hold exactly is refused before the call, never
 rounded or wrapped. `NA` is an error wherever the C type has no `NA`,
 and 64-bit results come back as doubles only when they are exact.
 
-```{r, eval = FALSE}
+```{r, error = TRUE}
 ffi_cdef(lib, "int abs(int); long labs(long);")
 lib$abs(-3L)
-lib$abs(NA_integer_) # error: int has no NA
-lib$labs(1.5)        # error: not a whole number
+lib$abs(NA_integer_) # int has no NA
+lib$labs(1.5)        # not a whole number
 ```
 
 ## Structs and memory
@@ -59,10 +59,10 @@ lib$labs(1.5)        # error: not a whole number
 zuffi computes struct layouts for the host ABI, and memory it allocates
 is freed by R's garbage collector.
 
-```{r, eval = FALSE}
+```{r}
 ffi_cdef(lib, "typedef struct { int x, y; } pt;")
 p <- ffi_new(lib, "pt", x = 1L, y = 2L)
-p$x # 1L
+p$x
 ffi_sizeof(lib, "pt")
 ffi_offsetof(lib, "pt", "y")
 ```

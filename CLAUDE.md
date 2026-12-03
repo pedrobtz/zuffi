@@ -36,8 +36,10 @@ Scaffolded 2026-12-02 with `create-pkg.sh`. The roadmap in
 [.agents/roadmap.md](.agents/roadmap.md) takes it to v0.1.0. Stage 0, the
 spike, passed (design D15); Stage 1 gave the package its identity, CI and
 assurance file; Stage 2 (#4) vendored libffi and calls scalar C functions
-in a library opened with `ffi_dlopen()`, through an unexported
-`ffi_declare()` that Stage 4's parser will feed.
+in a library opened with `ffi_dlopen()`; Stage 3 (#5) added pointers,
+structs and ownership; Stage 4 (#6) added the declaration parser,
+`ffi_cdef()`, which is now the only way in to the unexported
+`ffi_declare()`.
 
 ## Versions and dependents
 
@@ -87,8 +89,22 @@ See [.agents/design.md](.agents/design.md); this grows as stages land.
   (installed by `src/install.libs.R`) and also compiled, hidden, into
   `zuffi.so`, where `src/zuffi_test.c`'s `.Call` oracles call it
   directly.
-- `R/declare.R`: `ffi_declare(lib, name, ret, args, variadic, errno)`,
-  with canonical C type names, binds `lib$name`; `ffi_arg()`.
+- `src/zuffi_cdef.c`: the declaration parser, plain C11 with no R
+  (`zuffi_cdef.h`), so `tools/fuzz/harness.c` links it alone. Lexer,
+  recursive descent with `setjmp` errors, constant expressions, the
+  layout rules and a printer whose output parses back to the same table.
+  `zc_parse()` reads into a copy and swaps it in on success. The table
+  holds indices, not pointers, so a copy is a `memcpy` per array.
+  `src/zuffi_cdef_r.c` is its R side: one table per handle in an
+  external pointer, and the changes of a parse as R lists.
+- `R/cdef.R`: `ffi_cdef()`, which binds what a parse changed through a
+  journal (undone on error); `ffi_functions()`; `user_type()`, user
+  type text read by the parser and cached per handle; `zuffi_enum`.
+- `R/types.R`: canonical type text (the parser's) and the per-handle
+  table of struct, union and enum layouts imported from the parser.
+- `R/declare.R`: `ffi_declare(lib, name, ret, args, variadic, errno,
+  annotate, symbol)`, which `ffi_cdef()` calls with canonical types and
+  which returns the R function; `ffi_arg()`.
 
 ## Invariants that are easy to break
 
@@ -116,7 +132,12 @@ Conformance suite: libffi's `libffi.call` programs
 §8 names the other oracles. Helpers: `helper-child.R` (`installed_lib()`,
 `run_child()`); `helper-fixture.R` (`fixture_lib()`, `fx_declare()`,
 `expect_refused()`, which also checks the fixture was not called,
-`oracle_xor()`, `int_limits()`); `helper-symbols.R`. The helper is
+`oracle_xor()`, `int_limits()`); `helper-symbols.R`. The fixture's
+types and declarations are plain C headers
+(`src/fixture/zuffi_fixture_types.h`, `zuffi_abi_types.h`,
+`zuffi_fixture_cdef.h`), which the compiler builds the fixture from and
+the tests give `ffi_cdef()` (`fixture_header()`, installed beside the
+fixture library). The helper is
 `fx_declare()`, not `declare()`: base R has a `declare()` primitive that
 masks a helper of that name. Runtime: about 30 seconds.
 
@@ -149,9 +170,17 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
 - `coverage.yaml`: `coverage.yml`, `native: true`, pinned to a commit.
 - `pkgdown.yaml` and `cran-release.yaml` (pinned to a commit).
 
+- `fuzz.yaml`: `fuzz.yml` on the declaration parser
+  (`tools/fuzz/harness.c`, seeds in `tools/fuzz/corpus`, dictionary
+  `tools/fuzz/cdef.dict`), with a `reach-floor`; daily (`53 9 * * *`)
+  while the parser is under work. Locally, without libFuzzer: `clang
+  -std=c11 -fsanitize=address,undefined -DZUFFI_FUZZ_MAIN -Isrc
+  tools/fuzz/harness.c src/zuffi_cdef.c` gives a driver that replays
+  files and, with `-mutate N` (seed `ZUFFI_FUZZ_SEED`), mutates them.
+
 Weekly slot: Saturday 09:00 UTC (`R-CMD-check` :03, `native-checks` :13,
 `platforms` :23, `coverage` :33, `vendor-upstream` :43). Planned:
-`alloc-failure` and `mutation` (Stage 10), `fuzz.yaml` (Stage 4).
+`alloc-failure` and `mutation` (Stage 10).
 
 ## Vendored native code
 

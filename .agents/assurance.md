@@ -10,7 +10,7 @@ columns as they are.
   example rows.
 
 Written 2026-12-02 in Stage 1 (#3), before any code beyond the
-registration entry existed; Stages 2 (#4) and 3 (#5) turned their rows into facts. Every row comes from
+registration entry existed; Stages 2 (#4), 3 (#5) and 4 (#6) turned their rows into facts. Every row comes from
 [design.md](design.md) and [roadmap.md](roadmap.md), not from code, so
 almost every cell is a gap. A gap names the stage issue whose pull
 request writes the test; each stage turns its rows into facts.
@@ -41,17 +41,19 @@ call to r-actions.
 | analyzers     | done    | native-checks.yaml |
 | alloc-failure | gap #12 |                    |
 | mutation      | gap #12 |                    |
-| fuzz          | gap #6  |                    |
-| fuzz-reach    | gap #6  |                    |
+| fuzz          | done    | fuzz.yaml          |
+| fuzz-reach    | done    | fuzz.yaml          |
 
 Stage 1 (#3) wired `native-checks.yaml` and `gctorture.yaml` on
 2026-12-02 without `sanitizers`: its UBSan job checks with `nm` that the
 installed object references `__ubsan` symbols, and the registration
 entry alone gave the compiler nothing to instrument. Stage 2 (#4) added
 it with the call path and libffi. The analyzers skip `src/vendor` and
-the `src/ffi` wrappers that include it. Stage 4 (#6) wires
-`fuzz`, with the declaration parser; Stage 10 (#12) wires
-`alloc-failure` and `mutation`.
+the `src/ffi` wrappers that include it. Stage 4 (#6) wired `fuzz`
+and `fuzz-reach` on 2026-12-03, for the declaration parser
+(`src/zuffi_cdef.c`, which has no R in it, through
+`tools/fuzz/harness.c`); Stage 10 (#12) wires `alloc-failure` and
+`mutation`.
 
 ## Boundaries
 
@@ -76,9 +78,9 @@ One row per boundary the package crosses. An oracle knows the answer:
 | Vendored libffi | libffi's own `libffi.call` programs against the vendored objects, their exit status and `dg-output` patterns, on every leg; the vendored tree against the pinned release plus exactly the listed patches | `tools/ci/libffi-tests.sh` (`platforms.yaml`), `tools/verify-vendor` (`vendor.yaml`) |
 | Vendored libffi, closures | libffi's own `libffi.closures` programs, their expected output, on every leg | gap #9 |
 | Compiled code against CRAN's rules | the shared object exports `R_init_zuffi` alone, and links no `abort`, `exit` or standard-stream symbol (`nm`; `objdump -p` on Windows) | `test-symbols.R`, `tools/ci/platform.sh` |
-| Struct layout | `ffi_sizeof()`, alignment and `ffi_offsetof()` (nested and indexed members too) against a table the leg's compiler emitted at build time, for padded, packed, `#pragma pack`, aligned, union, array and generated structs; zuffi's layout against libffi's before a struct goes by value; members written in R read by the fixture in C and the other way | `test-layout.R`, `test-abi.R`, `test-pointers.R` |
+| Struct layout | `ffi_sizeof()`, alignment and `ffi_offsetof()` (nested and indexed members too) against a table the leg's compiler emitted at build time, for padded, packed, `#pragma pack`, aligned, union, array and generated structs; zuffi's layout against libffi's before a struct goes by value; members written in R read by the fixture in C and the other way | `test-layout.R`, `test-cdef-layout.R`, `test-abi.R`, `test-pointers.R` |
 | Strings from C | `ffi_string()` on the fixture's known bytes, on seeded random bytes and on UTF-8's edge cases against `validUTF8()`, `iconv(from = "latin1")` and the raw bytes read back | `test-strings.R` |
-| C declaration text | round trip: declarations printed from the type table parse back to the same table; parsed layouts against the compiler's table | gap #6 |
+| C declaration text | round trip: declarations printed from the type table parse back to the same table (every layout, value and reason compared), over the fixture, the fuzz corpus and every fuzz input; a failed parse leaves the table byte-for-byte as it was; the same header read twice gives the same table; parsed sizes, alignments, offsets (through anonymous members, 2-D arrays and flexible arrays) and `sizeof`/`_Alignof`/cast constants against the table the leg's compiler emitted from the same text; the whole fixture declared from the header its compiler checked | `test-cdef.R`, `test-cdef-layout.R`, `test-cdef-errors.R`, `test-incomplete.R`, `test-enum.R`, `tools/fuzz/harness.c` (`fuzz.yaml`) |
 | Headers | the `c2mir` type table against the `cc -E` one on the same leg; every struct's size and offsets against the compiler's | gap #10 |
 | UniFFI wire format, read | values lifted from byte strings written by hand from UniFFI's format table, through the mock scaffolding | gap #7 |
 | UniFFI wire format, emitted | lowered values against hand-written byte strings; the fixture crate's Rust side asserting what it received | gap #7 |
@@ -98,6 +100,7 @@ cannot apply.
 | --- | --- | --- | --- | --- |
 | Library handle (`ffi_dlopen()`) | `test-dlopen.R` (close, then call, look up, declare and close again); `test-ownership.R` (close under an owned pointer refused, then freed and closed) | n/a: the handle has no finaliser and the collector never closes it (D11), so a child has nothing to release | n/a: opening and closing are single C calls that hold nothing across an R jump | `test-ownership.R` (the library outlives its handle while an owned pointer needs it; zuffi's own object stays loaded while one is alive) |
 | `zuffi_ptr` | `test-ownership.R` (free twice, use after free, pointers derived from a freed one, own twice, collected then counted, a restored pointer), `test-pointers.R` (wrong tags) | `test-ownership.R` (a forked child frees nothing, the parent frees once; finalisers do not run at exit) | `test-ownership.R` (an `ffi_owned()` result is owned before a later conversion fails; an error after the call leaves it to its finaliser) | `test-ownership.R` (the free function's library is kept reachable and open; the fixture's counter shows each block freed once by its own function) |
+| Type table (per handle, `ffi_cdef()`) | `test-cdef-errors.R` (an error part way, in the text or while binding, then the handle used as before; a table restored from a saved session refused), `test-cdef.R` (a header read twice, a function declared again) | n/a: its finaliser frees process memory only, which a child's copy holds apart from the parent's | `test-cdef-errors.R` (the parser reads into a copy owned by an external pointer before anything can raise, and R binds through a journal undone on error) | n/a: the handle holds it, and it refers to no library memory |
 | Callback (`ffi_callback()`) | gap #9 | gap #9 | gap #9 | gap #9 |
 | UniFFI object handle | gap #7 | gap #7 | gap #7 | gap #7 |
 <!-- markdownlint-enable MD013 -->
@@ -112,6 +115,9 @@ One row per limit the package enforces. "Straddled by" is the test of
 | Each C integer type's range | the C type's values, as R integers, doubles and zuint values | `test-exact.R` |
 | 64-bit results returned as doubles | integer magnitude, either side of 2^53 | `test-exact.R` |
 | `float` arguments | magnitude, either side of 2^128 - 2^103, where rounding reaches infinity | `test-exact.R` |
-| Arguments in one call | count, 255, fixed and variadic together | `test-exact.R` |
+| Arguments in one call | count, 255, fixed and variadic together; a declaration past it is declared and not callable | `test-exact.R`, `test-incomplete.R` |
+| Nesting in C declarations | levels of a type, declarator or expression, 256 | `test-cdef-layout.R` |
+| Object size in C declarations | bytes, 2^53 - 1, one array and members together | `test-cdef-layout.R` |
+| Alignment, packing and vector size | bytes, a power of two up to 2^28 | `test-cdef-layout.R` |
 | Reads through a pointer of known size | bytes, for elements, members, `ffi_string()`'s `n` and its NUL scan | `test-ownership.R`, `test-strings.R` |
 | `RustBuffer` length | bytes, 2^31 - 1 | gap #7 |

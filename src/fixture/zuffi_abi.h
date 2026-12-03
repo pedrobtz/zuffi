@@ -2,28 +2,7 @@
 #ifndef ZUFFI_ABI_H
 #define ZUFFI_ABI_H
 
-typedef struct { int8_t a; } fx_abi_s1;
-typedef struct { int16_t a; } fx_abi_s2;
-typedef struct { uint8_t a; uint8_t b; uint8_t c; } fx_abi_s3;
-typedef struct { float a; } fx_abi_s4f;
-typedef struct { uint8_t a[5]; } fx_abi_s5;
-typedef struct { int16_t a; int16_t b; int16_t c; } fx_abi_s6;
-typedef struct { int32_t a; int32_t b; } fx_abi_s8i;
-typedef struct { float a; float b; } fx_abi_s8f;
-typedef struct { int32_t a; float b; } fx_abi_s8m;
-typedef struct { float a; float b; float c; } fx_abi_s12f;
-typedef struct { int32_t a; int32_t b; int32_t c; } fx_abi_s12i;
-typedef struct { int64_t a; int64_t b; } fx_abi_s16i;
-typedef struct { double a; double b; } fx_abi_s16d;
-typedef struct { double a; int64_t b; } fx_abi_s16m;
-typedef struct { int8_t a; double b; } fx_abi_s16p;
-typedef struct { float a; float b; float c; float d; } fx_abi_s16f;
-typedef struct { int32_t a[5]; } fx_abi_s20;
-typedef struct { double a; double b; double c; } fx_abi_s24d;
-typedef struct { double a; double b; double c; double d; } fx_abi_s32d;
-typedef struct { int64_t a; int64_t b; int64_t c; int64_t d; } fx_abi_s32i;
-typedef struct { fx_abi_s8f a; double b; } fx_abi_snest;
-typedef struct { uint8_t a; fx_abi_s3 b; int16_t c; } fx_abi_snest3;
+#include "zuffi_abi_types.h"
 
 FX_API uint32_t fx_abi_1(fx_abi_s16m a1, fx_abi_s16i a2, fx_abi_s24d a3, fx_abi_s16p a4, fx_abi_s16i a5, fx_abi_s5 a6, fx_abi_s32d a7, fx_abi_s20 a8, double a9, fx_abi_s20 a10, fx_abi_s8f a11, int8_t a12, uint32_t a13, fx_abi_s20 a14, double a15, fx_abi_s1 a16, fx_abi_s16f a17);
 FX_API uint32_t fx_abi_2(fx_abi_s16i a1, fx_abi_s16d a2, int16_t a3, int8_t a4, fx_abi_s12i a5, fx_abi_s2 a6, fx_abi_s12i a7, fx_abi_s5 a8, int32_t a9, int64_t a10, fx_abi_s3 a11, uint32_t a12, fx_abi_snest3 a13, int8_t a14, int32_t a15);

@@ -104,10 +104,10 @@ they are exact.</p>
 allocates is freed by R’s garbage collector.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">ffi_cdef</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"typedef struct { int x, y; } pt;"</span><span class="op">)</span></span>
-<span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu">ffi_new</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, x <span class="op">=</span> <span class="fl">1L</span>, y <span class="op">=</span> <span class="fl">2L</span><span class="op">)</span></span>
+<span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ffi_new.html">ffi_new</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, x <span class="op">=</span> <span class="fl">1L</span>, y <span class="op">=</span> <span class="fl">2L</span><span class="op">)</span></span>
 <span><span class="va">p</span><span class="op">$</span><span class="va">x</span> <span class="co"># 1L</span></span>
-<span><span class="fu">ffi_sizeof</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span><span class="op">)</span></span>
-<span><span class="fu">ffi_offsetof</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, <span class="st">"y"</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="../reference/ffi_sizeof.html">ffi_sizeof</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ffi_sizeof.html">ffi_offsetof</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, <span class="st">"y"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="rust-crates-through-uniffi">Rust crates through UniFFI<a class="anchor" aria-label="anchor" href="#rust-crates-through-uniffi"></a>

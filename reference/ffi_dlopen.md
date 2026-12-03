@@ -48,8 +48,10 @@ ffi_close(lib)
 ## Value
 
 `ffi_dlopen()`: the handle, of class `zuffi_lib`. `ffi_dlsym()`: a
-`zuffi_ptr` to the symbol, which keeps the library reachable.
-`ffi_close()`: `lib`, invisibly.
+borrowed `void *`
+[zuffi_ptr](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md) to
+the symbol, which keeps the library reachable. `ffi_close()`: `lib`,
+invisibly.
 
 ## Details
 
@@ -81,7 +83,12 @@ the file that was opened and prints it.
 The garbage collector never unloads a library, because one with running
 threads or exit handlers can crash the process when unloaded; only
 `ffi_close()` does. After it, every function of the handle raises a
-`zuffi_closed_error`.
+`zuffi_closed_error`. `ffi_close()` refuses, with a `zuffi_busy_error`,
+while a pointer whose free function is in the library is still owned
+(see
+[`ffi_own()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)):
+it collects garbage once first, so a pointer nothing refers to any more
+is freed rather than counted (design D11).
 
 ## Examples
 
@@ -92,6 +99,6 @@ lib
 #> int64: double
 #> 0 functions
 ffi_dlsym(lib, "cos")
-#> <zuffi_ptr 0x7e390235e3a0>
+#> <zuffi_ptr void * 0x79b75af043a0>
 ffi_close(lib)
 ```

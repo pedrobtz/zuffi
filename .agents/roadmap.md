@@ -491,6 +491,23 @@ written by hand, with every value of design §7.3 crossing exactly.
 - A full-profile run green on the pull request, and a dispatched
   step-100 gctorture run green on its last commit.
 
+**Deviation (2026-12-03).** The 2^31 straddle is run on byte vectors,
+owned and borrowed, and only on the Linux legs of `platforms.yaml`
+(`ZUFFI_TEST_BIG_MEMORY=1`), where 16 GB holds the three copies it
+needs; strings share the check but cannot be straddled, since an R
+string holds at most 2^31 - 1 bytes, and sequences and maps of 2^31
+elements would need tens of gigabytes. Every length goes through one
+check in `src/zuffi_uniffi.c`, and a claimed length past what remains
+is refused as `wire` by mock tests at 2^31 - 1. The fixture crate is
+built by `tools/ci/platform.sh` on every leg, its two Linux legs
+included, so no separate Linux job was added. The crate's object tests
+(strong count after 10^5 calls, live objects back to their count) are
+in `test-uniffi-fixture.R`, the mock's (clones, frees, fork, unwind,
+restored session) in `test-uniffi-objects.R`. That finalisers do not
+run at exit has no observable oracle, and is not tested. The decisions
+are in design §7.3, "Decided 2026-12-03"; the contract version is the
+maintainer's (D9).
+
 **Design.** [§7.1](design.md#71-why-uniffi),
 [§7.3](design.md#73-what-v010-of-the-rust-path-supports),
 [§4.6](design.md#46-errors-and-interrupts), D9, D10.
@@ -811,5 +828,7 @@ features.
 
 ## Blocking open questions
 
-- [Q3](design.md#14-open-questions) blocks Stage 6, and its second half
-  (more than one contract version) Stage 5.
+- [Q3](design.md#14-open-questions) blocks Stage 6: UniFFI's bindings
+  IR pipeline or `ComponentInterface`. Its second half (more than one
+  contract version) was answered by the maintainer on 2026-12-03: one
+  version, 33 (D9).

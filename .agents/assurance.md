@@ -10,7 +10,7 @@ columns as they are.
   example rows.
 
 Written 2026-12-02 in Stage 1 (#3), before any code beyond the
-registration entry existed; Stages 2 (#4), 3 (#5), 4 (#6) and 5 (#7) turned their rows into facts. Every row comes from
+registration entry existed; Stages 2 (#4), 3 (#5), 4 (#6), 5 (#7) and 6 (#8) turned their rows into facts. Every row comes from
 [design.md](design.md) and [roadmap.md](roadmap.md), not from code, so
 almost every cell is a gap. A gap names the stage issue whose pull
 request writes the test; each stage turns its rows into facts.
@@ -84,7 +84,7 @@ One row per boundary the package crosses. An oracle knows the answer:
 | Headers | the `c2mir` type table against the `cc -E` one on the same leg; every struct's size and offsets against the compiler's | gap #10 |
 | UniFFI wire format, read | values lifted from byte strings written by hand from UniFFI's format table (every type of design §7.3, nested, at each scalar's limits), through the mock scaffolding; malformed bytes (short, trailing, bad tags, negative lengths, unknown variants) refused as `wire` with every buffer freed; the fixture crate's values (`make_*`) against what its Rust source builds | `test-uniffi-wire.R`, `test-uniffi-fixture.R` |
 | UniFFI wire format, emitted | the bytes the mock scaffolding received against byte strings written by hand, for every type of design §7.3; the fixture crate's Rust side returning, as text, what it received (floats as the hex of their bits, maps sorted) | `test-uniffi-wire.R`, `test-uniffi-fixture.R` |
-| UniFFI bindings against the library | contract version 32 and 34 refused and 33 read, from the library and from the bindings; a checksum the mock changes, and the fixture crate built with another signature, refused naming the function; each scaffolding declaration against the signature its description needs. Generated bindings: gap #8 | `test-uniffi-wire.R`, `test-uniffi-fixture.R`; gap #8 |
+| UniFFI bindings against the library | contract version 32 and 34 refused and 33 read, from the library and from the bindings; a checksum the mock changes, and the fixture crate built with another signature, refused naming the function through `uniffi_load()`; each scaffolding declaration against the signature its description needs. Generated bindings: the fixture crate's, written by `uniffi-bindgen-r` at the pinned commit, were compared with Stage 5's hand-written ones (whose declarations and checksums came from UniFFI's Swift header) on every function's declaration, type descriptions and checksums before replacing them; every fixture test passes on them unchanged; the generator run again on each platform leg gives the same file; the generator's own snapshot tests over the same crate on Linux, macOS and Windows | `test-uniffi-wire.R`, `test-uniffi-fixture.R`, `test-uniffi-load.R`; `tests/snapshots.rs` in `pedrobtz/uniffi-bindgen-r` |
 | Callbacks | `qsort` with an R comparator against `order()`; the fixture records its frames returning before a condition reaches its handler | gap #9 |
 <!-- markdownlint-enable MD013 -->
 

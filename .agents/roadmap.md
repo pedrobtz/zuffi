@@ -22,7 +22,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 3 | [Pointers, structs and ownership](#stage-3--pointers-structs-and-ownership) | full | [#5](https://github.com/pedrobtz/zuffi/issues/5) | [#23](https://github.com/pedrobtz/zuffi/pull/23) | 2026-12-03 |
 | 4 | [Declaration parser](#stage-4--declaration-parser) | full | [#6](https://github.com/pedrobtz/zuffi/issues/6) | [#25](https://github.com/pedrobtz/zuffi/pull/25) | 2026-12-03 |
 | 5 | [UniFFI runtime](#stage-5--uniffi-runtime) | full | [#7](https://github.com/pedrobtz/zuffi/issues/7) | [#26](https://github.com/pedrobtz/zuffi/pull/26) | 2026-12-03 |
-| 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | | |
+| 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | | 2026-12-03 |
 | 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | | |
 | 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | | |
 | 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | |
@@ -551,6 +551,25 @@ a crate with them.
   repository's CI uses.
 - R CMD check passes on the quick profile.
 
+**Deviation (2026-12-03).** The test comparing the generated bindings
+with the hand-written ones (`test-uniffi-generated.R`: every function's
+declaration, type descriptions and checksums) was run, and seen to
+fail on a changed type, checksum and field order, in the commit that
+added the generated file beside the hand-written one; it went with the
+hand-written file in the next commit, since nothing was left to compare.
+The mismatched-build test moved from `test-uniffi-fixture.R` to
+`test-uniffi-load.R`, through `uniffi_load()`. `uniffi_load()` takes
+`int64` as `ffi_dlopen()` does, which design §5 did not list; the fixture
+tests load with `int64 = "zuint"`. The generator is pinned by commit in
+`tools/uniffi-bindgen.sh` and installed by `tools/ci/platform.sh`, so its
+repository's CI on that commit is the evidence for the second exit
+criterion. The tier stays `quick`: no C, `PROTECT`, finaliser or handle
+changed. `mock_handle()` moved from `test-uniffi-objects.R` to
+`helper-uniffi.R`, because `tools/ci-run-tests.R` shuffles a file's
+top-level expressions and the definition then ran after tests that use
+it. The decisions are in design §7.2, "Decided 2026-12-03"; Q3's answer
+is the maintainer's.
+
 **Design.** [§7.2](design.md#72-uniffi-bindgen-r),
 [§7.4](design.md#74-where-the-crate-comes-from), D8, D9.
 
@@ -828,7 +847,6 @@ features.
 
 ## Blocking open questions
 
-- [Q3](design.md#14-open-questions) blocks Stage 6: UniFFI's bindings
-  IR pipeline or `ComponentInterface`. Its second half (more than one
-  contract version) was answered by the maintainer on 2026-12-03: one
-  version, 33 (D9).
+None. Q3, which blocked Stage 6, was answered by the maintainer on
+2026-12-03: the bindings IR pipeline, and one contract version, 33
+(design §7.2, D9).

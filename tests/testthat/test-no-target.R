@@ -23,3 +23,18 @@ test_that("without a target, declarations work and calls are refused", {
   p <- ffi_dlsym(lib, "fx_sum3")
   expect_s3_class(p, "zuffi_ptr")
 })
+
+test_that("without a target, layout, memory and ownership still work", {
+  skip_if_not(is.na(zuffi_info()$target), "libffi has a target here")
+  lib <- typed_fixture()
+  cl <- compiler_layout()
+  expect_identical(ffi_sizeof(lib, "fx_padded"), as.double(cl$size[cl$name == "fx_padded"]))
+  p <- ffi_new(lib, "fx_pt", x = 1L, y = 2L)
+  expect_identical(c(p$x, p$y), c(1L, 2L))
+  expect_identical(ffi_string(ffi_new(lib, "uint8_t[3]", c(104L, 105L, 0L))), "hi")
+  # declarations by value and by pointer succeed; their calls are refused
+  fx_declare(lib, "fx_pt_sum", "int", c(p = "fx_pt"))
+  fx_declare(lib, "fx_pt_sum_ptr", "int", c(p = "const fx_pt *"))
+  expect_error(lib$fx_pt_sum(p), class = "zuffi_target_error")
+  expect_error(lib$fx_pt_sum_ptr(p), class = "zuffi_target_error")
+})

@@ -159,3 +159,88 @@ SEXP zuffi_test_layout(void) {
   UNPROTECT(5);
   return out;
 }
+
+/* Member offsets as the compiler computed them: type, member, offset. */
+SEXP zuffi_test_offsets(void) {
+  const char *names[] = {"type", "member", "offset", ""};
+  SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
+  SEXP ty = PROTECT(Rf_allocVector(STRSXP, fx_offsets_n));
+  SEXP mb = PROTECT(Rf_allocVector(STRSXP, fx_offsets_n));
+  SEXP of = PROTECT(Rf_allocVector(INTSXP, fx_offsets_n));
+  for (int i = 0; i < fx_offsets_n; i++) {
+    SET_STRING_ELT(ty, i, Rf_mkChar(fx_offsets[i].type));
+    SET_STRING_ELT(mb, i, Rf_mkChar(fx_offsets[i].member));
+    INTEGER(of)[i] = (int)fx_offsets[i].offset;
+  }
+  SET_VECTOR_ELT(out, 0, ty);
+  SET_VECTOR_ELT(out, 1, mb);
+  SET_VECTOR_ELT(out, 2, of);
+  UNPROTECT(4);
+  return out;
+}
+
+/* The address of an R vector's data, as a double (exact below 2^53), for
+   comparison with the address the fixture saw. */
+SEXP zuffi_test_addr(SEXP x) {
+  const void *p = NULL;
+  switch (TYPEOF(x)) {
+  case REALSXP: p = REAL_RO(x); break;
+  case INTSXP: p = INTEGER_RO(x); break;
+  case LGLSXP: p = LOGICAL_RO(x); break;
+  case RAWSXP: p = RAW_RO(x); break;
+  default: Rf_error("not a vector R passes by address");
+  }
+  return Rf_ScalarReal((double)(uintptr_t)p);
+}
+
+/* What fx_fill_int(), fx_fill_double() and fx_fill_bytes() write, called
+   directly: integers as doubles, bytes as a raw vector. */
+SEXP zuffi_test_fill(SEXP kind_, SEXP n_) {
+  int n = Rf_asInteger(n_);
+  const char *kind = text_of(kind_, 0);
+  if (n < 0 || n > 1000000)
+    Rf_error("bad length");
+  if (strcmp(kind, "int") == 0) {
+    int *b = (int *)R_alloc((size_t)(n ? n : 1), sizeof(int));
+    fx_fill_int(b, n);
+    SEXP out = PROTECT(Rf_allocVector(REALSXP, n));
+    for (int i = 0; i < n; i++)
+      REAL(out)[i] = (double)b[i];
+    UNPROTECT(1);
+    return out;
+  }
+  if (strcmp(kind, "double") == 0) {
+    SEXP out = PROTECT(Rf_allocVector(REALSXP, n));
+    double *b = (double *)R_alloc((size_t)(n ? n : 1), sizeof(double));
+    fx_fill_double(b, n);
+    for (int i = 0; i < n; i++)
+      REAL(out)[i] = b[i];
+    UNPROTECT(1);
+    return out;
+  }
+  SEXP out = PROTECT(Rf_allocVector(RAWSXP, n));
+  unsigned char *b = (unsigned char *)R_alloc((size_t)(n ? n : 1), 1);
+  fx_fill_bytes(b, (size_t)n);
+  if (n)
+    memcpy(RAW(out), b, (size_t)n);
+  UNPROTECT(1);
+  return out;
+}
+
+/* fx_pt_sum() and fx_padded_sum() on values given as doubles. */
+SEXP zuffi_test_structs(SEXP which_, SEXP v_) {
+  const char *which = text_of(which_, 0);
+  double *v = REAL(v_);
+  if (strcmp(which, "pt") == 0) {
+    fx_pt p = {(int)v[0], (int)v[1]};
+    return Rf_ScalarReal((double)fx_pt_sum(p));
+  }
+  fx_padded p;
+  memset(&p, 0, sizeof p);
+  p.c = (char)v[0];
+  p.d = v[1];
+  p.s = (short)v[2];
+  return Rf_ScalarReal(fx_padded_sum(p));
+}
+
+#include "fixture/zuffi_abi_oracle.c"

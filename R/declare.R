@@ -1,9 +1,10 @@
-# The unexported declaration entry (roadmap Stage 2): binds into `lib` an R
-# function that calls the C function `name`. Types are C type names, the
-# form Stage 4's parser produces for each declaration:
+# The unexported declaration entry (roadmap Stages 2 and 3): binds into
+# `lib` an R function that calls the C function `name`. Types are C type
+# text in the canonical grammar of R/types.R, the form Stage 4's parser
+# produces for each declaration:
 #
 #   name      the function's name, one string
-#   ret       its result type, one type name ("void" for none)
+#   ret       its result type ("void" for none)
 #   args      its argument types, a character vector; its names, where they
 #             are syntactic and unique, become the R function's argument
 #             names, and a1, a2, ... otherwise
@@ -11,12 +12,15 @@
 #             is given with ffi_arg(value, type)
 #   errno     TRUE to clear errno before each call and save it after
 #             (ffi_errno(); on Windows GetLastError() too, ffi_last_error())
+#   annotate  what C's types cannot say (design §4.3): a list naming
+#             arguments, each ffi_in(), ffi_out() or ffi_inout(), and
+#             `.return = ffi_owned("free_fn")`
 #
 # A function zuffi cannot call (a type it does not pass by value, a symbol
 # the library lacks, no libffi target) is still declared; calling it raises
 # the error that says why (D12).
 ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
-                        errno = FALSE) {
+                        errno = FALSE, annotate = list()) {
   handle <- lib_handle(lib)
   if (!is_string(name) || !nzchar(name)) {
     zuffi_abort("`name` must be one non-empty string.", "declare")
@@ -24,7 +28,7 @@ ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
   if (!is_string(ret)) {
     zuffi_abort("`ret` must be one C type name.", "declare")
   }
-  if (!is.character(args)) {
+  if (!is.character(args) || anyNA(args)) {
     zuffi_abort("`args` must be a character vector of C type names.", "declare")
   }
   if (!isTRUE(variadic) && !isFALSE(variadic)) {
@@ -33,41 +37,70 @@ ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
   if (!isTRUE(errno) && !isFALSE(errno)) {
     zuffi_abort("`errno` must be TRUE or FALSE.", "declare")
   }
-  ret <- canonical_type(ret, "result type")
-  types <- canonical_type(unname(args), "argument type")
+  if (!is.list(annotate) || (length(annotate) && (is.null(names(annotate)) ||
+    !all(nzchar(names(annotate))) || anyDuplicated(names(annotate))))) {
+    zuffi_abort("`annotate` must be a list named by argument, and `.return`.", "declare")
+  }
   argnames <- argument_names(names(args), length(args))
+  bad <- setdiff(names(annotate), c(argnames, ".return"))
+  if (length(bad)) {
+    zuffi_abort(sprintf("`annotate` names `%s`, which is not an argument.", bad[[1]]), "declare")
+  }
+  for (a in annotate) {
+    if (!inherits(a, "zuffi_annotation")) {
+      zuffi_abort("Each annotation must come from ffi_in(), ffi_out(), ffi_inout() or ffi_owned().", "declare")
+    }
+  }
+  types <- c(unname(args), ret)
+  infos <- lapply(types, function(t) type_info(lib, t))
+  n <- length(args)
+  specs <- vector("list", n + 1L)
+  for (i in seq_len(n + 1L)) {
+    an <- if (i <= n) annotate[[argnames[[i]]]] else annotate[[".return"]]
+    specs[[i]] <- spec_of(lib, infos[[i]], an, if (i <= n) argnames[[i]] else ".return", i > n)
+  }
+  typenames <- vapply(infos, function(x) x$text, "")
+  owner <- annotate[[".return"]]$free
   zuint64 <- identical(attr(lib, "int64"), "zuint")
   decl <- .Call(
-    zuffi_declare, handle, name, ret, types, argnames, variadic, errno,
-    zuint64
+    zuffi_declare, handle, name, specs, typenames, argnames, variadic, errno,
+    zuint64, lib, owner
   )
-  table <- c_types()
-  kind <- table$kind[match(ret, table$name)]
-  needs_zuint <- kind == "int128" || (zuint64 && kind == "wide")
-  if (is.null(decl[[4]]) && needs_zuint &&
-    !requireNamespace("zuint", quietly = TRUE)) {
-    decl[[4]] <- sprintf("its result, C `%s`, arrives as a zuint type, and the zuint package is not installed", ret)
+  if (is.null(decl[[4]]) && infos[[n + 1L]]$kind == "scalar") {
+    kind <- c_types()$kind[[infos[[n + 1L]]$code + 1L]]
+    if ((kind == "int128" || (zuint64 && kind == "wide")) &&
+      !requireNamespace("zuint", quietly = TRUE)) {
+      decl[[4]] <- sprintf("its result, C `%s`, arrives as a zuint type, and the zuint package is not installed", ret)
+    }
   }
 
-  fixed <- lapply(argnames, as.name)
+  plan <- call_plan(lib, argnames, infos[seq_len(n)], annotate)
+  given <- argnames[plan$given]
+  fixed <- lapply(given, as.name)
   values <- as.call(c(as.name("list"), fixed))
-  body <- if (variadic) {
-    call(".Call", as.name("zuffi_call_var"), as.name(".zuffi_decl"), values, quote(list(...)))
+  var <- if (variadic) quote(list(...))
+  body <- if (plan$simple) {
+    if (variadic) {
+      call(".Call", as.name("zuffi_call_var"), as.name(".zuffi_decl"), values, var)
+    } else {
+      call(".Call", as.name("zuffi_call"), as.name(".zuffi_decl"), values)
+    }
   } else {
-    call(".Call", as.name("zuffi_call"), as.name(".zuffi_decl"), values)
+    as.call(c(as.name("zuffi_invoke"), as.name(".zuffi_decl"), as.name(".zuffi_plan"), values, var))
   }
-  if (ret == "void") {
+  if (infos[[n + 1L]]$kind == "void" && !plan$has_out) {
     body <- call("invisible", body)
   }
-  formals <- rep(list(quote(expr = )), length(argnames))
-  names(formals) <- argnames
+  formals <- rep(list(quote(expr = )), length(given))
+  names(formals) <- given
   if (variadic) {
     formals <- c(formals, alist(... = ))
   }
   # The declaration lives in the function's environment, a child of the
   # namespace, so the function prints as the call it makes.
-  env <- new.env(parent = environment(ffi_declare), size = 1L)
+  env <- new.env(parent = environment(ffi_declare), size = 2L)
   env$.zuffi_decl <- decl
+  if (!plan$simple) env$.zuffi_plan <- plan
   f <- as.function(c(formals, body), envir = env)
   assign(name, f, envir = lib)
   invisible(f)
@@ -79,9 +112,268 @@ argument_names <- function(given, n) {
     return(default)
   }
   ok <- !is.na(given) & nzchar(given) & make.names(given) == given &
-    given != "..."
+    given != "..." & !startsWith(given, ".")
   out <- ifelse(ok, given, default)
   if (anyDuplicated(out)) default else out
+}
+
+# The native side's description of one argument or the result (see
+# zarg_of() in src/zuffi_call.c): list(kind, code, tag, dir, elsize, size,
+# layout, reason).
+spec_of <- function(lib, info, annotation, name, is_result) {
+  dirs <- c(none = 0L, const = 1L, `in` = 2L, inout = 3L, out = 4L)
+  kind <- switch(info$kind, void = 0L, scalar = 1L, pointer = 2L, struct = 3L, union = 3L, array = 2L)
+  code <- -1L
+  tag <- NULL
+  dir <- 0L
+  elsize <- 1L
+  size <- 0
+  layout <- NULL
+  reason <- NULL
+  if (info$kind == "array") {
+    if (is_result) {
+      zuffi_abort("A C function cannot return an array.", "declare")
+    }
+    # an array parameter is a pointer to its first element, as in C
+    info <- list(kind = "pointer", to = info$elem$text, pconst = FALSE, text = paste(info$elem$text, "*"))
+  }
+  if (!is.null(annotation)) {
+    if (annotation$dir == "owned") {
+      if (!is_result) {
+        zuffi_abort(sprintf("ffi_owned() describes a result, and `%s` is an argument; give it as `.return`.", name), "declare")
+      }
+      if (info$kind != "pointer") {
+        zuffi_abort("ffi_owned() needs a pointer result.", "declare")
+      }
+    } else {
+      if (is_result) {
+        zuffi_abort("Only ffi_owned() describes a result.", "declare")
+      }
+      if (info$kind != "pointer") {
+        zuffi_abort(sprintf("`%s` is not a pointer, so it has no direction.", name), "declare")
+      }
+      if (isTRUE(info$pconst) && annotation$dir %in% c("out", "inout")) {
+        zuffi_abort(sprintf("`%s` points to const data, which C does not write.", name), "declare")
+      }
+    }
+  }
+  if (info$kind == "scalar") {
+    code <- info$code
+  } else if (info$kind == "pointer") {
+    tag <- info$to
+    pointee <- pointee_info(lib, info)
+    if (!is.null(pointee)) {
+      if (pointee$kind == "scalar") code <- pointee$code
+      if (!is.na(pointee$size %||% NA)) elsize <- as.integer(pointee$size)
+    }
+    dir <- if (!is.null(annotation) && annotation$dir != "owned") {
+      dirs[[annotation$dir]]
+    } else if (isTRUE(info$pconst)) {
+      dirs[["const"]]
+    } else {
+      dirs[["none"]]
+    }
+    if (dir == dirs[["in"]] && isTRUE(info$pconst)) dir <- dirs[["const"]]
+  } else if (info$kind %in% c("struct", "union")) {
+    tag <- info$text
+    reason <- by_value_problem(info)
+    if (is.null(reason)) {
+      size <- info$size
+      layout <- ffi_layout(info)
+    }
+  }
+  list(kind, code, tag, dir, elsize, size, layout, reason)
+}
+
+# What a pointer points to, or NULL for `void *`.
+pointee_info <- function(lib, info) {
+  if (info$to == "void") {
+    return(NULL)
+  }
+  type_info(lib, info$to)
+}
+
+# How the R function's arguments become the C function's: which arguments
+# the caller gives, which are filled from a buffer's length (ffi_in(len),
+# ffi_inout(len)), which buffers are allocated from a length
+# (ffi_out(len)), and which by-value structs may come as named lists.
+call_plan <- function(lib, argnames, infos, annotate) {
+  n <- length(argnames)
+  given <- rep(TRUE, n)
+  fill <- integer()
+  fill_from <- integer()
+  out <- integer()
+  out_len <- list()
+  structs <- integer()
+  has_out <- FALSE
+  for (i in seq_len(n)) {
+    a <- annotate[[argnames[[i]]]]
+    if (infos[[i]]$kind %in% c("struct", "union")) structs <- c(structs, i)
+    if (is.null(a) || a$dir == "owned") next
+    has_out <- has_out || a$dir %in% c("out", "inout")
+    if (a$dir == "out") {
+      given[[i]] <- FALSE
+      out <- c(out, i)
+      if (is.character(a$len)) {
+        j <- match(a$len, argnames)
+        if (is.na(j) || j == i) {
+          zuffi_abort(sprintf("The length of `%s` names `%s`, which is not another argument.", argnames[[i]], a$len), "declare")
+        }
+      }
+      out_len[[length(out_len) + 1L]] <- a$len
+    } else if (!is.null(a$len)) {
+      j <- match(a$len, argnames)
+      if (is.na(j) || j == i) {
+        zuffi_abort(sprintf("The length of `%s` names `%s`, which is not another argument.", argnames[[i]], a$len), "declare")
+      }
+      if (infos[[j]]$kind != "scalar" || !c_types()$kind[[infos[[j]]$code + 1L]] %in% c("int", "wide")) {
+        zuffi_abort(sprintf("`%s` holds a length, so it must be an integer type.", a$len), "declare")
+      }
+      if (j %in% fill) {
+        zuffi_abort(sprintf("`%s` is the length of two buffers.", a$len), "declare")
+      }
+      given[[j]] <- FALSE
+      fill <- c(fill, j)
+      fill_from <- c(fill_from, i)
+    }
+  }
+  for (k in seq_along(out)) {
+    l <- out_len[[k]]
+    if (is.character(l) && !given[[match(l, argnames)]]) {
+      zuffi_abort(sprintf("The length of `%s` comes from `%s`, which the caller does not give.", argnames[[out[[k]]]], l), "declare")
+    }
+  }
+  list(
+    simple = !length(fill) && !length(out) && !length(structs),
+    has_out = has_out, n = n, names = argnames, given = which(given),
+    fill = fill, fill_from = fill_from, out = out, out_len = out_len,
+    structs = structs, struct_types = lapply(infos[structs], function(x) x$text),
+    lib = lib
+  )
+}
+
+# The call of a declaration whose arguments need work in R first: lengths
+# filled, out lengths given, named lists made into structs.
+zuffi_invoke <- function(decl, plan, values, var = NULL) {
+  full <- vector("list", plan$n)
+  full[plan$given] <- values
+  for (k in seq_along(plan$fill)) {
+    x <- full[[plan$fill_from[[k]]]]
+    full[plan$fill[[k]]] <- list(if (is.null(x)) 0L else length(x))
+  }
+  for (k in seq_along(plan$out)) {
+    l <- plan$out_len[[k]]
+    full[plan$out[[k]]] <- list(if (is.character(l)) full[[match(l, plan$names)]] else l)
+  }
+  for (k in seq_along(plan$structs)) {
+    i <- plan$structs[[k]]
+    v <- full[[i]]
+    if (is.list(v) && !inherits(v, "zuffi_ptr")) {
+      full[i] <- list(new_value(plan$lib, plan$struct_types[[k]], v, plan$names[[i]]))
+    }
+  }
+  if (is.null(var)) {
+    .Call(zuffi_call, decl, full)
+  } else {
+    .Call(zuffi_call_var, decl, full, var)
+  }
+}
+
+#' Annotations: what a C declaration cannot say
+#'
+#' C's types do not say which pointer arguments a function reads, which it
+#' writes, how long a buffer is, or who frees a pointer it returns. These
+#' annotations say it, for the declarations they are given to (design
+#' §4.3).
+#'
+#' * `ffi_in(len)`: an R vector the function reads. For a non-`const`
+#'   pointer it is copied, so the function may write into the copy and the
+#'   vector stays as it was; a `const` pointer is passed with no copy.
+#' * `ffi_out(len)`: a buffer the function fills. zuffi allocates `len`
+#'   elements, the function writes them, and the call returns them.
+#' * `ffi_inout(len)`: an R vector copied into a buffer that the function
+#'   reads and writes; the call returns the buffer.
+#' * `ffi_owned(free_fn)`: the result is a pointer that `free_fn`, a
+#'   function of the same library, frees: zuffi frees it when the pointer
+#'   is collected, or at [ffi_free()].
+#'
+#' For `ffi_in()` and `ffi_inout()`, `len` names the argument that holds
+#' the buffer's length: the caller no longer gives it, and zuffi passes the
+#' vector's length. For `ffi_out()`, `len` is the number of elements, or
+#' the name of the argument the caller gives it in. Lengths count
+#' elements; bytes for `void *`.
+#'
+#' A function with `ffi_out()` or `ffi_inout()` arguments returns a list:
+#' `value`, its result, and one element per such argument. Buffers of
+#' `void`, `char`, `unsigned char` and `uint8_t` come back as raw vectors,
+#' the others as their type's R vector (design §6).
+#'
+#' @param len For `ffi_in()` and `ffi_inout()`, the name of the length
+#'   argument, or `NULL`. For `ffi_out()`, a number of elements, or the
+#'   name of the argument that gives it.
+#' @param free_fn The name of the library function that frees the result.
+#' @return An annotation, of class `zuffi_annotation`.
+#' @export
+#' @examples
+#' ffi_out(len = "n")
+#' ffi_owned("free")
+ffi_in <- function(len = NULL) {
+  new_annotation("in", len_name(len, "ffi_in"))
+}
+
+#' @rdname ffi_in
+#' @export
+ffi_out <- function(len) {
+  if (missing(len)) {
+    zuffi_abort("ffi_out() needs `len`: a number of elements, or the argument that gives it.", "declare")
+  }
+  if (is.numeric(len)) {
+    if (length(len) != 1 || is.na(len) || len < 0 || len != trunc(len) || !is.finite(len)) {
+      zuffi_abort("`len` must be one whole number of elements, or an argument name.", "declare")
+    }
+  } else {
+    len <- len_name(len, "ffi_out")
+  }
+  new_annotation("out", len)
+}
+
+#' @rdname ffi_in
+#' @export
+ffi_inout <- function(len = NULL) {
+  new_annotation("inout", len_name(len, "ffi_inout"))
+}
+
+#' @rdname ffi_in
+#' @export
+ffi_owned <- function(free_fn) {
+  if (!is_string(free_fn) || !nzchar(free_fn)) {
+    zuffi_abort("`free_fn` must be the name of a function of the library.", "declare")
+  }
+  structure(list(dir = "owned", len = NULL, free = free_fn), class = "zuffi_annotation")
+}
+
+len_name <- function(len, fun) {
+  if (is.null(len)) {
+    return(NULL)
+  }
+  if (!is_string(len) || !nzchar(len)) {
+    zuffi_abort(sprintf("%s(): `len` must name an argument.", fun), "declare")
+  }
+  len
+}
+
+new_annotation <- function(dir, len) {
+  structure(list(dir = dir, len = len, free = NULL), class = "zuffi_annotation")
+}
+
+#' @export
+print.zuffi_annotation <- function(x, ...) {
+  what <- switch(x$dir,
+    owned = sprintf("ffi_owned(%s)", deparse(x$free)),
+    sprintf("ffi_%s(%s)", x$dir, if (is.null(x$len)) "" else paste("len =", deparse(x$len)))
+  )
+  cat("<zuffi_annotation> ", what, "\n", sep = "")
+  invisible(x)
 }
 
 #' A typed argument for a variadic function
@@ -109,9 +401,22 @@ ffi_arg <- function(value, type) {
   if (!is_string(type)) {
     zuffi_abort("`type` must be one C type name.", "variadic")
   }
-  canon <- canonical_type(type)
+  p <- parse_type(type)
+  canon <- if (p$ptr == 1L && p$base == "char" && p$const && !length(p$dims)) {
+    "const char *"
+  } else if (p$ptr == 0L && !length(p$dims) && !p$const) {
+    p$base
+  } else {
+    format_type(p)
+  }
   table <- c_types()
   i <- match(canon, table$name)
+  if (is.na(i) && p$ptr == 0L && !grepl("^(struct|union) ", p$base)) {
+    zuffi_abort(sprintf("Unknown C type `%s`.", p$base), "declare")
+  }
+  if (is.na(i) || canon %in% c("void", "void *")) {
+    zuffi_abort(sprintf("C `%s` cannot be passed as a variadic argument.", canon), "variadic")
+  }
   if (!table$varargs[[i]]) {
     promoted <- switch(table$kind[[i]],
       float = "double",

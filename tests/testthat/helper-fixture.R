@@ -167,3 +167,89 @@ expected_target <- function() {
     NA_character_
   }
 }
+
+# The fixture's structs (src/fixture/zuffi_fixture.h and the generated
+# zuffi_abi.h), declared to zuffi as the C declares them: what Stage 4's
+# parser will produce from the header. Each struct also gets its typedef.
+declare_fixture_types <- function(lib) {
+  def <- function(name, fields, ..., kind = "struct") {
+    ffi_declare_type(lib, paste(kind, name), fields, ...)
+    ffi_declare_typedef(lib, name, paste(kind, name))
+  }
+  def("fx_pt", c(x = "int", y = "int"))
+  def("fx_padded", c(c = "char", d = "double", s = "short"))
+  def("fx_nested", c(c = "char", p = "fx_padded", a = "int[3]"))
+  def("fx_packed", c(c = "char", i = "int", d = "double"), packed = TRUE)
+  def("fx_pack2", c(c = "char", i = "int", d = "double"), pack = 2)
+  def("fx_aligned", c(x = "int"), aligned = 16)
+  def("fx_has_aligned", c(c = "char", a = "fx_aligned", d = "char"))
+  def("fx_union", c(c = "char", d = "double", a = "int[3]"), kind = "union")
+  def("fx_with_union", c(s = "short", u = "fx_union", tail = "char"))
+  def("fx_misc", c(b = "bool", ld = "long double", p = "char *", s = "const char *"))
+  def("fx_bytes7", c(bytes = "uint8_t[7]"))
+  def("fx_pt_array", c(pts = "fx_pt[3]", n = "long long"))
+  def("fx_obj", NULL)
+  for (name in names(abi_structs)) def(name, abi_structs[[name]])
+  invisible(lib)
+}
+
+# The fixture with its types declared.
+typed_fixture <- function(env = parent.frame()) {
+  declare_fixture_types(fixture_lib(env = env))
+}
+
+# The build-time layout tables (the leg's compiler).
+compiler_layout <- function() {
+  as.data.frame(.Call(zuffi_test_layout), stringsAsFactors = FALSE)
+}
+
+compiler_offsets <- function() {
+  as.data.frame(.Call(zuffi_test_offsets), stringsAsFactors = FALSE)
+}
+
+# A struct's members, read through zuffi, flattened in declaration order:
+# the form the ABI oracle returns them in.
+flat_fields <- function(p) {
+  info <- ptr_info(p)
+  t <- type_info(info$lib, info$type)
+  out <- numeric()
+  for (m in names(t$fields)) {
+    v <- `$.zuffi_ptr`(p, m)
+    out <- c(out, if (inherits(v, "zuffi_ptr")) flat_fields(v) else as.numeric(v))
+  }
+  out
+}
+
+# Tests that check limits rather than memory run smaller under gctorture
+# and valgrind, whose jobs check memory (r-actions sets R_ACTIONS_WORKFLOW).
+heavy <- function(full, light) {
+  if (Sys.getenv("R_ACTIONS_WORKFLOW") %in% c("gctorture", "valgrind", "sanitizers")) light else full
+}
+
+# This process's resident set size in bytes, or NA where it cannot be read.
+rss_bytes <- function() {
+  status <- "/proc/self/status"
+  if (file.exists(status)) {
+    line <- grep("^VmRSS:", readLines(status), value = TRUE)
+    return(as.numeric(sub("^VmRSS:[[:space:]]*([0-9]+).*$", "\\1", line)) * 1024)
+  }
+  if (Sys.info()[["sysname"]] == "Darwin") {
+    out <- suppressWarnings(system2("ps", c("-o", "rss=", "-p", Sys.getpid()), stdout = TRUE))
+    return(as.numeric(trimws(out[[1]])) * 1024)
+  }
+  NA_real_
+}
+
+# The fixture with its allocation counters and opaque object declared,
+# for the ownership tests.
+owning_lib <- function(env = parent.frame()) {
+  lib <- declare_fixture_types(fixture_lib(env = env))
+  fx_declare(lib, "fx_alloc", "void *", c(n = "size_t"))
+  fx_declare(lib, "fx_free", "void", c(p = "void *"))
+  fx_declare(lib, "fx_live", "int")
+  fx_declare(lib, "fx_freed", "int")
+  fx_declare(lib, "fx_obj_new", "fx_obj *", c(v = "int"))
+  fx_declare(lib, "fx_obj_value", "int", c(o = "const fx_obj *"))
+  fx_declare(lib, "fx_obj_free", "void", c(o = "fx_obj *"))
+  lib
+}

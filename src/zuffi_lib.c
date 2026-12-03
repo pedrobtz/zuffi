@@ -4,7 +4,9 @@
 
    A handle is an external pointer tagged `zuffi_lib`, with no finaliser:
    the garbage collector never unloads a library (D11). ffi_close() clears
-   it, and every use checks for that. */
+   it, and every use checks for that. Its protected value counts the owned
+   pointers alive whose free function is in this library; ffi_close()
+   refuses while any is (D11, §4.7). */
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE /* dlinfo() and struct link_map */
 #endif
@@ -34,6 +36,23 @@ void *zuffi_lib_handle(SEXP xp) {
   if (TYPEOF(xp) != EXTPTRSXP || R_ExternalPtrTag(xp) != zuffi_lib_tag)
     zuffi_abort("type", "not a zuffi library handle");
   return R_ExternalPtrAddr(xp);
+}
+
+/* The handle's count of live owned pointers; NULL for anything else. No
+   allocation and no error: finalisers call it. */
+int *zuffi_lib_owned(SEXP xp) {
+  if (TYPEOF(xp) != EXTPTRSXP || R_ExternalPtrTag(xp) != zuffi_lib_tag)
+    return NULL;
+  SEXP n = R_ExternalPtrProtected(xp);
+  if (TYPEOF(n) != INTSXP || XLENGTH(n) != 1)
+    return NULL;
+  return INTEGER(n);
+}
+
+SEXP zuffi_lib_live(SEXP xp) {
+  zuffi_lib_handle(xp);
+  int *n = zuffi_lib_owned(xp);
+  return Rf_ScalarInteger(n ? *n : 0);
 }
 
 static SEXP utf8_string(const char *s) {
@@ -143,10 +162,11 @@ SEXP zuffi_dlopen(SEXP name_, SEXP as_path_) {
     return out;
   }
 #endif
-  SEXP xp = PROTECT(R_MakeExternalPtr(handle, zuffi_lib_tag, R_NilValue));
+  SEXP live = PROTECT(Rf_ScalarInteger(0));
+  SEXP xp = PROTECT(R_MakeExternalPtr(handle, zuffi_lib_tag, live));
   SET_VECTOR_ELT(out, 0, xp);
   SET_VECTOR_ELT(out, 1, loaded_path(handle, name));
-  UNPROTECT(2);
+  UNPROTECT(3);
   return out;
 }
 
@@ -160,9 +180,9 @@ void *zuffi_symbol(void *handle, const char *name) {
 #endif
 }
 
-/* ffi_dlsym(): a pointer to the symbol, which keeps the library handle
-   reachable (D11). Stage 3 gives zuffi_ptr its type tag and ownership. */
-SEXP zuffi_dlsym(SEXP lib, SEXP name_) {
+/* ffi_dlsym(): a borrowed `void *` zuffi_ptr to the symbol, which keeps
+   the library reachable (D11). */
+SEXP zuffi_dlsym(SEXP lib, SEXP name_, SEXP libenv) {
   void *handle = zuffi_lib_handle(lib);
   if (!handle)
     zuffi_abort("closed", "the library is closed");
@@ -173,19 +193,7 @@ SEXP zuffi_dlsym(SEXP lib, SEXP name_) {
   void *addr = zuffi_symbol(handle, name);
   if (!addr)
     zuffi_abort("symbol", "the library has no symbol `%s`", name);
-  SEXP xp = PROTECT(R_MakeExternalPtr(addr, Rf_install("void"), lib));
-  SEXP cls = PROTECT(Rf_mkString("zuffi_ptr"));
-  Rf_setAttrib(xp, R_ClassSymbol, cls);
-  UNPROTECT(2);
-  return xp;
-}
-
-SEXP zuffi_ptr_address(SEXP xp) {
-  if (TYPEOF(xp) != EXTPTRSXP)
-    zuffi_abort("type", "not a zuffi pointer");
-  char buf[32];
-  snprintf(buf, sizeof buf, "%p", R_ExternalPtrAddr(xp));
-  return Rf_mkString(buf);
+  return zuffi_make_ptr(addr, "void", libenv, NA_REAL, R_NilValue);
 }
 
 SEXP zuffi_dlclose(SEXP lib) {

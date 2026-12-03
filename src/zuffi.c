@@ -6,12 +6,27 @@
 #include <R_ext/Visibility.h>
 
 SEXP zuffi_dlopen(SEXP, SEXP);
-SEXP zuffi_dlsym(SEXP, SEXP);
+SEXP zuffi_dlsym(SEXP, SEXP, SEXP);
 SEXP zuffi_dlclose(SEXP);
 SEXP zuffi_lib_is_open(SEXP);
-SEXP zuffi_ptr_address(SEXP);
+SEXP zuffi_lib_live(SEXP);
+SEXP zuffi_ptr_info(SEXP);
+SEXP zuffi_ptr_addr_num(SEXP);
+SEXP zuffi_ptr_new(SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_ptr_derive(SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_ptr_cast(SEXP, SEXP);
+SEXP zuffi_ptr_read(SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_ptr_write(SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_ptr_read_ptr(SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_ptr_write_ptr(SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_ptr_copy(SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_ptr_own(SEXP, SEXP);
+SEXP zuffi_ptr_free(SEXP);
+SEXP zuffi_ptr_bytes_at(SEXP, SEXP);
+SEXP zuffi_bytes_string(SEXP, SEXP);
+SEXP zuffi_live_finalisers(void);
 SEXP zuffi_type_table(void);
-SEXP zuffi_declare(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_declare(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP zuffi_decl_reason(SEXP);
 SEXP zuffi_call(SEXP, SEXP);
 SEXP zuffi_call_var(SEXP, SEXP, SEXP);
@@ -27,16 +42,37 @@ SEXP zuffi_test_bool_not(SEXP);
 SEXP zuffi_test_hash(SEXP);
 SEXP zuffi_test_string(SEXP);
 SEXP zuffi_test_layout(void);
+SEXP zuffi_test_offsets(void);
+SEXP zuffi_test_addr(SEXP);
+SEXP zuffi_test_fill(SEXP, SEXP);
+SEXP zuffi_test_structs(SEXP, SEXP);
+SEXP zuffi_test_abi(SEXP);
+SEXP zuffi_test_abi_ret(SEXP, SEXP, SEXP);
 
 #define CALL(name, n) {#name, (DL_FUNC)&name, n}
 static const R_CallMethodDef calls[] = {
     CALL(zuffi_dlopen, 2),
-    CALL(zuffi_dlsym, 2),
+    CALL(zuffi_dlsym, 3),
     CALL(zuffi_dlclose, 1),
     CALL(zuffi_lib_is_open, 1),
-    CALL(zuffi_ptr_address, 1),
+    CALL(zuffi_lib_live, 1),
+    CALL(zuffi_ptr_info, 1),
+    CALL(zuffi_ptr_addr_num, 1),
+    CALL(zuffi_ptr_new, 4),
+    CALL(zuffi_ptr_derive, 4),
+    CALL(zuffi_ptr_cast, 2),
+    CALL(zuffi_ptr_read, 5),
+    CALL(zuffi_ptr_write, 5),
+    CALL(zuffi_ptr_read_ptr, 4),
+    CALL(zuffi_ptr_write_ptr, 5),
+    CALL(zuffi_ptr_copy, 5),
+    CALL(zuffi_ptr_own, 2),
+    CALL(zuffi_ptr_free, 1),
+    CALL(zuffi_ptr_bytes_at, 2),
+    CALL(zuffi_bytes_string, 2),
+    CALL(zuffi_live_finalisers, 0),
     CALL(zuffi_type_table, 0),
-    CALL(zuffi_declare, 8),
+    CALL(zuffi_declare, 10),
     CALL(zuffi_decl_reason, 1),
     CALL(zuffi_call, 2),
     CALL(zuffi_call_var, 3),
@@ -52,11 +88,18 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_test_hash, 1),
     CALL(zuffi_test_string, 1),
     CALL(zuffi_test_layout, 0),
+    CALL(zuffi_test_offsets, 0),
+    CALL(zuffi_test_addr, 1),
+    CALL(zuffi_test_fill, 2),
+    CALL(zuffi_test_structs, 2),
+    CALL(zuffi_test_abi, 1),
+    CALL(zuffi_test_abi_ret, 3),
     {NULL, NULL, 0}};
 #undef CALL
 
 void attribute_visible R_init_zuffi(DllInfo *dll) {
   zuffi_lib_tag = Rf_install("zuffi_lib");
+  zuffi_ptr_tag = Rf_install("zuffi_ptr");
   R_registerRoutines(dll, NULL, calls, NULL, NULL);
   R_useDynamicSymbols(dll, FALSE);
   R_forceSymbols(dll, TRUE);

@@ -11,6 +11,9 @@
 #   variadic     a variadic argument with no type, or one C promotes
 #   load         a library that cannot be found or opened
 #   closed       a library that ffi_close() closed
+#   busy         ffi_close() while owned pointers need the library (D11)
+#   freed        a pointer freed through zuffi, or one derived from it
+#   bounds       a read or write past the size a pointer is known to have
 #   target       zuffi was built without libffi (design §4.8)
 zuffi_abort <- function(message, kind, call = NULL) {
   stop(structure(

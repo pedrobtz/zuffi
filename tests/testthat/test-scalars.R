@@ -9,10 +9,13 @@ test_that("zuffi's type table matches the leg's compiler", {
   # aarch64) shows here before any call.
   layout <- as.data.frame(.Call(zuffi_test_layout), stringsAsFactors = FALSE)
   types <- c_types()
+  # the table's rows for scalars and pointers; test-layout.R has the structs
+  layout <- layout[!grepl("^fx_", layout$name), ]
   i <- match(layout$name, types$name)
   expect_false(anyNA(i))
   expect_identical(types$size[i], layout$size, info = paste(layout$name, collapse = " "))
-  ints <- !layout$name %in% c("float", "double", "long double", "const char *")
+  expect_identical(types$align[i], layout$align, info = paste(layout$name, collapse = " "))
+  ints <- !layout$name %in% c("float", "double", "long double", "const char *", "void *")
   expect_identical(types$signed[i][ints], layout$signed[ints])
 })
 
@@ -203,7 +206,10 @@ test_that("functions zuffi cannot call are declared and refused at the call (D12
   expect_refused(lib, lib$fx_twice(1), "unsupported")
   fx_declare(lib, "fx_no_such_function", "int")
   expect_refused(lib, lib$fx_no_such_function(), "symbol")
-  expect_error(fx_declare(lib, "fx_twice", "double", c("struct pt")), class = "zuffi_declare_error")
+  expect_error(fx_declare(lib, "fx_twice", "double", c("pt")), class = "zuffi_declare_error")
+  # a struct never declared has no layout: declared, and refused at the call
+  fx_declare(lib, "fx_twice", "double", c("struct pt"))
+  expect_refused(lib, lib$fx_twice(list()), "unsupported")
   expect_error(fx_declare(lib, "fx_twice", "double", "void"), NA)
   expect_refused(lib, lib$fx_twice(1), "unsupported")
 })

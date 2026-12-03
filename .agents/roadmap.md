@@ -273,7 +273,7 @@ functions in a library it opened, exactly or with an error.
 
 **Deviation (2026-12-02).** The fixture library installs to `fixture/` instead of `libs/`: R CMD check reads every object in `libs/` as an R package library and gives a NOTE that `zuffi_fixture` registers no routines, which a library with no R in it has no reason to do (`src/install.libs.R`).
 
-**CI (2026-12-02).** Merged on local checks during a GitHub Actions outage; the full set and step-20 gctorture run first in Stage 11 (Full CI).
+**CI (2026-12-02).** The full set ran green on the pull request before the merge; only the step-20 gctorture run was owed, and it was dispatched on `main` on 2026-12-03 ([run 47037800331](https://github.com/pedrobtz/zuffi/actions/runs/47037800331)).
 
 **Design.** [§4.1](design.md#41-the-call-path),
 [§4.6](design.md#46-errors-and-interrupts),
@@ -335,6 +335,20 @@ who frees what is decided and checked.
   seen to fail.
 - A full-profile run green on the pull request, and a dispatched
   step-20 gctorture run green on its last commit.
+
+**Deviation (2026-12-03).** "Flat RSS" is checked two ways: R's heap,
+in cells after `gc()`, may not grow by 5,000 cells between two rounds
+of 10⁵ (a leak of one cell in twenty pointers would show), and RSS by
+no more than 32 MB, because R's allocator grows its heap in steps and
+returns memory to the system when it chooses. The fixture's counter is
+the exact oracle for the blocks themselves. Under gctorture, valgrind
+and the sanitizers the round is 10³.
+
+**Deviation (2026-12-03).** The tests of wrong tags live in
+`test-pointers.R`, and those of known sizes in `test-ownership.R` and
+`test-strings.R`; struct members as well as elements are bounds-checked.
+Types are declared through the unexported `ffi_declare_type()` until
+Stage 4's parser (design §4.4, decisions of 2026-12-03).
 
 **Design.** [§4.1](design.md#41-the-call-path),
 [§4.4](design.md#44-memory-and-ownership), [§6](design.md#6-types), D11.

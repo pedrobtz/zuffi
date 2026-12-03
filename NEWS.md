@@ -10,6 +10,22 @@
 * Variadic functions take typed arguments made with `ffi_arg()`.
 * `ffi_errno()` and `ffi_last_error()` return `errno` and Windows'
   `GetLastError()` as the latest declared call left them.
+* Pointers are `zuffi_ptr` objects carrying their C type, their size when
+  known and who frees them. `ffi_new()` allocates C memory R owns;
+  `p$x` and `p[i]` read and write members and elements within the known
+  size; `ffi_cast()`, `ffi_string()`, `ffi_own()` and `ffi_free()` work
+  on any pointer. A freed pointer is cleared, a forked child frees
+  nothing, and `ffi_close()` refuses while an owned pointer still needs
+  the library.
+* Structs, unions, fixed arrays and nested structs are laid out as the
+  C compiler lays them out, `packed`, `aligned` and `#pragma pack`
+  included; `ffi_sizeof()` and `ffi_offsetof()` report the layout.
+  Structs cross by value as arguments and results; unions and packed
+  structs do not.
+* R vectors pass as C buffers: a `const` pointer reads the vector in
+  place, and `ffi_in()`, `ffi_out()`, `ffi_inout()` and `ffi_owned()`
+  give other pointers a direction or an owner. Integer buffers are
+  always checked for `NA`.
 * `zuffi_info()` reports the package and libffi versions and libffi's
   target.
 

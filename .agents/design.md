@@ -490,6 +490,46 @@ What `zuffi` can check, it does:
 A pointer the library itself freed, or one read past a size `zuffi`
 was never told, is not detectable, and the documentation says so.
 
+Decided 2026-12-03 (Stage 3, #5), all (C):
+
+- **Accessors.** `p$x` reads and `p$x <- v` writes a member; `p[i]`
+  and `p[i] <- v` read and write elements from 1, and `p[]` all of a
+  known size. A nested struct reads as a borrowed `zuffi_ptr` into
+  the same memory, which keeps the outer block alive. A list written
+  to a struct member is checked whole before any byte is written.
+- **Tags are strict.** Only `void *` accepts any pointer; `const`,
+  `struct x` and its typedef are one tag. `const char *` also takes a
+  `zuffi_ptr` to `char` or `void`.
+- **Error kinds.** `busy` (`ffi_close()` under an owned pointer),
+  `freed` (a pointer freed through zuffi, or derived from one) and
+  `bounds` (outside a known size) join §4.6's kinds. A `zuffi_ptr`
+  restored from a saved session has a null address and raises
+  `closed`.
+- **`ffi_close()` collects first.** It runs `gc()` once before it
+  refuses, so a pointer nothing refers to is freed by its finaliser
+  instead of blocking the close.
+- **Buffers.** Integer and logical buffers are always scanned for `NA`
+  (Q6). A `const` buffer whose R storage has the C layout (double,
+  32-bit int from integer or logical, bytes from raw) is passed by
+  address; any other is converted into a copy. A pointer with no
+  direction refuses a vector. `ffi_out()` needs `len`, a number or the
+  name of another argument; a call with `out` or `inout` arguments
+  returns `list(value, <name> = ...)`, and byte buffers come back raw.
+- **`ffi_string()`** takes `encoding = "UTF-8"` (validated),
+  `"latin1"` (converted to UTF-8) or `"raw"` (the bytes). A NUL inside
+  the bytes asked for is an error except as raw; the NUL scan stops at
+  a known size.
+- **Struct layout** is zuffi's own (§4.2's rules for `packed`,
+  `aligned` and `#pragma pack`) and is compared with libffi's before a
+  struct goes by value; where they differ, as for a struct
+  `aligned(16)`, the struct is refused by value with the reason, and
+  stays usable through pointers.
+- **Until Stage 4's parser,** types are declared through the unexported
+  `ffi_declare_type()` and `ffi_declare_typedef()`, and annotations
+  through `ffi_declare(annotate = )`. Member-level `aligned`, flexible
+  array members, bit-fields and function-pointer members wait for the
+  parser and Stage 7.
+
 ### 4.5 Callbacks
 
 `ffi_callback(fun, "int (*)(const void *, const void *)")` returns a

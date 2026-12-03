@@ -26,8 +26,8 @@ size_t fx_size_t_xor(size_t a, size_t b);
 ptrdiff_t fx_ptrdiff_t_xor(ptrdiff_t a, ptrdiff_t b);
 intptr_t fx_intptr_t_xor(intptr_t a, intptr_t b);
 uintptr_t fx_uintptr_t_xor(uintptr_t a, uintptr_t b);
-__int128 fx_int128_xor(__int128 a, __int128 b);
-unsigned __int128 fx_uint128_xor(unsigned __int128 a, unsigned __int128 b);
+__extension__ __int128 fx_int128_xor(__int128 a, __int128 b);
+__extension__ unsigned __int128 fx_uint128_xor(unsigned __int128 a, unsigned __int128 b);
 
 int fx_call_count(void);
 float fx_float_mix(float a, float b);

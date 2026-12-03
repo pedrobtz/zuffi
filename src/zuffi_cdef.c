@@ -366,6 +366,7 @@ typedef struct {
   int noeval;    /* in an operand C does not evaluate */
   struct zsfx *sfx; /* declarator suffixes being collected */
   int nsfx, csfx;
+  sbuf lit; /* a string literal being read: freed on every exit, errors too */
 } zp;
 
 typedef struct zsfx {
@@ -1809,31 +1810,30 @@ static void parse_gnu_attribute(zp *p, zattrs *a) {
 
 static uint32_t parse_asm_label(zp *p) {
   expect(p, '(', "`(` after `__asm__`");
-  sbuf b = {0};
+  sbuf *b = &p->lit;
+  b->n = 0;
+  b->oom = 0;
   int any = 0;
   while (cur(p)->kind == K_STR) {
     ztok *k = cur(p);
     const char *s = p->src + k->pos;
     if (s[0] != '"') {
-      free(b.s);
       fail(p, "an asm label must be a plain string");
     }
     size_t i = 1, n = k->len - 1;
     while (i < n) {
       char ch = (char)lit_char(p, s, n, &i);
-      sb_add(&b, &ch, 1);
+      sb_add(b, &ch, 1);
     }
     p->i++;
     any = 1;
   }
-  if (!any || b.oom) {
-    free(b.s);
+  if (!any || b->oom) {
     if (!any)
       fail(p, "an asm label must be a string");
     oom(p);
   }
-  uint32_t id = intern(p, sb_str(&b), b.n);
-  free(b.s);
+  uint32_t id = intern(p, sb_str(b), b->n);
   expect(p, ')', "`)`");
   return id;
 }
@@ -3147,7 +3147,9 @@ static void declaration(zp *p) {
 }
 
 static void string_constant(zp *p, uint32_t name, int line, int col) {
-  sbuf b = {0};
+  sbuf *b = &p->lit;
+  b->n = 0;
+  b->oom = 0;
   int parens = 0;
   while (accept(p, '('))
     parens++;
@@ -3155,28 +3157,24 @@ static void string_constant(zp *p, uint32_t name, int line, int col) {
     ztok *k = cur(p);
     const char *s = p->src + k->pos;
     if (s[0] != '"' && !(s[0] == 'u' && s[1] == '8')) {
-      free(b.s);
       fail(p, "wide and Unicode string constants are not supported");
     }
     size_t i = s[0] == '"' ? 1 : 3, n = k->len - 1;
     while (i < n) {
       char ch = (char)lit_char(p, s, n, &i);
-      sb_add(&b, &ch, 1);
+      sb_add(b, &ch, 1);
     }
     p->i++;
   }
   for (int k = 0; k < parens; k++)
     if (!accept(p, ')')) {
-      free(b.s);
       fail(p, "expected `)`");
     }
-  if (b.oom) {
-    free(b.s);
+  if (b->oom) {
     oom(p);
   }
-  size_t n = b.n;
-  uint32_t id = intern(p, sb_str(&b), n);
-  free(b.s);
+  size_t n = b->n;
+  uint32_t id = intern(p, sb_str(b), n);
   zconst c = {name, id, C_STRING, 0, 0, 1, 0, 0, 0, n};
   (void)line;
   (void)col;
@@ -3352,6 +3350,7 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
   if (setjmp(p->jb)) {
     free(p->tok);
     free(p->sfx);
+    free(p->lit.s);
     free(p);
     zc_free(c);
     return 1;
@@ -3361,6 +3360,7 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
   name_anonymous(p);
   free(p->tok);
   free(p->sfx);
+  free(p->lit.s);
   free(p);
   swap_tables(t, c);
   zc_free(c);
@@ -3438,6 +3438,7 @@ int zc_typename(const zc_table *t, const char *text, size_t len, char **out, zc_
   if (setjmp(p->jb)) {
     free(p->tok);
     free(p->sfx);
+    free(p->lit.s);
     free(p);
     zc_free(c);
     return 1;
@@ -3455,6 +3456,7 @@ int zc_typename(const zc_table *t, const char *text, size_t len, char **out, zc_
   rtext(c, ty, &b);
   free(p->tok);
   free(p->sfx);
+  free(p->lit.s);
   free(p);
   zc_free(c);
   if (b.oom) {

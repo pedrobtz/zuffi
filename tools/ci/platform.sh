@@ -7,7 +7,8 @@
 # Stage 2: install, the shared object's symbols, the test suite on the
 # installed package (the only place it runs on Linux aarch64), libffi's own
 # call programs, and on Linux a build without libffi. Stage 5 adds the
-# UniFFI fixture crate; Stage 7 libffi's closure programs (roadmap).
+# UniFFI fixture crate (tools/uniffi-fixture), built with cargo before the
+# tests, which then require it; Stage 7 libffi's closure programs (roadmap).
 set -euo pipefail
 os=${1:?usage: tools/ci/platform.sh <macos|windows|ubuntu>}
 profile=${R_ACTIONS_PROFILE:-quick}
@@ -65,6 +66,33 @@ if [ -n "$banned" ]; then
   exit 1
 fi
 echo "no refused symbols linked"
+echo "::endgroup::"
+
+echo "::group::UniFFI fixture crate"
+# A real UniFFI 0.33 library for test-uniffi-fixture.R, built twice: with
+# `altered` (another signature for echo_i32, so another checksum) and as it
+# is. The tests fail, not skip, without it.
+if ! command -v cargo >/dev/null 2>&1; then
+  [ -x "$HOME/.cargo/bin/cargo" ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+  export PATH="$HOME/.cargo/bin:$PATH"
+fi
+cargo --version
+crate_dir=tools/uniffi-fixture
+case "$os" in
+  windows) dylib=zuffi_uniffi_fixture.dll ;;
+  macos) dylib=libzuffi_uniffi_fixture.dylib ;;
+  *) dylib=libzuffi_uniffi_fixture.so ;;
+esac
+mkdir -p "$tmp/uniffi-altered"
+cargo build --locked --release --manifest-path "$crate_dir/Cargo.toml" --features altered
+cp "$crate_dir/target/release/$dylib" "$tmp/uniffi-altered/$dylib"
+cargo build --locked --release --manifest-path "$crate_dir/Cargo.toml"
+export ZUFFI_UNIFFI_FIXTURE=$(native "$PWD/$crate_dir/target/release/$dylib")
+export ZUFFI_UNIFFI_FIXTURE_ALTERED=$(native "$tmp/uniffi-altered/$dylib")
+export ZUFFI_REQUIRE_UNIFFI_FIXTURE=1
+# The 2^31 - 1 straddle of a RustBuffer needs about 6 GB: the Linux runners
+# have 16.
+[ "$os" = ubuntu ] && export ZUFFI_TEST_BIG_MEMORY=1
 echo "::endgroup::"
 
 echo "::group::Tests on the installed package"

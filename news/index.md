@@ -58,6 +58,20 @@
   give other pointers a direction or an owner. Integer buffers are
   always checked for `NA`.
 
+- [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
+  declares functions, structs, unions, enums, typedefs and `#define`
+  constants from C text, as a header writes them, and lays out structs
+  as the C compiler does. It does not preprocess. What zuffi cannot lay
+  out or call (a bit-field, `_Complex`, `_Atomic`, a function with a
+  body, `long double` by value) is declared anyway and refused where it
+  is used, with the reason;
+  [`ffi_functions()`](https://pedrobtz.github.io/zuffi/reference/ffi_functions.md)
+  lists every function and whether it can be called. An error gives its
+  line and column and leaves the handle as it was.
+
+- Enum results and members are integers of class `zuffi_enum`, printed
+  by name; enum arguments take an integer or an enumerator’s name.
+
 - [`zuffi_info()`](https://pedrobtz.github.io/zuffi/reference/zuffi_info.md)
   reports the package and libffi versions and libffi’s target.
 

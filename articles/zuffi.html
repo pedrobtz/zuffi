@@ -80,9 +80,12 @@ every system has.</p>
 you can paste them. Each declared function becomes an R function in the
 library handle.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">ffi_cdef</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"double cos(double);"</span><span class="op">)</span></span>
-<span><span class="va">lib</span><span class="op">$</span><span class="fu">cos</span><span class="op">(</span><span class="fl">0</span><span class="op">)</span> <span class="co"># 1</span></span>
-<span><span class="fu">ffi_functions</span><span class="op">(</span><span class="va">lib</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"double cos(double);"</span><span class="op">)</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">cos</span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 1</span></span>
+<span><span class="fu"><a href="../reference/ffi_functions.html">ffi_functions</a></span><span class="op">(</span><span class="va">lib</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   name          signature callable reason</span></span>
+<span><span class="co">#&gt; 1  cos double cos(double)     TRUE   &lt;NA&gt;</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="exact-or-an-error">Exact or an error<a class="anchor" aria-label="anchor" href="#exact-or-an-error"></a>
@@ -92,10 +95,15 @@ rounded or wrapped. <code>NA</code> is an error wherever the C type has
 no <code>NA</code>, and 64-bit results come back as doubles only when
 they are exact.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">ffi_cdef</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"int abs(int); long labs(long);"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"int abs(int); long labs(long);"</span><span class="op">)</span></span>
 <span><span class="va">lib</span><span class="op">$</span><span class="fu">abs</span><span class="op">(</span><span class="op">-</span><span class="fl">3L</span><span class="op">)</span></span>
-<span><span class="va">lib</span><span class="op">$</span><span class="fu">abs</span><span class="op">(</span><span class="cn">NA_integer_</span><span class="op">)</span> <span class="co"># error: int has no NA</span></span>
-<span><span class="va">lib</span><span class="op">$</span><span class="fu">labs</span><span class="op">(</span><span class="fl">1.5</span><span class="op">)</span>        <span class="co"># error: not a whole number</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 3</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">abs</span><span class="op">(</span><span class="cn">NA_integer_</span><span class="op">)</span> <span class="co"># int has no NA</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> argument 1 (`a1`) of `abs()` is NA, which C `int` cannot represent</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">labs</span><span class="op">(</span><span class="fl">1.5</span><span class="op">)</span>        <span class="co"># not a whole number</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> argument 1 (`a1`) of `labs()` is 1.5, not a whole number in the range of C `long`</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="structs-and-memory">Structs and memory<a class="anchor" aria-label="anchor" href="#structs-and-memory"></a>
@@ -103,11 +111,14 @@ they are exact.</p>
 <p>zuffi computes struct layouts for the host ABI, and memory it
 allocates is freed by R’s garbage collector.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">ffi_cdef</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"typedef struct { int x, y; } pt;"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"typedef struct { int x, y; } pt;"</span><span class="op">)</span></span>
 <span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ffi_new.html">ffi_new</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, x <span class="op">=</span> <span class="fl">1L</span>, y <span class="op">=</span> <span class="fl">2L</span><span class="op">)</span></span>
-<span><span class="va">p</span><span class="op">$</span><span class="va">x</span> <span class="co"># 1L</span></span>
+<span><span class="va">p</span><span class="op">$</span><span class="va">x</span></span>
+<span><span class="co">#&gt; [1] 1</span></span>
 <span><span class="fu"><a href="../reference/ffi_sizeof.html">ffi_sizeof</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/ffi_sizeof.html">ffi_offsetof</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, <span class="st">"y"</span><span class="op">)</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 8</span></span>
+<span><span class="fu"><a href="../reference/ffi_sizeof.html">ffi_offsetof</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, <span class="st">"y"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 4</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="rust-crates-through-uniffi">Rust crates through UniFFI<a class="anchor" aria-label="anchor" href="#rust-crates-through-uniffi"></a>

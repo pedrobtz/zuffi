@@ -19,7 +19,9 @@ ffi_new(lib, type, ...)
 
   A handle from
   [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md),
-  whose struct, union and typedef names `type` may use.
+  whose struct, union, enum and typedef names, declared with
+  [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md),
+  `type` may use.
 
 - type:
 

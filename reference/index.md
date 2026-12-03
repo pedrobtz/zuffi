@@ -4,6 +4,8 @@
 
 - [`ffi_arg()`](https://pedrobtz.github.io/zuffi/reference/ffi_arg.md) :
   A typed argument for a variadic function
+- [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
+  : Declare C functions, types and constants
 - [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
   [`ffi_dlsym()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
   [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
@@ -11,6 +13,8 @@
 - [`ffi_errno()`](https://pedrobtz.github.io/zuffi/reference/ffi_errno.md)
   [`ffi_last_error()`](https://pedrobtz.github.io/zuffi/reference/ffi_errno.md)
   : The C library's error codes after a call
+- [`ffi_functions()`](https://pedrobtz.github.io/zuffi/reference/ffi_functions.md)
+  : The functions a handle declares
 - [`ffi_in()`](https://pedrobtz.github.io/zuffi/reference/ffi_in.md)
   [`ffi_out()`](https://pedrobtz.github.io/zuffi/reference/ffi_in.md)
   [`ffi_inout()`](https://pedrobtz.github.io/zuffi/reference/ffi_in.md)

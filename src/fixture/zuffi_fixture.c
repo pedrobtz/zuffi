@@ -127,6 +127,10 @@ FX_API int fx_set_last_error(unsigned int value) {
 
 #include "zuffi_abi.c"
 
+#if defined(ZUFFI_FIXTURE_LIB)
+#include "zuffi_uniffi_mock.c"
+#endif
+
 /* ---------------------------------------------------------------------- */
 /* Pointers, buffers and structs                                           */
 

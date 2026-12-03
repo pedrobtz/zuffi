@@ -68,8 +68,11 @@ wrapper for every function. zuffi skips that: you declare a function’s C
 signature as text and call it. This page uses the C maths library, which
 every system has.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">lib</span> <span class="op">&lt;-</span> <span class="fu">ffi_dlopen</span><span class="op">(</span><span class="st">"m"</span><span class="op">)</span> <span class="co"># "ucrtbase" on Windows</span></span>
-<span><span class="va">lib</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">lib</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ffi_dlopen.html">ffi_dlopen</a></span><span class="op">(</span><span class="kw">if</span> <span class="op">(</span><span class="va">.Platform</span><span class="op">$</span><span class="va">OS.type</span> <span class="op">==</span> <span class="st">"windows"</span><span class="op">)</span> <span class="st">"ucrtbase"</span> <span class="kw">else</span> <span class="st">"m"</span><span class="op">)</span></span>
+<span><span class="va">lib</span></span>
+<span><span class="co">#&gt; &lt;zuffi_lib&gt; /usr/lib/x86_64-linux-gnu/libm.so.6</span></span>
+<span><span class="co">#&gt; int64: double</span></span>
+<span><span class="co">#&gt; 0 functions</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="declare-then-call">Declare, then call<a class="anchor" aria-label="anchor" href="#declare-then-call"></a>
 </h2>

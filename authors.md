@@ -4,6 +4,15 @@
 
 - **Pedro Baltazar**. Author, maintainer, copyright holder.
 
+- **Anthony Green**. Copyright holder.  
+  libffi, in src/vendor/libffi
+
+- **Red Hat, Inc.**. Copyright holder.  
+  libffi, in src/vendor/libffi
+
+- **libffi contributors**. Copyright holder.  
+  libffi, in src/vendor/libffi; see inst/COPYRIGHTS
+
 ## Citation
 
 Source:

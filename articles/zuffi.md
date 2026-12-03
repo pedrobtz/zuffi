@@ -12,8 +12,11 @@ every system has.
 
 ``` r
 
-lib <- ffi_dlopen("m") # "ucrtbase" on Windows
+lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
 lib
+#> <zuffi_lib> /usr/lib/x86_64-linux-gnu/libm.so.6
+#> int64: double
+#> 0 functions
 ```
 
 ## Declare, then call

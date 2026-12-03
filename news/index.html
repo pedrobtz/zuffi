@@ -35,7 +35,12 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="zuffi-0009000">zuffi 0.0.0.9000<a class="anchor" aria-label="anchor" href="#zuffi-0009000"></a></h2>
-<ul><li>Initial CRAN submission.</li>
+<ul><li><p><code><a href="../reference/ffi_dlopen.html">ffi_dlopen()</a></code> opens a shared library by path or by stem, with each platform’s naming and never the working directory; <code><a href="../reference/ffi_dlopen.html">ffi_dlsym()</a></code> looks up a symbol and <code><a href="../reference/ffi_dlopen.html">ffi_close()</a></code> unloads the library.</p></li>
+<li><p>Calls to scalar C functions through a vendored libffi 3.8.2: every integer type, <code>float</code>, <code>double</code>, <code>bool</code> and <code>const char *</code>, converted exactly or with a classed <code>zuffi_error</code>. 64-bit and 128-bit integers can arrive as zuint values (<code>ffi_dlopen(int64 = "zuint")</code>).</p></li>
+<li><p>Variadic functions take typed arguments made with <code><a href="../reference/ffi_arg.html">ffi_arg()</a></code>.</p></li>
+<li><p><code><a href="../reference/ffi_errno.html">ffi_errno()</a></code> and <code><a href="../reference/ffi_errno.html">ffi_last_error()</a></code> return <code>errno</code> and Windows’ <code>GetLastError()</code> as the latest declared call left them.</p></li>
+<li><p><code><a href="../reference/zuffi_info.html">zuffi_info()</a></code> reports the package and libffi versions and libffi’s target.</p></li>
+<li><p>Initial CRAN submission.</p></li>
 </ul></div>
   </main></div>
 

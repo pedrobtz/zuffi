@@ -24,3 +24,12 @@ Useful links:
 Authors:
 
 - Pedro Baltazar <pedrobtz@gmail.com> \[copyright holder\]
+
+Other contributors:
+
+- Anthony Green (libffi, in src/vendor/libffi) \[copyright holder\]
+
+- Red Hat, Inc. (libffi, in src/vendor/libffi) \[copyright holder\]
+
+- libffi contributors (libffi, in src/vendor/libffi; see
+  inst/COPYRIGHTS) \[copyright holder\]

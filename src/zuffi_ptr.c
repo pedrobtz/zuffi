@@ -183,6 +183,8 @@ SEXP zuffi_ptr_own(SEXP x, SEXP freedecl) {
     zuffi_abort("type", "the pointer is already owned; ffi_free() it or let it be collected");
   case OWN_R:
     zuffi_abort("type", "the pointer is memory R owns (from ffi_new() or a struct result)");
+  case OWN_CALLBACK:
+    zuffi_abort("type", "the pointer is a callback, which zuffi frees itself");
   default:
     break;
   }
@@ -226,6 +228,9 @@ SEXP zuffi_ptr_free(SEXP x) {
     zuffi_call_free(fd, addr);
     return R_NilValue;
   }
+  case OWN_CALLBACK:
+    zuffi_callback_free(x);
+    return R_NilValue;
   default:
     return R_NilValue;
   }
@@ -406,7 +411,7 @@ SEXP zuffi_ptr_copy(SEXP x, SEXP offset_, SEXP src, SEXP n_, SEXP what_) {
 SEXP zuffi_ptr_info(SEXP x) {
   checked(x);
   const char *names[] = {"address", "type", "size", "own", "lib", ""};
-  static const char *owns[] = {"borrowed", "owned", "r_owned", "freed"};
+  static const char *owns[] = {"borrowed", "owned", "r_owned", "freed", "callback"};
   SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
   char buf[32];
   int own = state(x)[0];

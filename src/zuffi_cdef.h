@@ -42,6 +42,24 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err);
    string. Returns 0, or non-zero with `err` filled. */
 int zc_typename(const zc_table *t, const char *text, size_t len, char **out, zc_error *err);
 
+/* A pointer-to-function type, such as "int (*)(const void *, const void *)"
+   or a typedef of one, read against t without changing it: its result and
+   parameter types as canonical text, whether it is variadic, why it cannot
+   be called (NULL when it can, D12), and the type written back as C. Every
+   string is malloc'd; zc_fn_free() frees them. Returns 0, or non-zero with
+   `err` filled (and nothing to free), including for a type that is not a
+   pointer to a function. */
+typedef struct {
+  char *ret;
+  int nargs;
+  char **args;
+  int variadic;
+  char *reason;
+  char *text;
+} zc_fn;
+int zc_fntype(const zc_table *t, const char *text, size_t len, zc_fn *out, zc_error *err);
+void zc_fn_free(zc_fn *f);
+
 /* The table as C declarations that zc_parse() reads back to the same
    table: the round trip of design §8. `verbose` adds each layout, value
    and reason as a comment, which is what two tables are compared by.

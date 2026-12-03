@@ -125,6 +125,30 @@ FX_API enum fx_small fx_small_twice(enum fx_small s);
 FX_API int fx_anon_sum(const struct fx_anon *a);
 FX_API double fx_flex_sum(const struct fx_flex *f);
 
+/* Callbacks (test-callback.R, test-callback-unwind.R,
+   test-callback-thread.R). */
+FX_API int fx_cb_frames(int which);
+FX_API int fx_cb_logged(int i);
+FX_API int fx_cb_run(int (*f)(int), int n);
+FX_API void fx_qsort(void *base, size_t n, size_t size, int (*cmp)(const void *, const void *));
+#define FX_DECLARE_CB(id, type) FX_API type fx_cb_##id(type (*f)(type, type), type a, type b);
+FX_INTEGER_TYPES(FX_DECLARE_CB)
+#undef FX_DECLARE_CB
+FX_API float fx_cb_float(float (*f)(float, float), float a, float b);
+FX_API double fx_cb_double(double (*f)(double, double), double a, double b);
+FX_API bool fx_cb_bool(bool (*f)(bool, bool), bool a, bool b);
+FX_API uint32_t fx_cb_string(const char *(*f)(const char *), const char *s);
+FX_API void *fx_cb_ptr(void *(*f)(void *), void *p);
+FX_API fx_pt fx_cb_pt(fx_pt (*f)(fx_pt, int), fx_pt p, int k);
+FX_API enum fx_color fx_cb_color(enum fx_color (*f)(enum fx_color), enum fx_color c);
+FX_API int64_t fx_cb_big(int64_t (*f)(int64_t));
+FX_API void *fx_cb_alloc(int (*f)(int), size_t n);
+FX_API void fx_cb_store(int (*f)(int));
+FX_API int fx_cb_stored(int x);
+FX_API int fx_cb_last_value(void);
+FX_API void fx_free_calling(void *p);
+FX_API int fx_cb_thread(int (*f)(int), int x);
+
 /* The build-time layout table (design §8): sizeof and alignment of each
    type and struct as this leg's compiler lays it out, and the offset of
    each struct member. */

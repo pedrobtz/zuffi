@@ -38,3 +38,11 @@ test_that("without a target, layout, memory and ownership still work", {
   expect_error(lib$fx_pt_sum(p), class = "zuffi_target_error")
   expect_error(lib$fx_pt_sum_ptr(p), class = "zuffi_target_error")
 })
+
+test_that("without a target, callbacks cannot be made and say why", {
+  skip_if_not(is.na(zuffi_info()$target), "libffi has a target here")
+  expect_false(zuffi_info()$closures)
+  expect_error(ffi_callback(function(x) x, "int (*)(int)"), class = "zuffi_target_error")
+  # the type is still read: a malformed one is the error it always is
+  expect_error(ffi_callback(function(x) x, "int"), class = "zuffi_declare_error")
+})

@@ -21,7 +21,7 @@ LIBFFI = ffi/prep_cif.o ffi/types.o ffi/raw_api.o ffi/closures.o ffi/tramp.o \
   ffi/unix64.o ffi/win64.o ffi/sysv.o
 
 OBJECTS = zuffi.o zuffi_info.o zuffi_lib.o zuffi_call.o zuffi_ptr.o zuffi_cdef.o zuffi_cdef_r.o \
-  zuffi_uniffi.o zuffi_test.o $(LIBFFI)
+  zuffi_uniffi.o zuffi_callback.o zuffi_test.o $(LIBFFI)
 
 # The test fixture, a second shared object with no R in it (design §8),
 # installed beside zuffi's by install.libs.R. Its functions are exported

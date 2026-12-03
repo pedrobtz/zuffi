@@ -19,6 +19,10 @@
 #                not the bindings' (D9)
 #   wire         bytes from a UniFFI library that do not follow its format
 #   panic        a Rust panic, or a scaffolding helper that failed
+#   closure      a callback the system refused executable memory for
+#   thread       a callback called from a thread other than R's main one,
+#                reported by the next call (D6)
+#   callback     a callback that could not run R code where it was called
 #
 # A Rust error a UniFFI function returns has class c("<namespace>_<Error>",
 # "uniffi_error", "zuffi_error", "error", "condition") (uniffi_signal()).

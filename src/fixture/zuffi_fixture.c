@@ -368,6 +368,180 @@ FX_API void fx_free_marked(void *p) {
   }
 }
 
+/* Callbacks (test-callback*.R). The frame counters are the oracle that no
+   R jump crossed the fixture: a function that takes a callback counts
+   itself entered on entry and returned just before it returns, so a jump
+   through its frame leaves `returned` behind `entered`. */
+static int fx_cb_entered_n = 0, fx_cb_returned_n = 0;
+static int fx_cb_log_v[64];
+static int fx_cb_log_n = 0;
+
+FX_API int fx_cb_frames(int which) {
+  return which == 0 ? fx_cb_entered_n : which == 1 ? fx_cb_returned_n : fx_cb_log_n;
+}
+
+FX_API int fx_cb_logged(int i) { return i >= 0 && i < fx_cb_log_n ? fx_cb_log_v[i] : INT_MIN; }
+
+/* f(1), ..., f(n), each result logged; returns their sum. */
+FX_API int fx_cb_run(int (*f)(int), int n) {
+  fx_calls++;
+  fx_cb_entered_n++;
+  int sum = 0;
+  fx_cb_log_n = 0;
+  for (int i = 1; i <= n; i++) {
+    int v = f(i);
+    if (fx_cb_log_n < 64)
+      fx_cb_log_v[fx_cb_log_n++] = v;
+    sum += v;
+  }
+  fx_cb_returned_n++;
+  return sum;
+}
+
+/* The C library's qsort, with frames counted. */
+FX_API void fx_qsort(void *base, size_t n, size_t size, int (*cmp)(const void *, const void *)) {
+  fx_calls++;
+  fx_cb_entered_n++;
+  qsort(base, n, size, cmp);
+  fx_cb_returned_n++;
+}
+
+/* f(a, b) ^ a: what the callback returned, as C received it, folded with
+   an argument, so the test compares it with fx_<id>_xor(). */
+#define FX_DEFINE_CB(id, type)                                                 \
+  FX_API type fx_cb_##id(type (*f)(type, type), type a, type b) {             \
+    fx_calls++;                                                                \
+    return (type)(f(a, b) ^ a);                                                \
+  }
+FX_INTEGER_TYPES(FX_DEFINE_CB)
+#undef FX_DEFINE_CB
+
+FX_API float fx_cb_float(float (*f)(float, float), float a, float b) {
+  fx_calls++;
+  return f(a, b) * 2.0f + b;
+}
+
+FX_API double fx_cb_double(double (*f)(double, double), double a, double b) {
+  fx_calls++;
+  return f(a, b) * 2.0 + b;
+}
+
+FX_API bool fx_cb_bool(bool (*f)(bool, bool), bool a, bool b) {
+  fx_calls++;
+  return f(a, b) != a;
+}
+
+/* fx_hash() of the string the callback returned; 0 for NULL. */
+FX_API uint32_t fx_cb_string(const char *(*f)(const char *), const char *s) {
+  fx_calls++;
+  const char *r = f(s);
+  return r ? fx_hash(r) : 0u;
+}
+
+FX_API void *fx_cb_ptr(void *(*f)(void *), void *p) {
+  fx_calls++;
+  return f(p);
+}
+
+FX_API fx_pt fx_cb_pt(fx_pt (*f)(fx_pt, int), fx_pt p, int k) {
+  fx_calls++;
+  fx_pt r = f(p, k);
+  r.x += 1000;
+  return r;
+}
+
+FX_API enum fx_color fx_cb_color(enum fx_color (*f)(enum fx_color), enum fx_color c) {
+  fx_calls++;
+  return f(c);
+}
+
+/* A 64-bit argument a double cannot hold: 2^53 + 1. */
+FX_API int64_t fx_cb_big(int64_t (*f)(int64_t)) {
+  fx_calls++;
+  fx_cb_entered_n++;
+  int64_t r = f(INT64_C(9007199254740993));
+  fx_cb_returned_n++;
+  return r;
+}
+
+/* f(1), then a block from fx_alloc(): an owned result. */
+FX_API void *fx_cb_alloc(int (*f)(int), size_t n) {
+  fx_calls++;
+  fx_cb_entered_n++;
+  f(1);
+  void *p = fx_alloc(n);
+  fx_cb_returned_n++;
+  return p;
+}
+
+/* A callback the library keeps, called later. */
+static int (*fx_cb_saved)(int) = NULL;
+static int fx_cb_last = INT_MIN;
+
+FX_API void fx_cb_store(int (*f)(int)) {
+  fx_calls++;
+  fx_cb_saved = f;
+}
+
+FX_API int fx_cb_stored(int x) {
+  fx_calls++;
+  return fx_cb_saved ? fx_cb_saved(x) : INT_MIN;
+}
+
+FX_API int fx_cb_last_value(void) { return fx_cb_last; }
+
+/* A free function that calls the stored callback: from a finaliser, that
+   is a callback outside any call. */
+FX_API void fx_free_calling(void *p) {
+  fx_free(p);
+  if (fx_cb_saved)
+    fx_cb_last = fx_cb_saved(7);
+}
+
+/* f(x) on a second thread, waited for: the value the callback gave that
+   thread. Only in the fixture library, which links the thread library. */
+#if defined(ZUFFI_FIXTURE_LIB)
+typedef struct {
+  int (*f)(int);
+  int x, r;
+} fx_thread_arg;
+
+#if defined(_WIN32)
+static DWORD WINAPI fx_thread_main(LPVOID p) {
+  fx_thread_arg *a = (fx_thread_arg *)p;
+  a->r = a->f(a->x);
+  return 0;
+}
+#else
+#include <pthread.h>
+static void *fx_thread_main(void *p) {
+  fx_thread_arg *a = (fx_thread_arg *)p;
+  a->r = a->f(a->x);
+  return NULL;
+}
+#endif
+
+FX_API int fx_cb_thread(int (*f)(int), int x) {
+  fx_calls++;
+  fx_cb_entered_n++;
+  fx_thread_arg a = {f, x, INT_MIN};
+#if defined(_WIN32)
+  HANDLE h = CreateThread(NULL, 0, fx_thread_main, &a, 0, NULL);
+  if (!h)
+    return INT_MIN + 1;
+  WaitForSingleObject(h, INFINITE);
+  CloseHandle(h);
+#else
+  pthread_t t;
+  if (pthread_create(&t, NULL, fx_thread_main, &a) != 0)
+    return INT_MIN + 1;
+  pthread_join(t, NULL);
+#endif
+  fx_cb_returned_n++;
+  return a.r;
+}
+#endif
+
 #define FX_ALIGN(type) _Alignof(type)
 #define FX_SIGNED(type) ((type)-1 < (type)0)
 #define FX_ROW(id, type) {#type, sizeof(type), FX_ALIGN(type), FX_SIGNED(type)},

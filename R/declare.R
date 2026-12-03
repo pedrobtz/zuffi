@@ -17,9 +17,13 @@
 # A function zuffi cannot call (a type it does not pass by value, a symbol
 # the library lacks, no libffi target) is still declared; calling it raises
 # the error that says why (D12).
+#
+# `target`, a zuffi_ptr, makes a declaration of the function at that address
+# instead of a library symbol (ffi_cast() to a function-pointer type); `lib`
+# may then be NULL, for a callback that belongs to no library.
 ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
-                        errno = FALSE, annotate = list(), symbol = name) {
-  handle <- lib_handle(lib)
+                        errno = FALSE, annotate = list(), symbol = name, target = NULL) {
+  handle <- if (is.null(lib) && !is.null(target)) NULL else lib_handle(lib)
   if (!is_string(name) || !nzchar(name)) {
     zuffi_abort("`name` must be one non-empty string.", "declare")
   }
@@ -62,7 +66,7 @@ ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
   zuint64 <- identical(attr(lib, "int64"), "zuint")
   decl <- .Call(
     zuffi_declare, handle, symbol, specs, typenames, argnames, variadic, errno,
-    zuint64, lib, owner
+    zuint64, lib, owner, target
   )
   if (is.null(decl[[4]]) && infos[[n + 1L]]$kind == "scalar") {
     kind <- c_types()$kind[[infos[[n + 1L]]$code + 1L]]

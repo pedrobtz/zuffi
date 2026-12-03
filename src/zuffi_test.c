@@ -251,3 +251,12 @@ SEXP zuffi_test_structs(SEXP which_, SEXP v_) {
 }
 
 #include "fixture/zuffi_abi_oracle.c"
+
+/* Fault injection for test-callback.R: closures cannot be allocated while
+   the flag is set, as on a system that refuses executable memory. */
+extern int zuffi_closure_fail_flag;
+SEXP zuffi_test_closure_fail(SEXP flag) {
+  int old = zuffi_closure_fail_flag;
+  zuffi_closure_fail_flag = Rf_asLogical(flag) == TRUE;
+  return Rf_ScalarLogical(old);
+}

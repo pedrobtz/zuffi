@@ -356,7 +356,9 @@ Decided 2026-12-03 (Stage 4, #6), all (C):
   read. Enumerator values beyond the range of `long long` are a
   declaration error.
 - **Pointers to functions and arrays** are `void *` until Stage 7 makes
-  callables of them; a function type itself has no size.
+  callables of them; a function type itself has no size. *Stage 7
+  (§4.5): they stay `void *`; `ffi_cast()` to a pointer-to-function
+  type makes a callable.*
 - **Anonymous members** are flattened into their struct, so their
   members are reached by name (`p$d` for `struct { union { int i;
   double d; }; }`); a struct that holds an anonymous union is not
@@ -634,6 +636,79 @@ The library keeps running after a failed callback until it returns on
 its own; `qsort` finishes sorting with a comparator that answers zero.
 A library with a way to stop early needs `default` set to the value
 that asks for it.
+
+Decided 2026-12-03 (Stage 7, #9), all (C):
+
+- **Signature.** `ffi_callback(fun, type, lib = NULL, default = NULL)`.
+  `type` is a pointer-to-function type as a header writes it, or a
+  typedef of one that `lib` declares; parameter names are allowed and
+  dropped. The callback is tagged with the canonical signature
+  (`"int (*)(const void *, const void *)"`), built from the canonical
+  type names. Variadic callbacks are refused (`unsupported`), as are
+  `long double`, 128-bit integers without zuint, and structs libffi
+  cannot pass by value, with the reason.
+- **What `fun` sees and returns.** Arguments convert by §6 as a call's
+  results do: pointers arrive borrowed and carry `lib`, so `ffi_cast()`
+  reads `lib`'s types through them; a struct by value arrives as an
+  `r_owned` copy; an enum as a `zuffi_enum`. The result converts as a
+  call's argument does, exactly or with the error of that conversion;
+  a struct result may be a named list or a `zuffi_ptr`, an enum result
+  a name. A string or pointer result is kept until the callback is next
+  called, so the C side may read it after the callback returns.
+- **`default`.** `NULL` means the zero of the result type (a null
+  pointer, an all-zero struct); a `void` callback takes `NULL` only.
+  It is converted when the callback is made, as a result is, so an
+  out-of-range or wrongly typed `default` is an error then, not when a
+  callback fails.
+- **The object.** A callback is a `zuffi_ptr` of class
+  `zuffi_callback`, whose address is the closure's code. `ffi_free()`
+  frees it at once (a `busy` error while it runs); `ffi_own()` refuses
+  it; a callback restored from a saved session is `closed`. Its
+  finaliser frees the closure, and it counts among the live objects
+  that keep `zuffi.so` loaded.
+- **`lib`.** `lib` also supplies the type names in `type`. A callback
+  made with `lib` is preserved until `ffi_close()` closes that library,
+  whatever happens to its R object; one made without is freed when
+  collected. `ffi_close()` releases the library's callbacks instead of
+  refusing while they are alive: this departs from D11's "refuses while
+  any is alive", as callables already do (Stage 2).
+- **Function-pointer types** stay `void *` in the type grammar, for
+  arguments, members and results; a callback's signature is not
+  checked against the parameter it is passed to. `ffi_cast(ptr, "int
+  (*)(int)")` with a pointer-to-function type returns a callable: an R
+  function that calls the address with that signature and keeps the
+  pointer (and with it a callback) alive. This is §6's
+  "`zuffi_ptr`, callable" row, which Stage 4 left to this stage.
+- **Jumps.** Each foreign call (`ffi_cdef()` functions, variadic calls
+  and callables) is a frame with one held jump. The continuation token
+  for each nesting depth is made before the frame is entered, so the
+  closure handler allocates nothing before R_UnwindProtect() protects
+  it; were there no token, R is not run, the callback returns
+  `default` and the call raises a `callback` error when it returns. A
+  pointer result that a failed call declared `ffi_owned()` is owned
+  before the jump continues, so its finaliser frees it.
+- **Outside any call.** A callback run when no `zuffi` foreign call is
+  on the stack (from a free function an owned pointer's finaliser or
+  `ffi_free()` calls, from a UniFFI call, which is not a frame) runs R
+  under `R_tryCatchError()`: an error becomes a warning of class
+  `zuffi_callback_warning` and the callback returns `default`; any
+  other jump (a restart, an interrupt) has no handler outside and is
+  dropped. A finaliser's warning is printed at top level, as R prints
+  every finaliser's.
+- **Threads.** The main thread is recorded in `R_init_zuffi()`. A
+  callback on another thread writes `default` and stores a report with
+  an atomic compare-and-swap; only the first report is kept until it is
+  raised. Every `zuffi` call (`ffi_cdef()` functions, variadic calls,
+  callables and UniFFI calls) checks the report first and raises it as
+  a `zuffi_thread_error`, so the next call raises it, whichever it is,
+  and does not run.
+- **Errors.** New kinds: `closure` (the system refused executable
+  memory; also fault-injected by the tests), `thread`, and `callback`
+  (a callback could not run R). `zuffi_info()$closures` reports whether
+  a closure can be made now.
+- **Fork.** A forked child has the parent's closures; it may call them
+  and frees its own copies when it collects them, which does not touch
+  the parent's.
 
 ### 4.6 Errors and interrupts
 

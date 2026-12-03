@@ -129,6 +129,11 @@ ffi_close <- function(lib) {
     }
   }
   .Call(zuffi_dlclose, handle)
+  # callbacks made with lib = live until now (design §4.5); the library
+  # that could call them is closed
+  types <- lib_types(lib)
+  for (cb in types$callbacks) .Call(zuffi_callback_tie, cb, FALSE)
+  types$callbacks <- NULL
   invisible(lib)
 }
 

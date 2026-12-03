@@ -23,7 +23,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 4 | [Declaration parser](#stage-4--declaration-parser) | full | [#6](https://github.com/pedrobtz/zuffi/issues/6) | [#25](https://github.com/pedrobtz/zuffi/pull/25) | 2026-12-03 |
 | 5 | [UniFFI runtime](#stage-5--uniffi-runtime) | full | [#7](https://github.com/pedrobtz/zuffi/issues/7) | [#26](https://github.com/pedrobtz/zuffi/pull/26) | 2026-12-03 |
 | 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | [#27](https://github.com/pedrobtz/zuffi/pull/27) | 2026-12-03 |
-| 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | | |
+| 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | [#31](https://github.com/pedrobtz/zuffi/pull/31) | 2026-12-03 |
 | 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | | |
 | 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | |
 | 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | | |
@@ -619,6 +619,29 @@ foreign frame.
   seen to fail.
 - A full-profile run green on the pull request, threadcheck included,
   and a dispatched step-100 gctorture run green on its last commit.
+
+**Deviation (2026-12-03).** `ffi_close()` releases the callbacks made
+with its `lib` instead of refusing while they are alive, as D11 reads
+and as callables already did; a callback outside its library's life is
+the caller's to avoid, as a pointer into it is. `ffi_cast()` to a
+pointer-to-function type returns a callable (design §6's "`zuffi_ptr`,
+callable" row, left to this stage by Stage 4); without it a callback
+could only be tested through the fixture. Function-pointer types stay
+`void *` in the type grammar, so a callback's signature is not checked
+against the parameter it is passed to. The thread report is raised by
+the next call of any kind, the reading of a fixture counter included,
+so the thread test reads the counters after raising it. A callback
+failing in a finaliser warns at top level, where R prints every
+finaliser's warnings out of reach of handlers: the warning is tested
+through `ffi_free()`, and the finaliser path with a callback that
+succeeds. The real-SIGINT test runs on Unix only, in a child R. In
+`libffi.closures`, `closure_mmap_failure.c` runs only on x86-64 Linux,
+the only target its `dg-do` names. The pull request's fuzz run found a
+Stage 4 parser defect, fixed here with a seed in `tools/fuzz/corpus` and
+a test in `test-cdef-errors.R`: a storage-class keyword in a
+parenthesised declarator (`typedef void (static(void));`) was read as
+the name declared, and printed back as text that does not parse. The
+callback decisions are in design §4.5, "Decided 2026-12-03".
 
 **Design.** [§4.5](design.md#45-callbacks), D6, D13.
 

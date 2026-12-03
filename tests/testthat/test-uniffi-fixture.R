@@ -160,7 +160,7 @@ test_that("Counter objects: Rust sees one reference from R, whatever was called"
   expect_identical(c1$get(), 7)
   # R's reference and the clone the call consumed
   expect_identical(c1$strong_count(), 2)
-  for (i in seq_len(1e5)) c1$get()
+  for (i in seq_len(heavy(1e5, 1e3))) c1$get()
   expect_identical(c1$strong_count(), 2)
   c2 <- c1$split()
   expect_identical(b$live_counters(), live + 2)

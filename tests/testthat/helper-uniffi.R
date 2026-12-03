@@ -25,40 +25,55 @@ close_quietly <- function(lib) {
   }
 }
 
-# A handle on the fixture library with the mock's controls declared, and a
-# crate context for it. The mock's state is the process's, shared by every
-# handle: tests compare counts before and after.
-mock_lib <- function(env = parent.frame()) {
-  lib <- ffi_dlopen(fixture_path())
-  withr::defer(close_quietly(lib), envir = env)
-  ffi_cdef(lib, "
-    void zmock_set_next(const uint8_t *data, int32_t len, int8_t code);
-    double zmock_seen_total(void);
-    int32_t zmock_seen_kept(void);
-    void zmock_seen(uint8_t *out);
-    int32_t zmock_live_buffers(void);
-    int32_t zmock_freed_buffers(void);
-    void zmock_set_contract(uint32_t v);
-    void zmock_set_checksum(uint16_t v);
-    void zmock_fail_alloc(int32_t n);
-    void zmock_fail_clone(int32_t n);
-    int32_t zmock_refs(int32_t slot);
-    int32_t zmock_clones(void);
-    int32_t zmock_frees(void);
-    void zmock_make(int32_t slot);
-  ", annotate = list(zmock_seen = list(out = ffi_out(len = 1048576))))
-  lib$zmock_set_next(raw(), 0L, 0L)
-  lib$zmock_set_contract(33)
-  lib$zmock_set_checksum(4242L)
-  lib$zmock_fail_alloc(0L)
-  lib$zmock_fail_clone(0L)
-  lib
-}
+# A handle on the fixture library with the mock's controls declared, its
+# state reset. The mock's state is the process's, shared by every handle:
+# tests compare counts before and after. One handle serves the session,
+# since declaring is slow under gctorture; `fresh = TRUE` gives a test its
+# own, closed when it ends, for tests that close it or count what it owns.
+mock_lib <- local({
+  shared <- NULL
+  function(env = parent.frame(), fresh = FALSE) {
+    if (fresh || is.null(shared) || !.Call(zuffi_lib_is_open, attr(shared, "handle"))) {
+      lib <- ffi_dlopen(fixture_path())
+      ffi_cdef(lib, "
+        void zmock_set_next(const uint8_t *data, int32_t len, int8_t code);
+        double zmock_seen_total(void);
+        int32_t zmock_seen_kept(void);
+        void zmock_seen(uint8_t *out);
+        int32_t zmock_live_buffers(void);
+        int32_t zmock_freed_buffers(void);
+        void zmock_set_contract(uint32_t v);
+        void zmock_set_checksum(uint16_t v);
+        void zmock_fail_alloc(int32_t n);
+        void zmock_fail_clone(int32_t n);
+        int32_t zmock_refs(int32_t slot);
+        int32_t zmock_clones(void);
+        int32_t zmock_frees(void);
+        void zmock_make(int32_t slot);
+      ", annotate = list(zmock_seen = list(out = ffi_out(len = 1048576))))
+      if (fresh) {
+        withr::defer(close_quietly(lib), envir = env)
+      } else {
+        shared <<- lib
+      }
+    } else {
+      lib <- shared
+    }
+    lib$zmock_set_next(raw(), 0L, 0L)
+    lib$zmock_set_contract(33)
+    lib$zmock_set_checksum(4242L)
+    lib$zmock_fail_alloc(0L)
+    lib$zmock_fail_clone(0L)
+    lib
+  }
+})
 
 # The mock's scaffolding functions, declared as UniFFI's header declares
-# them, and its crate context.
+# them, and its crate context. `scalars` also declares the functions that
+# take and return scalars directly: few tests call them, and declaring is
+# slow under gctorture.
 mock_crate <- function(lib, checksums = c(func_take = 4242L, func_give = 1111L),
-                       contract = 33L) {
+                       contract = 33L, scalars = FALSE) {
   ffi_cdef(lib, uniffi_core_types)
   ffi_cdef(lib, "
     RustBuffer uniffi_zmock_fn_func_take(RustBuffer x, RustCallStatus *out_status);
@@ -66,6 +81,13 @@ mock_crate <- function(lib, checksums = c(func_take = 4242L, func_give = 1111L),
     RustBuffer uniffi_zmock_fn_func_give(RustCallStatus *out_status);
     void uniffi_zmock_fn_func_take_void(RustBuffer x, RustCallStatus *out_status);
     uint64_t uniffi_zmock_fn_func_borrow(ForeignBytes b, RustCallStatus *out_status);
+    uint64_t uniffi_zmock_fn_constructor_thing_new(int32_t slot, RustCallStatus *out_status);
+    uint64_t uniffi_zmock_fn_clone_thing(uint64_t handle, RustCallStatus *out_status);
+    void uniffi_zmock_fn_free_thing(uint64_t handle, RustCallStatus *out_status);
+    int32_t uniffi_zmock_fn_method_thing_slot(uint64_t ptr, RustCallStatus *out_status);
+  ")
+  if (scalars) {
+    ffi_cdef(lib, "
     int8_t uniffi_zmock_fn_func_scalar_i8(int8_t x, RustCallStatus *out_status);
     uint8_t uniffi_zmock_fn_func_scalar_u8(uint8_t x, RustCallStatus *out_status);
     int16_t uniffi_zmock_fn_func_scalar_i16(int16_t x, RustCallStatus *out_status);
@@ -86,11 +108,8 @@ mock_crate <- function(lib, checksums = c(func_take = 4242L, func_give = 1111L),
     uint64_t uniffi_zmock_fn_func_give_u64(RustCallStatus *out_status);
     float uniffi_zmock_fn_func_give_f32(RustCallStatus *out_status);
     double uniffi_zmock_fn_func_give_f64(RustCallStatus *out_status);
-    uint64_t uniffi_zmock_fn_constructor_thing_new(int32_t slot, RustCallStatus *out_status);
-    uint64_t uniffi_zmock_fn_clone_thing(uint64_t handle, RustCallStatus *out_status);
-    void uniffi_zmock_fn_free_thing(uint64_t handle, RustCallStatus *out_status);
-    int32_t uniffi_zmock_fn_method_thing_slot(uint64_t ptr, RustCallStatus *out_status);
   ")
+  }
   crate <- uniffi_crate(lib, "zmock", contract = contract, checksums = checksums)
   uniffi_object(crate, "Thing", clone = "uniffi_zmock_fn_clone_thing", free = "uniffi_zmock_fn_free_thing")
   uniffi_method(crate, "Thing", "slot", "uniffi_zmock_fn_method_thing_slot", ret = "i32")
@@ -123,6 +142,23 @@ in_buffer <- function(crate, type) {
   w
 }
 
+# take_void(x = type) or give() -> type, made once per crate and type: a
+# new R function is compiled at its first call, which gctorture makes
+# slow.
+mock_fn <- function(crate, which, type) {
+  key <- paste0(".mock_", which, ":", type)
+  f <- get0(key, envir = crate, inherits = FALSE)
+  if (is.null(f)) {
+    f <- if (which == "give") {
+      uniffi_fn(crate, "uniffi_zmock_fn_func_give", ret = type, name = "give")
+    } else {
+      uniffi_fn(crate, "uniffi_zmock_fn_func_take_void", c(x = type), name = "take")
+    }
+    assign(key, f, envir = crate)
+  }
+  f
+}
+
 # The bytes `value` lowers to as `type` inside a buffer, as the mock
 # received them.
 lowered <- function(crate, type, value) {
@@ -131,8 +167,7 @@ lowered <- function(crate, type, value) {
     type <- w
     value <- list(v = value)
   }
-  f <- uniffi_fn(crate, "uniffi_zmock_fn_func_take_void", c(x = type), name = "take")
-  f(value)
+  mock_fn(crate, "take_void", type)(value)
   mock_seen(crate$lib)
 }
 
@@ -140,7 +175,7 @@ lowered <- function(crate, type, value) {
 lifted <- function(crate, type, bytes, code = 0L) {
   w <- in_buffer(crate, type)
   crate$lib$zmock_set_next(bytes, length(bytes), code)
-  g <- uniffi_fn(crate, "uniffi_zmock_fn_func_give", ret = w %||% type, name = "give")
+  g <- mock_fn(crate, "give", w %||% type)
   if (is.null(w)) g() else g()$v
 }
 

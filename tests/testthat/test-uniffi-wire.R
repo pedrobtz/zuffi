@@ -292,7 +292,7 @@ test_that("two buffer arguments are lowered and sent in order", {
 
 test_that("scalar arguments and results cross directly, in their C types", {
   lib <- mock_lib()
-  crate <- mock_crate(lib)
+  crate <- mock_crate(lib, scalars = TRUE)
   cases <- list(
     i8 = list(-2L, h("fe")), u8 = list(200L, h("c8")), i16 = list(-2L, h("fffe")),
     u16 = list(65535L, h("ffff")), i32 = list(-2L, h("fffffffe")),
@@ -461,7 +461,7 @@ test_that("an argument count other than the function's is refused", {
 })
 
 test_that("a closed library refuses UniFFI calls", {
-  lib <- mock_lib()
+  lib <- mock_lib(fresh = TRUE)
   crate <- mock_crate(lib)
   f <- uniffi_fn(crate, "uniffi_zmock_fn_func_take", c(x = "sequence<i32>"), "bytes", name = "take")
   ffi_close(lib)

@@ -33,8 +33,9 @@ test_that("10^5 method calls leave the reference count where it was", {
   new_thing <- uniffi_fn(crate, "uniffi_zmock_fn_constructor_thing_new", c(slot = "i32"), "Thing", name = "Thing_new")
   t <- new_thing(2L)
   clones <- lib$zmock_clones()
-  for (i in seq_len(1e5)) t$slot()
-  expect_identical(lib$zmock_clones(), clones + 100000L)
+  n <- heavy(1e5, 1e3)
+  for (i in seq_len(n)) t$slot()
+  expect_identical(lib$zmock_clones(), clones + as.integer(n))
   expect_identical(lib$zmock_refs(2L), 1L)
   ffi_free(t)
   expect_identical(lib$zmock_refs(2L), 0L)
@@ -77,7 +78,7 @@ test_that("an object nothing refers to is freed once by its finaliser", {
 })
 
 test_that("ffi_close() refuses while an object of the library is alive", {
-  lib <- mock_lib()
+  lib <- mock_lib(fresh = TRUE)
   crate <- mock_crate(lib)
   new_thing <- uniffi_fn(crate, "uniffi_zmock_fn_constructor_thing_new", c(slot = "i32"), "Thing", name = "Thing_new")
   t <- new_thing(5L)
@@ -197,7 +198,7 @@ test_that("an object of another type, or not an object, is refused", {
 })
 
 test_that("a constructor that fails leaves nothing behind", {
-  lib <- mock_lib()
+  lib <- mock_lib(fresh = TRUE)
   crate <- mock_crate(lib)
   new_thing <- uniffi_fn(crate, "uniffi_zmock_fn_constructor_thing_new", c(slot = "i32"), "Thing", name = "Thing_new")
   live <- lib$zmock_live_buffers()

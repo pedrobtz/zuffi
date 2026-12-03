@@ -43,8 +43,9 @@ ffi_free(ptr)
 
 ## Value
 
-`ffi_cast()`: a borrowed `zuffi_ptr`. `ffi_string()`: a string, or a raw
-vector. `ffi_own()`: `ptr`, invisibly. `ffi_free()`: `NULL`, invisibly.
+`ffi_cast()`: a borrowed `zuffi_ptr`, or for a function-pointer type an
+R function. `ffi_string()`: a string, or a raw vector. `ffi_own()`:
+`ptr`, invisibly. `ffi_free()`: `NULL`, invisibly.
 
 ## Details
 
@@ -66,7 +67,15 @@ any. `ffi_string()` copies the bytes at a pointer into an R string.
 `ffi_own()` marks a borrowed pointer as owned, and `ffi_free()` frees a
 pointer now, for memory that should not wait for a collection.
 `ffi_free()` also releases a UniFFI object's handle now; using the
-object afterwards is a `zuffi_freed_error`.
+object afterwards is a `zuffi_freed_error`. It frees a callback from
+[`ffi_callback()`](https://pedrobtz.github.io/zuffi/reference/ffi_callback.md)
+now too, which C must not call again.
+
+`ffi_cast()` to a function-pointer type, such as `"double (*)(double)"`,
+gives an R function that calls the function at that address: a function
+pointer a library returned, one from
+[`ffi_dlsym()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md),
+or a callback. It keeps `ptr`, and refuses to call once `ptr` is freed.
 
 A pointer freed through zuffi, by `ffi_free()` or its finaliser, is
 cleared, and so is every pointer cast or derived from it: using one is a

@@ -29,6 +29,8 @@ library(zuffi)
 
 - [`ffi_arg()`](https://pedrobtz.github.io/zuffi/reference/ffi_arg.md) :
   A typed argument for a variadic function
+- [`ffi_callback()`](https://pedrobtz.github.io/zuffi/reference/ffi_callback.md)
+  : R functions as C function pointers
 - [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
   : Declare C functions, types and constants
 - [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)

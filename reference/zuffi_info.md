@@ -14,8 +14,11 @@ A list: `version`, zuffi's version; `libffi`, the vendored libffi's
 version; `target`, the libffi target it was built for. Both are `NA`
 where libffi has no target, and every call then raises a
 `zuffi_target_error` (design §4.8); `uniffi`, the UniFFI contract
-versions the runtime reads (33, UniFFI 0.33; design D9). Later versions
-add fields.
+versions the runtime reads (33, UniFFI 0.33; design D9); `closures`,
+whether this process can make callbacks now
+([`ffi_callback()`](https://pedrobtz.github.io/zuffi/reference/ffi_callback.md)),
+which needs executable memory the system may refuse (design §4.9). Later
+versions add fields.
 
 ## Examples
 
@@ -32,5 +35,8 @@ zuffi_info()
 #> 
 #> $uniffi
 #> [1] 33
+#> 
+#> $closures
+#> [1] TRUE
 #> 
 ```

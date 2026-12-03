@@ -96,4 +96,17 @@
   load, naming the functions whose checksums differ. Rust and cargo
   build the crate and its bindings; R needs neither.
 
+- [`ffi_callback()`](https://pedrobtz.github.io/zuffi/reference/ffi_callback.md)
+  makes an R function a C function pointer, for a `qsort()` comparator
+  or a handler a library keeps (`lib =` keeps it until
+  [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)).
+  Its arguments and result convert as a call’s do. An error, interrupt
+  or restart in it never jumps across the library’s frames: the callback
+  returns `default`, and the condition carries on once the library has
+  returned. A callback called from another thread returns `default`
+  without touching R, and the next call raises a `zuffi_thread_error`.
+  [`ffi_cast()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
+  to a function-pointer type makes an R function that calls the pointer.
+  `zuffi_info()$closures` says whether callbacks can be made.
+
 - Initial CRAN submission.

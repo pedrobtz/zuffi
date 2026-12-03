@@ -82,7 +82,8 @@ argument, that frees what <code>ptr</code> points to.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p><code>ffi_cast()</code>: a borrowed <code>zuffi_ptr</code>. <code>ffi_string()</code>: a string,
+    <p><code>ffi_cast()</code>: a borrowed <code>zuffi_ptr</code>, or for a function-pointer
+type an R function. <code>ffi_string()</code>: a string,
 or a raw vector. <code>ffi_own()</code>: <code>ptr</code>, invisibly. <code>ffi_free()</code>: <code>NULL</code>,
 invisibly.</p>
     </div>
@@ -102,7 +103,12 @@ any. <code>ffi_string()</code> copies the bytes at a pointer into an R string.
 <code>ffi_own()</code> marks a borrowed pointer as owned, and <code>ffi_free()</code> frees a
 pointer now, for memory that should not wait for a collection.
 <code>ffi_free()</code> also releases a UniFFI object's handle now; using the object
-afterwards is a <code>zuffi_freed_error</code>.</p>
+afterwards is a <code>zuffi_freed_error</code>. It frees a callback from
+<code><a href="ffi_callback.html">ffi_callback()</a></code> now too, which C must not call again.</p>
+<p><code>ffi_cast()</code> to a function-pointer type, such as <code>"double (*)(double)"</code>,
+gives an R function that calls the function at that address: a function
+pointer a library returned, one from <code><a href="ffi_dlopen.html">ffi_dlsym()</a></code>, or a callback. It
+keeps <code>ptr</code>, and refuses to call once <code>ptr</code> is freed.</p>
 <p>A pointer freed through zuffi, by <code>ffi_free()</code> or its finaliser, is
 cleared, and so is every pointer cast or derived from it: using one is a
 <code>zuffi_freed_error</code>. A finaliser does nothing in a forked child, such as

@@ -31,7 +31,10 @@
 #' The garbage collector never unloads a library, because one with running
 #' threads or exit handlers can crash the process when unloaded; only
 #' `ffi_close()` does. After it, every function of the handle raises a
-#' `zuffi_closed_error`.
+#' `zuffi_closed_error`. `ffi_close()` refuses, with a `zuffi_busy_error`,
+#' while a pointer whose free function is in the library is still owned
+#' (see [ffi_own()]): it collects garbage once first, so a pointer nothing
+#' refers to any more is freed rather than counted (design D11).
 #'
 #' @param name The library: a stem such as `"m"`, a file name, or a path.
 #' @param version For a stem, the version to open (`"6"` for `libm.so.6`),
@@ -45,8 +48,8 @@
 #' @param lib A handle from `ffi_dlopen()`.
 #' @param symbol The symbol's name.
 #' @return `ffi_dlopen()`: the handle, of class `zuffi_lib`.
-#'   `ffi_dlsym()`: a `zuffi_ptr` to the symbol, which keeps the library
-#'   reachable. `ffi_close()`: `lib`, invisibly.
+#'   `ffi_dlsym()`: a borrowed `void *` [zuffi_ptr] to the symbol, which
+#'   keeps the library reachable. `ffi_close()`: `lib`, invisibly.
 #' @export
 #' @examples
 #' lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
@@ -89,6 +92,7 @@ ffi_dlopen <- function(name, version = NULL, path = NULL,
       attr(lib, "handle") <- res$handle
       attr(lib, "path") <- res$path
       attr(lib, "int64") <- int64
+      attr(lib, "types") <- new_type_table()
       class(lib) <- "zuffi_lib"
       return(lib)
     }
@@ -105,13 +109,26 @@ ffi_dlopen <- function(name, version = NULL, path = NULL,
 #' @rdname ffi_dlopen
 #' @export
 ffi_dlsym <- function(lib, symbol) {
-  .Call(zuffi_dlsym, lib_handle(lib), symbol)
+  .Call(zuffi_dlsym, lib_handle(lib), symbol, lib)
 }
 
 #' @rdname ffi_dlopen
 #' @export
 ffi_close <- function(lib) {
-  .Call(zuffi_dlclose, lib_handle(lib))
+  handle <- lib_handle(lib)
+  if (.Call(zuffi_lib_is_open, handle) && .Call(zuffi_lib_live, handle) > 0L) {
+    # a pointer nothing refers to is freed by its finaliser, not counted
+    gc(verbose = FALSE)
+    live <- .Call(zuffi_lib_live, handle)
+    if (live > 0L) {
+      zuffi_abort(sprintf(
+        "Cannot close `%s`: %d owned pointer%s still need%s its free function; ffi_free() %s first.",
+        basename(attr(lib, "path")), live, if (live == 1L) "" else "s",
+        if (live == 1L) "s" else "", if (live == 1L) "it" else "them"
+      ), "busy")
+    }
+  }
+  .Call(zuffi_dlclose, handle)
   invisible(lib)
 }
 
@@ -125,17 +142,6 @@ print.zuffi_lib <- function(x, ...) {
     paste(funs, collapse = ", "), "\n",
     sep = ""
   )
-  invisible(x)
-}
-
-#' @export
-format.zuffi_ptr <- function(x, ...) {
-  sprintf("<zuffi_ptr %s>", .Call(zuffi_ptr_address, x))
-}
-
-#' @export
-print.zuffi_ptr <- function(x, ...) {
-  cat(format(x), "\n", sep = "")
   invisible(x)
 }
 

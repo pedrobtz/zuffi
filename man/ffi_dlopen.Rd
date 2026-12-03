@@ -32,8 +32,8 @@ machine.}
 }
 \value{
 \code{ffi_dlopen()}: the handle, of class \code{zuffi_lib}.
-\code{ffi_dlsym()}: a \code{zuffi_ptr} to the symbol, which keeps the library
-reachable. \code{ffi_close()}: \code{lib}, invisibly.
+\code{ffi_dlsym()}: a borrowed \verb{void *} \link{zuffi_ptr} to the symbol, which
+keeps the library reachable. \code{ffi_close()}: \code{lib}, invisibly.
 }
 \description{
 \code{ffi_dlopen()} opens a shared library and returns its handle, an
@@ -69,7 +69,10 @@ the file that was opened and prints it.
 The garbage collector never unloads a library, because one with running
 threads or exit handlers can crash the process when unloaded; only
 \code{ffi_close()} does. After it, every function of the handle raises a
-\code{zuffi_closed_error}.
+\code{zuffi_closed_error}. \code{ffi_close()} refuses, with a \code{zuffi_busy_error},
+while a pointer whose free function is in the library is still owned
+(see \code{\link[=ffi_own]{ffi_own()}}): it collects garbage once first, so a pointer nothing
+refers to any more is freed rather than counted (design D11).
 }
 \examples{
 lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")

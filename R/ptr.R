@@ -317,7 +317,13 @@ fetch_elems <- function(x, e, i) {
 #' `ffi_own()` marks a borrowed pointer as owned, and `ffi_free()` frees a
 #' pointer now, for memory that should not wait for a collection.
 #' `ffi_free()` also releases a UniFFI object's handle now; using the object
-#' afterwards is a `zuffi_freed_error`.
+#' afterwards is a `zuffi_freed_error`. It frees a callback from
+#' [ffi_callback()] now too, which C must not call again.
+#'
+#' `ffi_cast()` to a function-pointer type, such as `"double (*)(double)"`,
+#' gives an R function that calls the function at that address: a function
+#' pointer a library returned, one from [ffi_dlsym()], or a callback. It
+#' keeps `ptr`, and refuses to call once `ptr` is freed.
 #'
 #' A pointer freed through zuffi, by `ffi_free()` or its finaliser, is
 #' cleared, and so is every pointer cast or derived from it: using one is a
@@ -339,7 +345,8 @@ fetch_elems <- function(x, e, i) {
 #'   converted to UTF-8; or `"raw"`, returned as a raw vector.
 #' @param free_fn A function of a library handle, declared with one pointer
 #'   argument, that frees what `ptr` points to.
-#' @return `ffi_cast()`: a borrowed `zuffi_ptr`. `ffi_string()`: a string,
+#' @return `ffi_cast()`: a borrowed `zuffi_ptr`, or for a function-pointer
+#'   type an R function. `ffi_string()`: a string,
 #'   or a raw vector. `ffi_own()`: `ptr`, invisibly. `ffi_free()`: `NULL`,
 #'   invisibly.
 #' @name zuffi_ptr
@@ -355,7 +362,16 @@ NULL
 #' @export
 ffi_cast <- function(ptr, type) {
   i <- ptr_info(ptr)
-  t <- type_info(i$lib, user_type(i$lib, type))
+  canon <- user_type(i$lib, type)
+  if (canon == "void *") {
+    # a pointer to a function reads as `void *`: its signature makes it
+    # callable
+    fn <- fn_type(i$lib, type)
+    if (is.null(fn$error)) {
+      return(callable(ptr, i$lib, fn))
+    }
+  }
+  t <- type_info(i$lib, canon)
   if (t$kind == "scalar" && t$text == "const char *") {
     t <- list(kind = "pointer", to = "char")
   }

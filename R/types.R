@@ -9,7 +9,8 @@
 # where `base` is a scalar name ("int", "unsigned long", "double", ...),
 # "void", "struct tag", "union tag", "enum tag", or the typedef name of an
 # anonymous struct, union or enum ("pt"). Typedefs are resolved, and a
-# pointer to a function or an array is "void *". Text a user gives
+# pointer to a function or an array is "void *" (a function pointer's
+# signature is read separately, by fn_type() in R/callback.R). Text a user gives
 # (ffi_new(), ffi_sizeof(), ffi_cast(), ffi_arg()) goes through the
 # parser first, by user_type().
 #
@@ -70,6 +71,12 @@ new_type_table <- function() {
   env$cdef <- NULL
   env$seq <- 0
   env
+}
+
+# The table type text is read against: the handle's, or with no handle
+# (a callback that belongs to no library) the global one.
+types_of <- function(lib) {
+  if (is.null(lib)) global_types() else lib_types(lib)
 }
 
 lib_types <- function(lib) {
@@ -136,7 +143,7 @@ canonical_parts <- function(lib, x) {
   p <- if (is.list(x)) x else parse_type(x)
   b <- p$base
   if (b == "void" || b %in% scalar_bases() || grepl("^(struct|union|enum) ", b) ||
-    exists(b, envir = lib_types(lib)$structs, inherits = FALSE)) {
+    exists(b, envir = types_of(lib)$structs, inherits = FALSE)) {
     return(p)
   }
   zuffi_abort(sprintf("Unknown C type `%s`.", b), "declare")
@@ -181,7 +188,7 @@ type_info <- function(lib, x) {
       size = table$size[[i]], align = table$align[[i]]))
   }
   # struct, union or enum
-  s <- get0(p$base, envir = lib_types(lib)$structs, inherits = FALSE)
+  s <- get0(p$base, envir = types_of(lib)$structs, inherits = FALSE)
   if (is.null(s)) {
     kind <- sub(" .*", "", p$base)
     if (kind == "enum") kind <- "scalar"

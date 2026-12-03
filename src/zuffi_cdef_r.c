@@ -233,6 +233,49 @@ SEXP zuffi_cdef_typename(SEXP xp, SEXP text) {
   return res;
 }
 
+static void fn_finalizer(SEXP xp) {
+  zc_fn *f = R_ExternalPtrAddr(xp);
+  if (f) {
+    zc_fn_free(f);
+    free(f);
+    R_ClearExternalPtr(xp);
+  }
+}
+
+static SEXP mk_utf8(const char *s) { return Rf_ScalarString(Rf_mkCharCE(s, CE_UTF8)); }
+
+/* A pointer-to-function type (zc_fntype()) as list(ret, args, variadic,
+   reason, text), or list(error, line, column). */
+SEXP zuffi_cdef_fntype(SEXP xp, SEXP text) {
+  zc_table *t = table_of(xp);
+  const char *s;
+  size_t n;
+  text_of(text, &s, &n);
+  SEXP hold = PROTECT(owner(fn_finalizer));
+  zc_fn *f = calloc(1, sizeof *f);
+  if (!f)
+    zuffi_abort("declare", "out of memory");
+  R_SetExternalPtrAddr(hold, f);
+  zc_error err;
+  if (zc_fntype(t, s, n, f, &err)) {
+    UNPROTECT(1);
+    return parse_error(&err);
+  }
+  const char *names[] = {"ret", "args", "variadic", "reason", "text", ""};
+  SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
+  SET_VECTOR_ELT(out, 0, mk_utf8(f->ret));
+  SEXP args = Rf_allocVector(STRSXP, f->nargs);
+  SET_VECTOR_ELT(out, 1, args);
+  for (int i = 0; i < f->nargs; i++)
+    SET_STRING_ELT(args, i, Rf_mkCharCE(f->args[i], CE_UTF8));
+  SET_VECTOR_ELT(out, 2, Rf_ScalarLogical(f->variadic));
+  if (f->reason)
+    SET_VECTOR_ELT(out, 3, mk_utf8(f->reason));
+  SET_VECTOR_ELT(out, 4, mk_utf8(f->text));
+  UNPROTECT(2);
+  return out;
+}
+
 /* The table printed as declarations (zc_print()). */
 SEXP zuffi_cdef_print(SEXP xp, SEXP verbose) {
   zc_table *t = table_of(xp);

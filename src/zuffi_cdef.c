@@ -3468,6 +3468,141 @@ int zc_typename(const zc_table *t, const char *text, size_t len, char **out, zc_
   return *out == NULL;
 }
 
+static const char *fn_node_reason(const zc_table *t, int fty, char *buf, size_t n);
+static void print_decl(const zc_table *t, sbuf *b, int ty, const char *inner, int verbose,
+                       int indent);
+
+void zc_fn_free(zc_fn *f) {
+  if (!f)
+    return;
+  free(f->ret);
+  for (int i = 0; f->args && i < f->nargs; i++)
+    free(f->args[i]);
+  free(f->args);
+  free(f->reason);
+  free(f->text);
+  memset(f, 0, sizeof *f);
+}
+
+static char *sb_take(sbuf *b, int *oom) {
+  if (b->oom) {
+    free(b->s);
+    *oom = 1;
+    return NULL;
+  }
+  char *s = b->s ? b->s : calloc(1, 1);
+  if (!s)
+    *oom = 1;
+  return s;
+}
+
+int zc_fntype(const zc_table *t, const char *text, size_t len, zc_fn *out, zc_error *err) {
+  memset(err, 0, sizeof *err);
+  memset(out, 0, sizeof *out);
+  zc_table *c = zc_clone(t);
+  zp *p = c ? calloc(1, sizeof(zp)) : NULL;
+  if (!p) {
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  p->t = c;
+  p->src = text;
+  p->len = len;
+  p->err = err;
+  p->no_define = 1;
+  if (setjmp(p->jb)) {
+    free(p->tok);
+    free(p->sfx);
+    free(p->lit.s);
+    free(p);
+    zc_free(c);
+    return 1;
+  }
+  lex(p);
+  if (cur(p)->kind == K_EOF)
+    fail(p, "a type name is empty");
+  int ty = type_name(p);
+  if (cur(p)->kind != K_EOF) {
+    char d[64];
+    describe(p, cur(p), d, sizeof d);
+    fail(p, "unexpected %s after a type name", d);
+  }
+  /* a pointer to a function, or a function type, through typedefs */
+  int r = resolve(c, ty, NULL);
+  int fty = -1;
+  if (c->nodes.v[r].kind == T_FUNC) {
+    fty = r;
+  } else if (c->nodes.v[r].kind == T_PTR) {
+    int to = resolve(c, c->nodes.v[r].ref, NULL);
+    if (c->nodes.v[to].kind == T_FUNC)
+      fty = to;
+  }
+  if (fty < 0)
+    fail(p, "it is not a pointer to a function");
+  const znode *k = &c->nodes.v[fty];
+  int oom = 0;
+  char why[512];
+  const char *bad = fn_node_reason(c, fty, why, sizeof why);
+  if (bad) {
+    size_t nb = strlen(bad) + 1;
+    out->reason = malloc(nb);
+    if (out->reason)
+      memcpy(out->reason, bad, nb);
+    else
+      oom = 1;
+  }
+  out->variadic = k->c;
+  out->nargs = (int)k->b;
+  out->args = calloc((size_t)(k->b ? k->b : 1), sizeof(char *));
+  if (!out->args)
+    oom = 1;
+  sbuf b = {0};
+  rtext(c, k->ref, &b);
+  out->ret = sb_take(&b, &oom);
+  int i = 0;
+  for (int pi = (int)k->a; !oom && pi >= 0 && i < (int)k->b; pi = c->params.v[pi].next, i++) {
+    sbuf a = {0};
+    rtext(c, c->params.v[pi].type, &a);
+    out->args[i] = sb_take(&a, &oom);
+  }
+  /* The signature in the canonical names, without parameter names: the
+     text a callback and its pointer are tagged with. */
+  sbuf s = {0};
+  if (!oom) {
+    size_t rl = strlen(out->ret);
+    sb_puts(&s, out->ret);
+    sb_puts(&s, rl && out->ret[rl - 1] == '*' ? "(*)(" : " (*)(");
+    for (i = 0; i < out->nargs; i++) {
+      if (i)
+        sb_puts(&s, ", ");
+      sb_puts(&s, out->args[i]);
+    }
+    if (out->variadic)
+      sb_puts(&s, out->nargs ? ", ..." : "...");
+    else if (!out->nargs)
+      sb_puts(&s, "void");
+    sb_puts(&s, ")");
+    if (s.oom)
+      oom = 1;
+  }
+  if (!oom)
+    out->text = sb_take(&s, &oom);
+  else
+    free(s.s);
+  free(p->tok);
+  free(p->sfx);
+  free(p->lit.s);
+  free(p);
+  zc_free(c);
+  if (oom) {
+    zc_fn_free(out);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  return 0;
+}
+
 /* ---------------------------------------------------------------------- */
 /* Printing C */
 
@@ -3816,13 +3951,9 @@ char *zc_print(const zc_table *t, int verbose) {
 /* ---------------------------------------------------------------------- */
 /* Why a function cannot be called (D12) */
 
-static const char *func_reason(const zc_table *t, const zfunc *f, char *buf, size_t n) {
-  if (f->has_body) {
-    snprintf(buf, n, "its body was skipped: ffi_cdef() calls only what the library exports, "
-                     "and does not compile function bodies");
-    return buf;
-  }
-  const znode *k = &t->nodes.v[f->type];
+/* Why a function type (a T_FUNC node) cannot be called or called back. */
+static const char *fn_node_reason(const zc_table *t, int fty, char *buf, size_t n) {
+  const znode *k = &t->nodes.v[fty];
   char why[400];
   if ((int)k->b > 255) {
     snprintf(buf, n, "a function may have at most 255 arguments, and this has %d", (int)k->b);
@@ -3849,6 +3980,15 @@ static const char *func_reason(const zc_table *t, const zfunc *f, char *buf, siz
     }
   }
   return NULL;
+}
+
+static const char *func_reason(const zc_table *t, const zfunc *f, char *buf, size_t n) {
+  if (f->has_body) {
+    snprintf(buf, n, "its body was skipped: ffi_cdef() calls only what the library exports, "
+                     "and does not compile function bodies");
+    return buf;
+  }
+  return fn_node_reason(t, f->type, buf, n);
 }
 
 /* ---------------------------------------------------------------------- */

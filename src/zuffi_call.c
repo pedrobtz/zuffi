@@ -18,6 +18,9 @@
      [9] the name of the library function that frees the result
          (ffi_owned()), or NULL
      [10] per argument and then the result, the C type's name
+     [11] for a function pointer made callable with ffi_cast(), the
+          zuffi_ptr it came from (keeps it reachable, and is checked at each
+          call); NULL for a library symbol
    Raw vectors, not malloc'd memory, so there is no finaliser to outlive the
    shared object; R never moves an object, so pointers into the raw vector
    stay valid for its life. A copy made by serialisation has a stale handle
@@ -745,21 +748,10 @@ SEXP zuffi_mem_to_r(const void *src, int code, R_xlen_t n, int zuint64, int as_r
 /* Declarations                                                            */
 
 #define ZUFFI_DECL_MAGIC 0x7a666669u /* "zffi" */
-#define DECL_LEN 11
+#define DECL_LEN 12
 enum { DECL_RAW, DECL_HANDLE, DECL_NAME, DECL_REASON, DECL_CACHE, DECL_ARGNAMES,
-       DECL_TAGS, DECL_FFITYPES, DECL_LIB, DECL_OWNER, DECL_TYPENAMES };
+       DECL_TAGS, DECL_FFITYPES, DECL_LIB, DECL_OWNER, DECL_TYPENAMES, DECL_TARGET };
 
-/* What crosses at one position (argument or result): enum zuffi_akind in
-   zuffi.h, from the R side's resolved type (R/types.R). */
-enum { D_NONE, D_CONST, D_IN, D_INOUT, D_OUT };
-typedef struct {
-  int kind;
-  int code;    /* AK_SCALAR: the type code; AK_PTR: the element's scalar
-                  code, or -1 when the pointee is not a scalar */
-  int dir;     /* AK_PTR: how an R vector is passed */
-  int elsize;  /* AK_PTR: the pointee's size (1 for void) */
-  double size; /* AK_STRUCT: sizeof */
-} zarg;
 
 typedef struct {
   unsigned magic;
@@ -961,6 +953,186 @@ static const char *layout_check(SEXP node, ffi_type *t, char *buf, size_t nbuf) 
 }
 #endif
 
+/* ---------------------------------------------------------------------- */
+/* Callback positions and values (zuffi_callback.c)                        */
+
+const char *zuffi_position(SEXP spec, int is_result, zarg *a, void **ffitype, SEXP keep,
+                           int keepi, char *buf, size_t n) {
+  *a = zarg_of(spec);
+  *ffitype = NULL;
+  SEXP r = VECTOR_ELT(spec, SP_REASON);
+  if (r != R_NilValue) {
+    snprintf(buf, n, "%s", Rf_translateCharUTF8(STRING_ELT(r, 0)));
+    return buf;
+  }
+#if ZUFFI_HAVE_LIBFFI
+  switch (a->kind) {
+  case AK_VOID:
+    if (!is_result)
+      return "`void` is not an argument type";
+    *ffitype = &ffi_type_void;
+    return NULL;
+  case AK_SCALAR: {
+    const char *u = unsupported(a->code, is_result);
+    if (u)
+      return u;
+    *ffitype = ffi_type_of(&zuffi_types[a->code]);
+    if (!*ffitype) {
+      snprintf(buf, n, "C `%s` cannot cross here", zuffi_types[a->code].name);
+      return buf;
+    }
+    return NULL;
+  }
+  case AK_PTR:
+    *ffitype = &ffi_type_pointer;
+    return NULL;
+  default: {
+    SEXP node = VECTOR_ELT(spec, SP_LAYOUT);
+    SEXP tr = Rf_allocVector(RAWSXP, (R_xlen_t)layout_bytes(node));
+    SET_VECTOR_ELT(keep, keepi, tr);
+    unsigned char *cur = RAW(tr);
+    ffi_type *ft = layout_build(node, &cur);
+    char why[400];
+    const char *bad = layout_check(node, ft, why, sizeof why);
+    if (bad) {
+      snprintf(buf, n, "it cannot be passed by value: %s", bad);
+      return buf;
+    }
+    *ffitype = ft;
+    return NULL;
+  }
+  }
+#else
+  (void)is_result;
+  (void)keep;
+  (void)keepi;
+  snprintf(buf, n, "zuffi was built without libffi: it has no target for this platform");
+  return buf;
+#endif
+}
+
+size_t zuffi_ret_bytes(const zarg *a) {
+  size_t reg = 8;
+#if ZUFFI_HAVE_LIBFFI
+  reg = sizeof(ffi_arg);
+#endif
+  switch (a->kind) {
+  case AK_VOID:
+    return 0;
+  case AK_STRUCT:
+    return (size_t)a->size;
+  case AK_PTR:
+    return sizeof(void *) > reg ? sizeof(void *) : reg;
+  default: {
+    size_t sz = (size_t)zuffi_types[a->code].size;
+    return sz > reg ? sz : reg;
+  }
+  }
+}
+
+SEXP zuffi_value_to_r(const void *src, const zarg *a, SEXP tag, SEXP lib, int zuint64,
+                      const zwhere *w) {
+  const char *t = tag == R_NilValue ? "void" : CHAR(STRING_ELT(tag, 0));
+  switch (a->kind) {
+  case AK_SCALAR:
+    return zuffi_mem_to_r(src, a->code, 1, zuint64, 0, w);
+  case AK_PTR: {
+    void *p;
+    memcpy(&p, src, sizeof p);
+    if (!p)
+      return R_NilValue;
+    return zuffi_make_ptr(p, t, lib, NA_REAL, R_NilValue);
+  }
+  case AK_STRUCT: {
+    void *addr;
+    SEXP raw = PROTECT(zuffi_alloc_raw((size_t)a->size, 16, &addr));
+    memcpy(addr, src, (size_t)a->size);
+    SEXP out = zuffi_make_r_owned(raw, addr, t, lib, a->size);
+    UNPROTECT(1);
+    return out;
+  }
+  default:
+    return R_NilValue;
+  }
+}
+
+#if ZUFFI_HAVE_LIBFFI
+static void check_tag(SEXP x, SEXP want_, const zwhere *w);
+static void to_c(SEXP x, const zuffi_type *t, zvalue *v, const zwhere *w);
+
+/* A scalar in a closure's result slot: libffi reads integers narrower than
+   a register as a whole ffi_arg, sign- or zero-extended. */
+static void write_ret(const zuffi_type *t, const zvalue *v, void *dst) {
+  if ((t->kind == ZK_INT || t->kind == ZK_WIDE || t->kind == ZK_BOOL) &&
+      (size_t)t->size < sizeof(ffi_arg)) {
+    if (t->kind == ZK_BOOL) {
+      ffi_arg r = v->b ? 1 : 0;
+      memcpy(dst, &r, sizeof r);
+    } else if (t->is_signed) {
+      ffi_sarg r = t->size == 1 ? v->i8 : t->size == 2 ? v->i16 : v->i32;
+      memcpy(dst, &r, sizeof r);
+    } else {
+      ffi_arg r = t->size == 1 ? v->u8 : t->size == 2 ? v->u16 : v->u32;
+      memcpy(dst, &r, sizeof r);
+    }
+    return;
+  }
+  memcpy(dst, v, (size_t)t->size);
+}
+#endif
+
+void zuffi_value_to_ret(SEXP x, const zarg *a, SEXP tag, void *dst, const zwhere *w) {
+#if ZUFFI_HAVE_LIBFFI
+  char wbuf[256];
+  switch (a->kind) {
+  case AK_VOID:
+    if (x != R_NilValue)
+      zuffi_abort("type", "%s is `void`: give NULL, not %s", WHERE(w), r_type(x));
+    return;
+  case AK_SCALAR: {
+    const zuffi_type *t = &zuffi_types[a->code];
+    zvalue v;
+    memset(&v, 0, sizeof v);
+    to_c(x, t, &v, w);
+    write_ret(t, &v, dst);
+    return;
+  }
+  case AK_PTR: {
+    void *p = NULL;
+    if (x != R_NilValue) {
+      if (!zuffi_is_ptr(x))
+        zuffi_abort("type", "%s must be a zuffi_ptr or NULL, not %s", WHERE(w), r_type(x));
+      check_tag(x, tag, w);
+      p = zuffi_ptr_get(x, w);
+    }
+    memcpy(dst, &p, sizeof p);
+    return;
+  }
+  default: {
+    const char *want = CHAR(STRING_ELT(tag, 0));
+    if (!zuffi_is_ptr(x))
+      zuffi_abort("type", "%s must be a zuffi_ptr to `%s` or a named list, not %s", WHERE(w),
+                  want, r_type(x));
+    if (strcmp(zuffi_ptr_tagname(x), want) != 0)
+      zuffi_abort("type", "%s is a pointer to `%s`, not to `%s`", WHERE(w),
+                  zuffi_ptr_tagname(x), want);
+    double have = zuffi_ptr_bytes(x);
+    if (!ISNAN(have) && have < a->size)
+      zuffi_abort("bounds", "%s points to %.0f bytes, and `%s` needs %.0f", WHERE(w), have,
+                  want, a->size);
+    memcpy(dst, zuffi_ptr_get(x, w), (size_t)a->size);
+    return;
+  }
+  }
+#else
+  (void)x;
+  (void)a;
+  (void)tag;
+  (void)dst;
+  (void)w;
+#endif
+}
+
 /* The unexported declaration entry (roadmap Stages 2 and 3): a function's
    name; one spec per argument and then the result (spec_of() in
    R/declare.R, the form Stage 4's parser produces through ffi_declare());
@@ -969,14 +1141,21 @@ static const char *layout_check(SEXP node, ffi_type *t, char *buf, size_t nbuf) 
    declaration succeeds even when the function cannot be called, and
    records why (D12). */
 SEXP zuffi_declare(SEXP lib, SEXP name_, SEXP specs, SEXP typenames, SEXP argnames,
-                   SEXP variadic_, SEXP errno_, SEXP zuint_, SEXP libenv, SEXP owner) {
-  void *handle = zuffi_lib_handle(lib);
-  if (!handle)
+                   SEXP variadic_, SEXP errno_, SEXP zuint_, SEXP libenv, SEXP owner,
+                   SEXP target) {
+  /* A function pointer (ffi_cast()) needs no library: its address is the
+     pointer's, and a callback's pointer may belong to none. */
+  int has_target = target != R_NilValue;
+  if (has_target && !zuffi_is_ptr(target))
+    zuffi_abort("type", "malformed declaration");
+  void *handle = lib == R_NilValue && has_target ? NULL : zuffi_lib_handle(lib);
+  if (!handle && !has_target)
     zuffi_abort("closed", "the library is closed");
   if (TYPEOF(name_) != STRSXP || XLENGTH(name_) != 1 || TYPEOF(specs) != VECSXP ||
       XLENGTH(specs) < 1 || TYPEOF(typenames) != STRSXP ||
       XLENGTH(typenames) != XLENGTH(specs) || TYPEOF(argnames) != STRSXP ||
-      XLENGTH(argnames) != XLENGTH(specs) - 1 || TYPEOF(libenv) != ENVSXP ||
+      XLENGTH(argnames) != XLENGTH(specs) - 1 ||
+      (TYPEOF(libenv) != ENVSXP && !(has_target && libenv == R_NilValue)) ||
       (owner != R_NilValue && (TYPEOF(owner) != STRSXP || XLENGTH(owner) != 1)))
     zuffi_abort("type", "malformed declaration");
   if (XLENGTH(specs) - 1 > 255)
@@ -1025,7 +1204,12 @@ SEXP zuffi_declare(SEXP lib, SEXP name_, SEXP specs, SEXP typenames, SEXP argnam
   }
   if (!reason && p->variadic && nfixed == 0)
     reason = "a variadic function needs at least one named argument";
-  p->fn = (void (*)(void))zuffi_symbol(handle, name);
+  if (has_target) {
+    zwhere tw = {NULL, 0, "the function pointer"};
+    p->fn = (void (*)(void))zuffi_ptr_get(target, &tw);
+  } else {
+    p->fn = (void (*)(void))zuffi_symbol(handle, name);
+  }
   if (!reason && !p->fn) {
     snprintf(buf, sizeof buf, "the library has no symbol `%s`", name);
     reason = buf;
@@ -1090,6 +1274,7 @@ SEXP zuffi_declare(SEXP lib, SEXP name_, SEXP specs, SEXP typenames, SEXP argnam
   SET_VECTOR_ELT(out, DECL_LIB, libenv);
   SET_VECTOR_ELT(out, DECL_OWNER, owner);
   SET_VECTOR_ELT(out, DECL_TYPENAMES, typenames);
+  SET_VECTOR_ELT(out, DECL_TARGET, target);
   UNPROTECT(4);
   return out;
 }
@@ -1201,9 +1386,16 @@ static void check_callable(SEXP d, decl *p, const char *fun) {
                                                                           : "unsupported";
     zuffi_abort(cls, "`%s()` cannot be called: %s", fun, r);
   }
+  SEXP target = VECTOR_ELT(d, DECL_TARGET);
+  if (target != R_NilValue) {
+    /* the pointer it came from: freed, or restored from a saved session */
+    zwhere w = {NULL, 0, "the function pointer"};
+    p->fn = (void (*)(void))zuffi_ptr_get(target, &w);
+    if (VECTOR_ELT(d, DECL_HANDLE) == R_NilValue)
+      return;
+  }
   if (!zuffi_lib_handle(VECTOR_ELT(d, DECL_HANDLE)))
     zuffi_abort("closed", "`%s()` cannot be called: its library is closed", fun);
-  (void)p;
 }
 
 static const char *fun_name(SEXP d);
@@ -1279,6 +1471,11 @@ typedef struct {
   R_xlen_t n;
   SEXP given; /* a zuffi_ptr given for an inout buffer, returned as is */
 } zout;
+
+static const char *rtag_of(SEXP tags, int i) {
+  SEXP t = VECTOR_ELT(tags, i);
+  return t == R_NilValue ? "void" : CHAR(STRING_ELT(t, 0));
+}
 
 static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed, SEXP var,
                     const char *fun) {
@@ -1456,6 +1653,11 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
     rraw = zuffi_alloc_raw((size_t)p->ret.size + 16, 16, &rvalue);
   }
   PROTECT(rraw);
+  /* A frame for callbacks that run during the call (§4.5, D13): one that
+     R jumps out of returns its default to the library, and the jump is
+     continued here, once the library's frames have returned. */
+  zuffi_frame frame;
+  zuffi_frame_enter(&frame);
   if (p->capture_errno) {
 #if defined(_WIN32)
     SetLastError(0);
@@ -1468,6 +1670,21 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
 #if defined(_WIN32)
     saved_last_error = (double)GetLastError();
 #endif
+  }
+  int failed = zuffi_frame_leave(&frame);
+  if (failed) {
+    /* An owned result still gets its owner, so its finaliser frees it; the
+       call's other temporaries are R's and go with the jump. */
+    if (p->ret.kind == AK_PTR && freedecl != R_NilValue && rv.p) {
+      SEXP res = PROTECT(zuffi_make_ptr(rv.p, rtag_of(tags, p->nfixed), VECTOR_ELT(d, DECL_LIB),
+                                        NA_REAL, R_NilValue));
+      zuffi_ptr_own_with(res, freedecl);
+      UNPROTECT(1);
+    }
+    if (failed == 1)
+      zuffi_frame_continue(&frame);
+    zuffi_abort("callback", "`%s()`: a callback could not run R code here, and returned its "
+                "default", fun);
   }
 
   /* The result first, owned before anything else can fail (§4.4). */
@@ -1541,6 +1758,7 @@ static const char *fun_name(SEXP d) {
 }
 
 SEXP zuffi_call(SEXP d, SEXP args) {
+  zuffi_thread_check();
   decl *p = decl_of(d);
   const char *fun = fun_name(d);
   check_callable(d, p, fun);
@@ -1558,6 +1776,7 @@ SEXP zuffi_call(SEXP d, SEXP args) {
 /* A variadic call: `var` is a list of ffi_arg() values, list(value, type
    code). The cif for this tuple of types is prepared once and cached. */
 SEXP zuffi_call_var(SEXP d, SEXP fixed, SEXP var) {
+  zuffi_thread_check();
   decl *p = decl_of(d);
   const char *fun = fun_name(d);
   check_callable(d, p, fun);

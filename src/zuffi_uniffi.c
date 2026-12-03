@@ -1189,6 +1189,7 @@ static void signal_error(SEXP rt, SEXP errnode, SEXP value, const char *fun) {
 static void plan_fail(void) { zuffi_abort("type", "not a UniFFI function plan"); }
 
 SEXP zuffi_uniffi_call(SEXP plan, SEXP args, SEXP self) {
+  zuffi_thread_check();
   if (TYPEOF(plan) != VECSXP || XLENGTH(plan) != P_N)
     plan_fail();
   SEXP decl = VECTOR_ELT(plan, P_DECL), argnodes = VECTOR_ELT(plan, P_ARGS);

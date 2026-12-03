@@ -32,7 +32,8 @@ converted to UTF-8; or \code{"raw"}, returned as a raw vector.}
 argument, that frees what \code{ptr} points to.}
 }
 \value{
-\code{ffi_cast()}: a borrowed \code{zuffi_ptr}. \code{ffi_string()}: a string,
+\code{ffi_cast()}: a borrowed \code{zuffi_ptr}, or for a function-pointer
+type an R function. \code{ffi_string()}: a string,
 or a raw vector. \code{ffi_own()}: \code{ptr}, invisibly. \code{ffi_free()}: \code{NULL},
 invisibly.
 }
@@ -57,7 +58,13 @@ any. \code{ffi_string()} copies the bytes at a pointer into an R string.
 \code{ffi_own()} marks a borrowed pointer as owned, and \code{ffi_free()} frees a
 pointer now, for memory that should not wait for a collection.
 \code{ffi_free()} also releases a UniFFI object's handle now; using the object
-afterwards is a \code{zuffi_freed_error}.
+afterwards is a \code{zuffi_freed_error}. It frees a callback from
+\code{\link[=ffi_callback]{ffi_callback()}} now too, which C must not call again.
+
+\code{ffi_cast()} to a function-pointer type, such as \code{"double (*)(double)"},
+gives an R function that calls the function at that address: a function
+pointer a library returned, one from \code{\link[=ffi_dlsym]{ffi_dlsym()}}, or a callback. It
+keeps \code{ptr}, and refuses to call once \code{ptr} is freed.
 
 A pointer freed through zuffi, by \code{ffi_free()} or its finaliser, is
 cleared, and so is every pointer cast or derived from it: using one is a

@@ -26,7 +26,7 @@ SEXP zuffi_ptr_bytes_at(SEXP, SEXP);
 SEXP zuffi_bytes_string(SEXP, SEXP);
 SEXP zuffi_live_finalisers(void);
 SEXP zuffi_type_table(void);
-SEXP zuffi_declare(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_declare(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP zuffi_decl_reason(SEXP);
 SEXP zuffi_call(SEXP, SEXP);
 SEXP zuffi_call_var(SEXP, SEXP, SEXP);
@@ -37,6 +37,11 @@ SEXP zuffi_has_target(void);
 SEXP zuffi_cdef_new(void);
 SEXP zuffi_cdef_parse(SEXP, SEXP);
 SEXP zuffi_cdef_typename(SEXP, SEXP);
+SEXP zuffi_cdef_fntype(SEXP, SEXP);
+SEXP zuffi_callback_new(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+SEXP zuffi_callback_tie(SEXP, SEXP);
+SEXP zuffi_callback_info(SEXP);
+SEXP zuffi_closures_ok(void);
 SEXP zuffi_cdef_print(SEXP, SEXP);
 SEXP zuffi_decl_signature(SEXP);
 SEXP zuffi_uniffi_call(SEXP, SEXP, SEXP);
@@ -58,6 +63,7 @@ SEXP zuffi_test_fill(SEXP, SEXP);
 SEXP zuffi_test_structs(SEXP, SEXP);
 SEXP zuffi_test_abi(SEXP);
 SEXP zuffi_test_abi_ret(SEXP, SEXP, SEXP);
+SEXP zuffi_test_closure_fail(SEXP);
 
 #define CALL(name, n) {#name, (DL_FUNC)&name, n}
 static const R_CallMethodDef calls[] = {
@@ -82,7 +88,7 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_bytes_string, 2),
     CALL(zuffi_live_finalisers, 0),
     CALL(zuffi_type_table, 0),
-    CALL(zuffi_declare, 10),
+    CALL(zuffi_declare, 11),
     CALL(zuffi_decl_reason, 1),
     CALL(zuffi_call, 2),
     CALL(zuffi_call_var, 3),
@@ -93,6 +99,11 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_cdef_new, 0),
     CALL(zuffi_cdef_parse, 2),
     CALL(zuffi_cdef_typename, 2),
+    CALL(zuffi_cdef_fntype, 2),
+    CALL(zuffi_callback_new, 8),
+    CALL(zuffi_callback_tie, 2),
+    CALL(zuffi_callback_info, 1),
+    CALL(zuffi_closures_ok, 0),
     CALL(zuffi_cdef_print, 2),
     CALL(zuffi_decl_signature, 1),
     CALL(zuffi_uniffi_call, 3),
@@ -113,6 +124,7 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_test_structs, 2),
     CALL(zuffi_test_abi, 1),
     CALL(zuffi_test_abi_ret, 3),
+    CALL(zuffi_test_closure_fail, 1),
     {NULL, NULL, 0}};
 #undef CALL
 
@@ -120,6 +132,7 @@ void attribute_visible R_init_zuffi(DllInfo *dll) {
   zuffi_lib_tag = Rf_install("zuffi_lib");
   zuffi_ptr_tag = Rf_install("zuffi_ptr");
   zuffi_uniffi_init();
+  zuffi_callback_init();
   R_registerRoutines(dll, NULL, calls, NULL, NULL);
   R_useDynamicSymbols(dll, FALSE);
   R_forceSymbols(dll, TRUE);

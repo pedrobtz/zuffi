@@ -35,8 +35,9 @@ RFC 0083. It outranks this file: `CLAUDE.md` orients, the design decides.
 Scaffolded 2026-12-02 with `create-pkg.sh`. The roadmap in
 [.agents/roadmap.md](.agents/roadmap.md) takes it to v0.1.0. Stage 0, the
 spike, passed (design D15); Stage 1 gave the package its identity, CI and
-assurance file. No functionality yet: the shared object holds only its
-registration entry, and libffi arrives in Stage 2.
+assurance file; Stage 2 (#4) vendored libffi and calls scalar C functions
+in a library opened with `ffi_dlopen()`, through an unexported
+`ffi_declare()` that Stage 4's parser will feed.
 
 ## Versions and dependents
 
@@ -52,6 +53,9 @@ The shared commands, plus:
 R CMD INSTALL . && Rscript tools/ci-run-tests.R   # the suite as CI runs it
 ZUFFI_TEST_SEED=<n> Rscript tools/ci-run-tests.R  # replay a shuffled order
 sh tools/ci/platform.sh <macos|windows|ubuntu>    # the per-OS checks
+tools/ci/libffi-tests.sh [--archive FILE]         # libffi's call programs
+tools/verify-vendor [--canary]                    # vendor tree = release + patches
+ZUFFI_NO_LIBFFI=1 R CMD INSTALL .                 # build as on a CPU without a target
 ```
 
 `tools/ci-run-tests.R` runs the installed package's tests in its
@@ -62,10 +66,29 @@ them green.
 
 ## Architecture
 
-To be written as stages land; see [.agents/design.md](.agents/design.md).
-`src/zuffi.c` holds `R_init_zuffi()`, which registers no routines yet
-and turns dynamic symbol lookup off (`@useDynLib`, `.registration =
-TRUE`).
+See [.agents/design.md](.agents/design.md); this grows as stages land.
+
+- `src/zuffi.c`: `R_init_zuffi()`, the only exported symbol, and the
+  `.Call` registrations.
+- `src/zuffi_call.c`: the type table, the exact conversions of design §6
+  (`to_c()`, `to_r()`), declarations and the call path. A declaration
+  is a list whose first element is a raw vector holding the `ffi_cif`
+  and argument types, so it needs no finaliser; variadic calls cache a
+  cif per argument-type key in an environment.
+- `src/zuffi_lib.c`: `dlopen()`/`LoadLibraryExW()` of one candidate,
+  `dlsym()`, close, and the path the loader actually opened. The name
+  lookup itself is R (`lookup_plan()` in `R/dlopen.R`), testable for
+  every OS on any OS.
+- `src/zuffi_info.c`: `zuffi_abort()` (classed errors via
+  `zuffi_abort_c()` in R) and `zuffi_libffi_abort()`.
+- `src/ffi/`: one wrapper per vendored libffi source, compiling it only
+  on its own target (`zuffi_target.h`).
+- `src/fixture/`: the test fixture, built into `zuffi_fixture.so`/`.dll`
+  (installed by `src/install.libs.R`) and also compiled, hidden, into
+  `zuffi.so`, where `src/zuffi_test.c`'s `.Call` oracles call it
+  directly.
+- `R/declare.R`: `ffi_declare(lib, name, ret, args, variadic, errno)`,
+  with canonical C type names, binds `lib$name`; `ffi_arg()`.
 
 ## Invariants that are easy to break
 
@@ -88,16 +111,18 @@ Fixed by the design before any code exists:
 
 ## Testing
 
-Conformance suite: none yet. Design §8 names the oracles (the `.Call`
-fixture, compiler-emitted layout tables, libffi's own call and closure
-programs, hand-written UniFFI byte strings). Helpers:
-`tests/testthat/helper-child.R` (`installed_lib()`, `run_child()`: a fresh
-`Rscript` on the installed package). `test-load.R` loads and unloads the
-package in a child. Runtime: seconds.
+Conformance suite: libffi's `libffi.call` programs
+(`tools/ci/libffi-tests.sh`, matched with `tools/ci/dg-output.R`). Design
+§8 names the other oracles. Helpers: `helper-child.R` (`installed_lib()`,
+`run_child()`); `helper-fixture.R` (`fixture_lib()`, `fx_declare()`,
+`expect_refused()`, which also checks the fixture was not called,
+`oracle_xor()`, `int_limits()`); `helper-symbols.R`. The helper is
+`fx_declare()`, not `declare()`: base R has a `declare()` primitive that
+masks a helper of that name. Runtime: about 30 seconds.
 
 [.agents/assurance.md](.agents/assurance.md) records how the package meets
-the shared `assurance` rules; nearly every row is a gap naming the stage
-issue that fills it.
+the shared `assurance` rules; rows not yet filled name the stage issue
+that fills them.
 
 ## Continuous integration
 
@@ -105,27 +130,37 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
 
 - `R-CMD-check.yaml`: `r-cmd-check.yml`, `profile: auto`, with the
   Windows R-devel row (full profile only).
-- `native-checks.yaml`: `valgrind`, `lto`, `rchk`, `analyzers`,
-  `cran-special`. `sanitizers` joins in Stage 2 (#4): its UBSan guard
-  fails on the registration entry alone, which has nothing to instrument.
+- `native-checks.yaml`: `sanitizers` (ASan too), `valgrind`, `lto`,
+  `rchk`, `analyzers` (skipping `src/vendor` and `src/ffi`),
+  `cran-special`.
 - `gctorture.yaml`: the wide step on pull requests under a 10-minute
   budget; step 20 daily (`43 9 * * *`) and on dispatch. Dispatch it
   before merging a change to `PROTECT`s, finalisers or handles.
-- `platforms.yaml`: `platforms.yml` running `tools/ci/platform.sh` once
-  per OS; no checks yet. Stage 2 adds libffi's call programs and the
-  symbol checks.
+- `platforms.yaml`: `platforms.yml` running `tools/ci/platform.sh` on
+  Linux x86-64 and aarch64, macOS and Windows: install, symbols, the
+  suite on the installed package, libffi's call programs, and on Linux
+  a `ZUFFI_NO_LIBFFI=1` build.
+- `vendor.yaml`: `vendor.yml` (`tools/verify-vendor`; a change under
+  `src/vendor/` must update `PROVENANCE` or a patch).
+  `vendor-upstream.yaml`: an issue when libffi releases (Saturday 09:43).
 - `assurance.yaml`: `assurance.yml`, `ungated-jobs: fail`.
 - `coverage.yaml`: `coverage.yml`, `native: true`, pinned to a commit.
 - `pkgdown.yaml` and `cran-release.yaml` (pinned to a commit).
 
 Weekly slot: Saturday 09:00 UTC (`R-CMD-check` :03, `native-checks` :13,
-`platforms` :23, `coverage` :33). Planned: `vendor.yaml` and
-`alloc-failure` (Stages 2 and 10), `fuzz.yaml` (Stage 4), `mutation`
-(Stage 10).
+`platforms` :23, `coverage` :33, `vendor-upstream` :43). Planned:
+`alloc-failure` and `mutation` (Stage 10), `fuzz.yaml` (Stage 4).
 
 ## Vendored native code
 
 libffi (MIT), 3.8.2 or later, x86-64 and aarch64 sources only, with
 per-target `ffi.h` and `fficonfig.h` generated by `tools/vendor.sh` and
-checked in; no `configure` script (design §4.8, D3). Not vendored yet:
-fill in the pinned version and local patches when it is.
+checked in; no `configure` script (design §4.8, D3). Pinned: 3.8.2,
+SHA-256 in `tools/vendor.sh` and `src/vendor/PROVENANCE`, files listed
+in `tools/libffi-files.txt`. Local patches (`tools/patches/`): 0001
+dlmalloc without null-pointer arithmetic, 0002 `tramp.c` without
+`void *` arithmetic (both `-pedantic` warnings, which CRAN reports). `abort()` is
+mapped to `zuffi_libffi_abort()` in `fficonfig.h`, for C and assembly.
+Update: change VERSION and SHA256 in `tools/vendor.sh`, run it, fix the
+patches, update `PROVENANCE`, run `tools/verify-vendor` and
+`tools/ci/libffi-tests.sh`.

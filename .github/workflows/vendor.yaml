@@ -1,0 +1,34 @@
+# The vendored libffi changes only through tools/vendor.sh: a pull request
+# that touches src/vendor/ must also update src/vendor/PROVENANCE or a patch
+# in tools/patches/, and tools/verify-vendor re-derives the tree from the
+# pinned release plus exactly those patches (native-code rule).
+on:
+  # No `push:`; see R-CMD-check.yaml.
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch:
+
+name: vendor
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  vendor:
+    # Decided without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:vendor'))
+    uses: pedrobtz/r-actions/.github/workflows/vendor.yml@v1
+    with:
+      vendor-dir: src/vendor
+      verify: tools/verify-vendor
+      must-update: |
+        src/vendor/PROVENANCE | tools/patches/

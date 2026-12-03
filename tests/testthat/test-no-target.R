@@ -1,0 +1,25 @@
+# Where libffi has no target (another CPU, or a build with
+# ZUFFI_NO_LIBFFI=1), the package still installs and loads; declarations
+# succeed and every call raises a zuffi_target_error (design §4.8, D12).
+# CI's Linux leg builds once with ZUFFI_NO_LIBFFI=1 and runs this file with
+# ZUFFI_EXPECT_NO_LIBFFI=1 (tools/ci/platform.sh).
+
+test_that("the libffi target is the one this machine should have", {
+  info <- zuffi_info()
+  expect_identical(info$target, expected_target())
+  expect_identical(is.na(info$libffi), is.na(expected_target()))
+  if (!is.na(info$libffi)) expect_identical(info$libffi, "3.8.2")
+})
+
+test_that("without a target, declarations work and calls are refused", {
+  skip_if_not(is.na(zuffi_info()$target), "libffi has a target here")
+  lib <- fixture_lib()
+  expect_error(fx_declare(lib, "fx_sum3", "int", c("int", "int", "int")), NA)
+  fx_declare(lib, "fx_format", "const char *", c(fmt = "const char *"), variadic = TRUE)
+  expect_error(lib$fx_sum3(1L, 2L, 3L), class = "zuffi_target_error")
+  expect_error(lib$fx_format("%d", ffi_arg(1L, "int")), class = "zuffi_target_error")
+  # the package itself still runs C: the direct-call oracle answers
+  expect_identical(.Call(zuffi_test_xor, "int", "1", "2"), "3")
+  p <- ffi_dlsym(lib, "fx_sum3")
+  expect_s3_class(p, "zuffi_ptr")
+})

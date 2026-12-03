@@ -1,0 +1,18 @@
+# Opens an issue when libffi releases a version newer than the one
+# tools/vendor.sh pins. Not on pull requests.
+on:
+  schedule:
+    - cron: "43 9 * * 6"
+  workflow_dispatch:
+
+name: vendor-upstream
+
+jobs:
+  upstream:
+    uses: pedrobtz/r-actions/.github/workflows/vendor-upstream.yml@v1
+    permissions:
+      contents: read
+      issues: write
+    with:
+      upstream-repo: libffi/libffi
+      current-version: sed -n 's/^VERSION=//p' tools/vendor.sh

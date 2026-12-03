@@ -23,15 +23,27 @@ concurrency:
   cancel-in-progress: true
 
 # `profile` goes to the workflows it changes: quick skips valgrind and
-# cran-special. lto, rchk and analyzers take minutes either way and run on
-# every pull request. gctorture has its own caller, gctorture.yaml, with
-# step 20 on a daily schedule.
+# cran-special, and runs ASan in fewer containers. lto, rchk and analyzers
+# take minutes either way and run on every pull request. gctorture has its
+# own caller, gctorture.yaml, with step 20 on a daily schedule.
 #
-# No `sanitizers` yet: its UBSan job checks that the installed object
-# references `__ubsan` symbols, and the registration entry alone gives the
-# compiler nothing to instrument. It joins with libffi in Stage 2 (#4;
-# roadmap, Stage 1).
+# The analyzers skip the vendored libffi and the src/ffi/ wrappers that
+# #include it: upstream's findings are not ours to fix, and the wrappers
+# would report them under the vendored paths anyway.
 jobs:
+  sanitizers:
+    # Decided without a runner (ci.md, Labels); the gate inside repeats it.
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:sanitizers'))
+    uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
+    with:
+      asan: true
+      profile: auto
+
   valgrind:
     # Decided without a runner (ci.md, Labels); the gate inside repeats it.
     if: >-
@@ -43,6 +55,7 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
     with:
       profile: auto
+      suppressions: tools/valgrind.supp
 
   lto:
     # Decided without a runner (ci.md, Labels); the gate inside repeats it.
@@ -73,6 +86,10 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:analyzers'))
     uses: pedrobtz/r-actions/.github/workflows/analyzers.yml@v1
+    with:
+      skip: |
+        src/vendor
+        src/ffi
 
   cran-special:
     # Decided without a runner (ci.md, Labels); the gate inside repeats it.

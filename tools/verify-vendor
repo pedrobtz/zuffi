@@ -1,0 +1,103 @@
+#!/bin/sh
+# Verify that src/vendor/ is the pinned libffi archive plus exactly the patch
+# series in tools/patches/, byte for byte, and that src/vendor/libffi-config/
+# is what tools/vendor.sh generates from it (native-code rules; design §4.8).
+# Exits non-zero on any difference. Run from the package root.
+#
+#   tools/verify-vendor            the gate
+#   tools/verify-vendor --canary   the gate's canary: re-derive the tree with
+#                                  the first patch left out and require
+#                                  verification to FAIL
+set -eu
+
+CANARY=0
+[ "${1:-}" = "--canary" ] && CANARY=1
+
+PROV=src/vendor/PROVENANCE
+[ -f "$PROV" ] || { echo "missing $PROV" >&2; exit 1; }
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+FAILURES="$WORK/failures"
+: > "$FAILURES"
+fail() { echo "FAIL: $*" >> "$FAILURES"; }
+
+# PROVENANCE, tools/vendor.sh and tools/patches/ must agree.
+prov_version=$(awk '/^  Version:/ {print $2}' "$PROV")
+prov_sha=$(awk '/^  SHA-256:/ {print $2}' "$PROV")
+prov_url=$(awk '/^  Archive:/ {print $2}' "$PROV")
+sh_version=$(sed -n 's/^VERSION=//p' tools/vendor.sh)
+sh_sha=$(sed -n 's/^SHA256=//p' tools/vendor.sh)
+[ "$prov_version" = "$sh_version" ] ||
+  fail "PROVENANCE says version $prov_version, tools/vendor.sh $sh_version"
+[ "$prov_sha" = "$sh_sha" ] ||
+  fail "PROVENANCE and tools/vendor.sh record different SHA-256 digests"
+case "$prov_url" in
+  */v$sh_version/libffi-$sh_version.tar.gz) ;;
+  *) fail "PROVENANCE's archive URL is not version $sh_version's" ;;
+esac
+awk '/^  Local patches:/ {on = 1; next} on && /^ +[^ ]+\.patch$/ {print $1; next} on {exit}' \
+  "$PROV" > "$WORK/listed"
+ls tools/patches/*.patch 2>/dev/null | xargs -n1 basename > "$WORK/present" || true
+cmp -s "$WORK/listed" "$WORK/present" ||
+  fail "tools/patches/ does not match the patch list in $PROV"
+
+echo "==> pinned libffi $sh_version"
+leave=""
+if [ "$CANARY" -eq 1 ]; then
+  leave=$(head -1 "$WORK/present")
+  echo "==> canary: leaving out $leave"
+fi
+mkdir "$WORK/tree"
+if [ -n "$leave" ]; then
+  tools/vendor.sh --into "$WORK/tree" --leave-out "$leave" > /dev/null
+else
+  tools/vendor.sh --into "$WORK/tree" > /dev/null
+fi
+echo "==> re-derived from the archive and the patches"
+
+# Every file must match, and nothing may be present that the derivation did
+# not produce. Build artefacts are ignored: R builds in place.
+count=0
+for dir in libffi libffi-config; do
+  (cd "$WORK/tree/src/vendor/$dir" && find . -type f | sort) > "$WORK/want-$dir"
+  if [ -d "src/vendor/$dir" ]; then
+    (cd "src/vendor/$dir" && find . -type f ! -name '*.o' ! -name '*.so' \
+      ! -name '*.dll' ! -name '*.dylib' ! -name '*.a' | sort) > "$WORK/have-$dir"
+  else
+    : > "$WORK/have-$dir"
+  fi
+  comm -13 "$WORK/want-$dir" "$WORK/have-$dir" | while read -r f; do
+    echo "FAIL: src/vendor/$dir/${f#./} is not produced by tools/vendor.sh"
+  done >> "$FAILURES"
+  while read -r f; do
+    rel=${f#./}
+    if [ ! -f "src/vendor/$dir/$rel" ]; then
+      fail "src/vendor/$dir/$rel is missing"
+    elif ! cmp -s "$WORK/tree/src/vendor/$dir/$rel" "src/vendor/$dir/$rel"; then
+      fail "src/vendor/$dir/$rel differs from upstream plus patches"
+    fi
+    count=$((count + 1))
+  done < "$WORK/want-$dir"
+done
+
+# The package reports the vendored version through zuffi_info(), from the
+# generated ffi.h; it must name the version pinned here.
+grep -q "ffi_get_version" src/zuffi_info.c ||
+  fail "src/zuffi_info.c no longer reports ffi_get_version()"
+
+if [ "$CANARY" -eq 1 ]; then
+  if [ -s "$FAILURES" ]; then
+    echo "==> canary OK: verification failed with a patch left out"
+    exit 0
+  fi
+  echo "CANARY FAILED: verification passed with a patch left out" >&2
+  exit 1
+fi
+
+if [ -s "$FAILURES" ]; then
+  cat "$FAILURES" >&2
+  echo "==> vendor tree FAILED verification" >&2
+  exit 1
+fi
+echo "==> vendor tree verified ($count files, libffi $sh_version plus $(wc -l < "$WORK/present" | tr -d ' ') patches)"

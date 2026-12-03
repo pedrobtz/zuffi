@@ -1,0 +1,3 @@
+LIBRARY zuffi.dll
+EXPORTS
+ R_init_zuffi

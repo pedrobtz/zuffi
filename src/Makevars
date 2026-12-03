@@ -1,0 +1,47 @@
+# libffi is built from checked-in configuration headers with explicit rules
+# and no configure step (design §4.8, D3). The files under ffi/ compile each
+# vendored source on its own target only (src/vendor/libffi-config/
+# zuffi_target.h decides), so one OBJECTS list serves every platform, and on
+# a CPU libffi has no target here the package installs without it.
+# ZUFFI_NO_LIBFFI=1 in the environment builds that way anywhere
+# (tests/testthat/test-no-target.R; tools/ci/platform.sh on Linux).
+#
+# R has no suffix rule for .S, hence the rules below; the .S wrappers sit in
+# ffi/ because R CMD check warns about .S files at the top of src/. They
+# get the preprocessor flags and PIC, not CFLAGS: -pedantic and -std are C
+# options, and gcc's preprocessor then rejects libffi's assembly macros.
+#
+# $(C_VISIBILITY) hides every symbol but R_init_zuffi, which is marked
+# visible.
+PKG_CPPFLAGS = -Ivendor/libffi-config -Ivendor/libffi/include $(ZUFFI_NO_LIBFFI:1=-DZUFFI_NO_LIBFFI)
+PKG_CFLAGS = $(C_VISIBILITY)
+
+LIBFFI = ffi/prep_cif.o ffi/types.o ffi/raw_api.o ffi/closures.o ffi/tramp.o \
+  ffi/ffi64.o ffi/ffiw64.o ffi/aarch64.o \
+  ffi/unix64.o ffi/win64.o ffi/sysv.o
+
+OBJECTS = zuffi.o zuffi_info.o zuffi_lib.o zuffi_call.o zuffi_test.o $(LIBFFI)
+
+# The test fixture, a second shared object with no R in it (design §8),
+# installed beside zuffi's by install.libs.R. Its functions are exported
+# from it alone. Its name is spelt out: make expands a rule's targets as it
+# reads them, before Makeconf, which defines SHLIB_EXT, has been read.
+FIXTURE = zuffi_fixture.so
+
+# The first rule is make's default target: keep it the shared objects.
+all: $(SHLIB) $(FIXTURE)
+
+ffi/unix64.o: ffi/unix64.S
+	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c ffi/unix64.S -o $@
+ffi/win64.o: ffi/win64.S
+	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c ffi/win64.S -o $@
+ffi/sysv.o: ffi/sysv.S
+	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c ffi/sysv.S -o $@
+
+zuffi_test.o: fixture/zuffi_fixture.c fixture/zuffi_fixture.h
+
+fixture/zuffi_fixture.o: fixture/zuffi_fixture.c fixture/zuffi_fixture.h
+	$(CC) $(ALL_CPPFLAGS) -DZUFFI_FIXTURE_LIB $(CFLAGS) $(CPICFLAGS) -c fixture/zuffi_fixture.c -o $@
+
+$(FIXTURE): fixture/zuffi_fixture.o
+	$(SHLIB_LD) $(SHLIB_LDFLAGS) $(LDFLAGS) -o $@ fixture/zuffi_fixture.o

@@ -1,0 +1,15 @@
+tramp.c: no arithmetic on void *
+
+gcc and clang -pedantic: -Wpointer-arith.
+
+--- a/src/tramp.c	2026-12-02 11:48:11
++++ b/src/tramp.c	2026-12-02 11:48:11
+@@ -449,7 +449,7 @@
+       (void) munmap (addr, tramp_globals.map_size * 2);
+       return 0;
+     }
+-  table->parm_table = table->code_table + tramp_globals.map_size;
++  table->parm_table = (char *) table->code_table + tramp_globals.map_size;
+   return 1;
+ }
+ 

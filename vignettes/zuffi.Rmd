@@ -9,9 +9,10 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
-# Not evaluated: written from .agents/design.md before the API exists.
-# Switch eval on, and check the output, once the functions are in.
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+# Chunks whose functions do not exist yet carry eval = FALSE in their own
+# header, which R CMD check's tangled copy of this file also honours. Take
+# it off, and check the output, as each function arrives.
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ```{r setup}
@@ -24,7 +25,7 @@ signature as text and call it. This page uses the C maths library, which
 every system has.
 
 ```{r}
-lib <- ffi_dlopen("m") # "ucrtbase" on Windows
+lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
 lib
 ```
 
@@ -34,7 +35,7 @@ Declarations are C text, the same text you would read in a header, so
 you can paste them. Each declared function becomes an R function in the
 library handle.
 
-```{r}
+```{r, eval = FALSE}
 ffi_cdef(lib, "double cos(double);")
 lib$cos(0) # 1
 ffi_functions(lib)
@@ -46,7 +47,7 @@ A value that C cannot hold exactly is refused before the call, never
 rounded or wrapped. `NA` is an error wherever the C type has no `NA`,
 and 64-bit results come back as doubles only when they are exact.
 
-```{r}
+```{r, eval = FALSE}
 ffi_cdef(lib, "int abs(int); long labs(long);")
 lib$abs(-3L)
 lib$abs(NA_integer_) # error: int has no NA
@@ -58,7 +59,7 @@ lib$labs(1.5)        # error: not a whole number
 zuffi computes struct layouts for the host ABI, and memory it allocates
 is freed by R's garbage collector.
 
-```{r}
+```{r, eval = FALSE}
 ffi_cdef(lib, "typedef struct { int x, y; } pt;")
 p <- ffi_new(lib, "pt", x = 1L, y = 2L)
 p$x # 1L
@@ -72,7 +73,7 @@ A Rust crate annotated for UniFFI loads with the R bindings that
 `uniffi-bindgen-r` generated beside it when the crate was built, so R
 compiles nothing. Its objects, records and errors arrive as R values.
 
-```{r}
+```{r, eval = FALSE}
 re <- uniffi_load("libregex_ffi.so") # with regex_ffi.R beside it
 m <- re$Regex$new("[0-9]+")
 m$find_all("a1b22c333") # c("1", "22", "333")

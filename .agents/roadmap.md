@@ -18,7 +18,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | --- | --- | --- | --- | --- | --- |
 | 0 | [Spike](#stage-0--spike) | n/a | [#2](https://github.com/pedrobtz/zuffi/issues/2) | [#20](https://github.com/pedrobtz/zuffi/pull/20) | 2026-12-02 |
 | 1 | [Package identity](#stage-1--package-identity) | quick | [#3](https://github.com/pedrobtz/zuffi/issues/3) | [#21](https://github.com/pedrobtz/zuffi/pull/21) | 2026-12-02 |
-| 2 | [Vendored libffi and scalar calls](#stage-2--vendored-libffi-and-scalar-calls) | full | [#4](https://github.com/pedrobtz/zuffi/issues/4) | | |
+| 2 | [Vendored libffi and scalar calls](#stage-2--vendored-libffi-and-scalar-calls) | full | [#4](https://github.com/pedrobtz/zuffi/issues/4) | [#22](https://github.com/pedrobtz/zuffi/pull/22) | 2026-12-02 |
 | 3 | [Pointers, structs and ownership](#stage-3--pointers-structs-and-ownership) | full | [#5](https://github.com/pedrobtz/zuffi/issues/5) | | |
 | 4 | [Declaration parser](#stage-4--declaration-parser) | full | [#6](https://github.com/pedrobtz/zuffi/issues/6) | | |
 | 5 | [UniFFI runtime](#stage-5--uniffi-runtime) | full | [#7](https://github.com/pedrobtz/zuffi/issues/7) | | |
@@ -270,6 +270,10 @@ functions in a library it opened, exactly or with an error.
 - A full-profile run green on the pull request, and a dispatched
   step-20 gctorture run green on its last commit.
 - libffi's call programs pass on every leg.
+
+**Deviation (2026-12-02).** The fixture library installs to `fixture/` instead of `libs/`: R CMD check reads every object in `libs/` as an R package library and gives a NOTE that `zuffi_fixture` registers no routines, which a library with no R in it has no reason to do (`src/install.libs.R`).
+
+**CI (2026-12-02).** Merged on local checks during a GitHub Actions outage; the full set and step-20 gctorture run first in Stage 11 (Full CI).
 
 **Design.** [§4.1](design.md#41-the-call-path),
 [§4.6](design.md#46-errors-and-interrupts),

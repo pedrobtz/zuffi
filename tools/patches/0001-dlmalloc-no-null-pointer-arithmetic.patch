@@ -1,0 +1,17 @@
+TOP_FOOT_SIZE without arithmetic on a null pointer
+
+clang -pedantic: -Wgnu-null-pointer-arithmetic, 12 sites. chunk2mem(0) is
+(char *)0 + TWO_SIZE_T_SIZES, whose alignment offset is that of
+TWO_SIZE_T_SIZES itself.
+
+--- a/src/dlmalloc.c	2026-12-02 11:48:11
++++ b/src/dlmalloc.c	2026-12-02 11:48:11
+@@ -2873,7 +2873,7 @@
+   noncontiguous segments are added.
+ */
+ #define TOP_FOOT_SIZE\
+-  (align_offset(chunk2mem(0))+pad_request(sizeof(struct malloc_segment))+MIN_CHUNK_SIZE)
++  (align_offset(TWO_SIZE_T_SIZES)+pad_request(sizeof(struct malloc_segment))+MIN_CHUNK_SIZE)
+ 
+ 
+ /* -------------------------------  Hooks -------------------------------- */

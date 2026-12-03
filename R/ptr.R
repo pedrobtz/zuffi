@@ -316,6 +316,8 @@ fetch_elems <- function(x, e, i) {
 #' any. `ffi_string()` copies the bytes at a pointer into an R string.
 #' `ffi_own()` marks a borrowed pointer as owned, and `ffi_free()` frees a
 #' pointer now, for memory that should not wait for a collection.
+#' `ffi_free()` also releases a UniFFI object's handle now; using the object
+#' afterwards is a `zuffi_freed_error`.
 #'
 #' A pointer freed through zuffi, by `ffi_free()` or its finaliser, is
 #' cleared, and so is every pointer cast or derived from it: using one is a
@@ -328,7 +330,7 @@ fetch_elems <- function(x, e, i) {
 #' itself, a pointer the library keeps after the call, or reads past a size
 #' zuffi was never told. Those crash R as they would crash C.
 #'
-#' @param ptr A `zuffi_ptr`.
+#' @param ptr A `zuffi_ptr`; for `ffi_free()`, also a UniFFI object.
 #' @param type The pointer type to view it as, such as `"int *"`,
 #'   `"struct pt *"` or `"void *"`.
 #' @param n The number of bytes to read, or `NULL` to read up to the first
@@ -398,6 +400,10 @@ ffi_own <- function(ptr, free_fn) {
 #' @rdname zuffi_ptr
 #' @export
 ffi_free <- function(ptr) {
+  if (inherits(ptr, "uniffi_object")) {
+    .Call(zuffi_uniffi_free, ptr)
+    return(invisible(NULL))
+  }
   ptr_info(ptr)
   .Call(zuffi_ptr_free, ptr)
   invisible(NULL)

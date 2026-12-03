@@ -95,9 +95,16 @@ double zuffi_ptr_bytes(SEXP x);
 void zuffi_ptr_own_with(SEXP ptr, SEXP freedecl);
 /* An aligned block of `size` bytes inside a new raw vector, zeroed. */
 SEXP zuffi_alloc_raw(size_t size, size_t align, void **addr);
+/* Objects with a finaliser alive, which keep zuffi's shared object loaded
+   (R/zzz.R): owned pointers and UniFFI objects. */
+void zuffi_live_add(int delta);
 
 /* Declarations (zuffi_call.c). */
+enum zuffi_akind { AK_VOID, AK_SCALAR, AK_PTR, AK_STRUCT }; /* one position */
 void zuffi_call_free(SEXP decl, void *addr); /* no allocation, no error */
+int zuffi_decl_ok(SEXP decl);                /* likewise */
+void zuffi_decl_invoke(SEXP decl, void *rvalue, void **avalues); /* likewise */
+void zuffi_decl_require(SEXP decl);          /* raises why it cannot be called */
 const char *zuffi_free_fn_problem(SEXP decl);
 SEXP zuffi_free_fn_tag(SEXP decl);
 SEXP zuffi_decl_lib(SEXP decl);

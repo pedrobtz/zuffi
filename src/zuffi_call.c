@@ -749,9 +749,8 @@ SEXP zuffi_mem_to_r(const void *src, int code, R_xlen_t n, int zuint64, int as_r
 enum { DECL_RAW, DECL_HANDLE, DECL_NAME, DECL_REASON, DECL_CACHE, DECL_ARGNAMES,
        DECL_TAGS, DECL_FFITYPES, DECL_LIB, DECL_OWNER, DECL_TYPENAMES };
 
-/* What crosses at one position (argument or result), from the R side's
-   resolved type (R/types.R). */
-enum { AK_VOID, AK_SCALAR, AK_PTR, AK_STRUCT };
+/* What crosses at one position (argument or result): enum zuffi_akind in
+   zuffi.h, from the R side's resolved type (R/types.R). */
 enum { D_NONE, D_CONST, D_IN, D_INOUT, D_OUT };
 typedef struct {
   int kind;
@@ -1139,6 +1138,57 @@ void zuffi_call_free(SEXP d, void *addr) {
 #endif
 }
 
+/* For the UniFFI runtime (zuffi_uniffi.c), which converts its own values
+   and calls through a declaration's prepared cif. */
+
+/* 1 when the declaration can be called now: made in this session, with no
+   reason against it, its symbol found and its library open. No allocation
+   and no error: finalisers call it. */
+int zuffi_decl_ok(SEXP d) {
+  decl *p = decl_raw(d);
+  return p && p->fn && !p->variadic && VECTOR_ELT(d, DECL_REASON) == R_NilValue &&
+         zuffi_lib_handle(VECTOR_ELT(d, DECL_HANDLE)) != NULL;
+}
+
+/* The call itself, with argument pointers of the declared types. The caller
+   checked zuffi_decl_ok() and the signature. No allocation and no error. */
+void zuffi_decl_invoke(SEXP d, void *rvalue, void **avalues) {
+#if ZUFFI_HAVE_LIBFFI
+  decl *p = decl_raw(d);
+  ffi_call(&p->cif, p->fn, rvalue, avalues);
+#else
+  (void)d;
+  (void)rvalue;
+  (void)avalues;
+#endif
+}
+
+/* The positions of a declaration, for the UniFFI runtime's signature
+   check (R/uniffi.R): list(kind, code, size), one element per argument and
+   then the result, kinds as AK_*; NULL for a variadic function. */
+SEXP zuffi_decl_signature(SEXP d) {
+  decl *p = decl_of(d);
+  if (p->variadic)
+    return R_NilValue;
+  int n = p->nfixed + 1;
+  const char *names[] = {"kind", "code", "size", ""};
+  SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
+  SEXP kind = Rf_allocVector(INTSXP, n);
+  SET_VECTOR_ELT(out, 0, kind);
+  SEXP code = Rf_allocVector(INTSXP, n);
+  SET_VECTOR_ELT(out, 1, code);
+  SEXP size = Rf_allocVector(REALSXP, n);
+  SET_VECTOR_ELT(out, 2, size);
+  for (int i = 0; i < n; i++) {
+    const zarg *a = i < p->nfixed ? &p->args[i] : &p->ret;
+    INTEGER(kind)[i] = a->kind;
+    INTEGER(code)[i] = a->code;
+    REAL(size)[i] = a->size;
+  }
+  UNPROTECT(1);
+  return out;
+}
+
 /* ---------------------------------------------------------------------- */
 /* Calls                                                                   */
 
@@ -1154,6 +1204,13 @@ static void check_callable(SEXP d, decl *p, const char *fun) {
   if (!zuffi_lib_handle(VECTOR_ELT(d, DECL_HANDLE)))
     zuffi_abort("closed", "`%s()` cannot be called: its library is closed", fun);
   (void)p;
+}
+
+static const char *fun_name(SEXP d);
+
+void zuffi_decl_require(SEXP d) {
+  decl *p = decl_of(d);
+  check_callable(d, p, fun_name(d));
 }
 
 #if ZUFFI_HAVE_LIBFFI

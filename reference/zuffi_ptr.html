@@ -57,7 +57,7 @@ bytes behind it when zuffi knows it, and who frees it (design §4.4):</p>
 
 
 <dl><dt id="arg-ptr">ptr<a class="anchor" aria-label="anchor" href="#arg-ptr"></a></dt>
-<dd><p>A <code>zuffi_ptr</code>.</p></dd>
+<dd><p>A <code>zuffi_ptr</code>; for <code>ffi_free()</code>, also a UniFFI object.</p></dd>
 
 
 <dt id="arg-type">type<a class="anchor" aria-label="anchor" href="#arg-type"></a></dt>
@@ -100,7 +100,9 @@ return by value: R's collector frees it.</p></li>
 declarations check the type a pointer points to, and <code>void *</code> accepts
 any. <code>ffi_string()</code> copies the bytes at a pointer into an R string.
 <code>ffi_own()</code> marks a borrowed pointer as owned, and <code>ffi_free()</code> frees a
-pointer now, for memory that should not wait for a collection.</p>
+pointer now, for memory that should not wait for a collection.
+<code>ffi_free()</code> also releases a UniFFI object's handle now; using the object
+afterwards is a <code>zuffi_freed_error</code>.</p>
 <p>A pointer freed through zuffi, by <code>ffi_free()</code> or its finaliser, is
 cleared, and so is every pointer cast or derived from it: using one is a
 <code>zuffi_freed_error</code>. A finaliser does nothing in a forked child, such as

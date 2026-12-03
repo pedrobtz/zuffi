@@ -19,7 +19,7 @@ ffi_free(ptr)
 
 - ptr:
 
-  A `zuffi_ptr`.
+  A `zuffi_ptr`; for `ffi_free()`, also a UniFFI object.
 
 - type:
 
@@ -65,6 +65,8 @@ declarations check the type a pointer points to, and `void *` accepts
 any. `ffi_string()` copies the bytes at a pointer into an R string.
 `ffi_own()` marks a borrowed pointer as owned, and `ffi_free()` frees a
 pointer now, for memory that should not wait for a collection.
+`ffi_free()` also releases a UniFFI object's handle now; using the
+object afterwards is a `zuffi_freed_error`.
 
 A pointer freed through zuffi, by `ffi_free()` or its finaliser, is
 cleared, and so is every pointer cast or derived from it: using one is a

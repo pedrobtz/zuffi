@@ -13,7 +13,9 @@ zuffi_info()
 A list: `version`, zuffi's version; `libffi`, the vendored libffi's
 version; `target`, the libffi target it was built for. Both are `NA`
 where libffi has no target, and every call then raises a
-`zuffi_target_error` (design §4.8). Later versions add fields.
+`zuffi_target_error` (design §4.8); `uniffi`, the UniFFI contract
+versions the runtime reads (33, UniFFI 0.33; design D9). Later versions
+add fields.
 
 ## Examples
 
@@ -27,5 +29,8 @@ zuffi_info()
 #> 
 #> $target
 #> [1] "X86_64"
+#> 
+#> $uniffi
+#> [1] 33
 #> 
 ```

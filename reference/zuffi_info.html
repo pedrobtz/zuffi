@@ -48,7 +48,9 @@
     <p>A list: <code>version</code>, zuffi's version; <code>libffi</code>, the vendored
 libffi's version; <code>target</code>, the libffi target it was built for. Both
 are <code>NA</code> where libffi has no target, and every call then raises a
-<code>zuffi_target_error</code> (design §4.8). Later versions add fields.</p>
+<code>zuffi_target_error</code> (design §4.8); <code>uniffi</code>, the UniFFI contract
+versions the runtime reads (33, UniFFI 0.33; design D9). Later
+versions add fields.</p>
     </div>
 
     <div class="section level2">
@@ -62,6 +64,9 @@ are <code>NA</code> where libffi has no target, and every call then raises a
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $target</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "X86_64"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $uniffi</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 33</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 </code></pre></div>
     </div>

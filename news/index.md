@@ -73,6 +73,20 @@
   by name; enum arguments take an integer or an enumerator’s name.
 
 - [`zuffi_info()`](https://pedrobtz.github.io/zuffi/reference/zuffi_info.md)
-  reports the package and libffi versions and libffi’s target.
+  reports the package and libffi versions, libffi’s target and the
+  UniFFI contract version the runtime reads (33).
+
+- A runtime for Rust crates built with UniFFI 0.33: its C half lowers R
+  values into UniFFI’s wire format and lifts results out of it, exactly
+  or with a classed error, for scalars, strings, owned and borrowed
+  bytes, `Option`, `Vec`, `HashMap` with string keys, records, enums,
+  errors, custom types and objects. Rust errors arrive as conditions of
+  class `<crate>_<Error>` and `uniffi_error`, and panics as
+  `zuffi_panic_error`. A library whose contract version or checksums
+  differ from its bindings’ is refused at load. Objects hold their
+  handle whole, clone it for every call and free it once;
+  [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
+  frees one at once. The bindings that call this runtime are still
+  written by hand; `uniffi_load()` and the generator come next.
 
 - Initial CRAN submission.

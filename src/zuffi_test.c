@@ -11,6 +11,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#if !defined(_WIN32)
+#include <dlfcn.h>
+#endif
 
 #include "fixture/zuffi_fixture.c"
 
@@ -259,4 +262,27 @@ SEXP zuffi_test_closure_fail(SEXP flag) {
   int old = zuffi_closure_fail_flag;
   zuffi_closure_fail_flag = Rf_asLogical(flag) == TRUE;
   return Rf_ScalarLogical(old);
+}
+
+/* Whether the system loader has the library at `path` (UTF-8) loaded,
+   asked without loading it: the OS's view of a close (test-uniffi-load.R). */
+SEXP zuffi_test_mapped(SEXP path) {
+  const char *p = Rf_translateCharUTF8(STRING_ELT(path, 0));
+#if defined(_WIN32)
+  int n = MultiByteToWideChar(CP_UTF8, 0, p, -1, NULL, 0);
+  if (n <= 0)
+    Rf_error("not a UTF-8 path");
+  wchar_t *w = (wchar_t *)R_alloc((size_t)n, sizeof(wchar_t));
+  MultiByteToWideChar(CP_UTF8, 0, p, -1, w, n);
+  for (wchar_t *c = w; *c; c++)
+    if (*c == L'/')
+      *c = L'\\';
+  HMODULE h = NULL;
+  return Rf_ScalarLogical(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, w, &h) != 0);
+#else
+  void *h = dlopen(p, RTLD_LAZY | RTLD_NOLOAD);
+  if (h)
+    dlclose(h);
+  return Rf_ScalarLogical(h != NULL);
+#endif
 }

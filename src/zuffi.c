@@ -65,6 +65,7 @@ SEXP zuffi_test_structs(SEXP, SEXP);
 SEXP zuffi_test_abi(SEXP);
 SEXP zuffi_test_abi_ret(SEXP, SEXP, SEXP);
 SEXP zuffi_test_closure_fail(SEXP);
+SEXP zuffi_test_mapped(SEXP);
 
 #define CALL(name, n) {#name, (DL_FUNC)&name, n}
 static const R_CallMethodDef calls[] = {
@@ -127,6 +128,7 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_test_abi, 1),
     CALL(zuffi_test_abi_ret, 3),
     CALL(zuffi_test_closure_fail, 1),
+    CALL(zuffi_test_mapped, 1),
     {NULL, NULL, 0}};
 #undef CALL
 

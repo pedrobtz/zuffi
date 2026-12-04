@@ -476,6 +476,12 @@ impl Counter {
         *v
     }
 
+    /// Adds the UTF-8 byte length of `s`: a method with a string
+    /// argument, the benchmark's UniFFI row (design section 9).
+    pub fn add_len(&self, s: String) -> i64 {
+        self.increment(s.len() as i64)
+    }
+
     pub fn get(&self) -> i64 {
         *self.value.lock().unwrap()
     }

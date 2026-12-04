@@ -1405,13 +1405,18 @@ item names what its result is compared with.
 
 Measured by `tools/run-benchmarks`, recorded in
 [benchmarks.md](benchmarks.md). First measured 2026-12-04 (Stage 9):
-two rows missed, the `.Call` ratio (#38) and `ffi_include("sqlite3.h")`
-(#37); the targets stand until the maintainer decides otherwise.
+one row missed, `ffi_include("sqlite3.h")` (#37), to be fixed before
+0.1.0.
+
+*Decided 2026-12-04 (#38): the `.Call` row compares like with like.
+`lib$f` is an R function around a `.Call`, as a hand-written binding
+is, so the reference is `function(x) .Call(sym, x)`, not a bare
+`.Call`.*
 
 | Workload | Target |
 | --- | --- |
 | scalar call `double f(double)`, as `f <- lib$f; f(x)`, per call | under 1 µs |
-| the same against `.Call` to compiled C | within 3× |
+| the same against `function(x) .Call(sym, x)` to compiled C | within 3× |
 | `const double *` of 10⁶ elements | no copy; overhead as a scalar call |
 | `const int *` of 10⁶ elements | no copy; the `NA` scan recorded |
 | `ffi_include("sqlite3.h")`, first time | under 500 ms |

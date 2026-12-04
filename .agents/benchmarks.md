@@ -25,14 +25,13 @@ Machine: Intel(R) Core(TM) i5-8500B CPU @ 3.00GHz, macOS Sequoia 15.7.9
 | Workload | Target | Measured | Met | Note |
 | --- | --- | --- | --- | --- |
 | scalar call `double f(double)`, as `f <- lib$f; f(x)`, per call | under 1 µs | 0.95 µs | yes | empty loop 0.005 µs per iteration; a second run gave 0.895 µs |
-| the same against `.Call` to compiled C | within 3× | 5.4× (bare `.Call` 0.175 µs) | no: [#38](https://github.com/pedrobtz/zuffi/issues/38) | against an R wrapper `function(x) .Call(sym, x)`, 0.36 µs: 2.6× |
+| the same against `function(x) .Call(sym, x)` to compiled C | within 3× | 2.6× (the wrapper 0.36 µs) | yes | a bare `.Call`, 0.175 µs: 5.4× (design §9, #38) |
 | `const double *` of 10⁶ elements | no copy; overhead as a scalar call | 1.55 µs; no copy | yes | the same call on one element: 1.15 µs; `.Call`: 0.25 µs |
 | `const int *` of 10⁶ elements | no copy; the `NA` scan recorded | 490 µs; no copy | yes | one element: 1.15 µs; the `NA` scan costs 489 µs per call, 0.49 ns per element |
 | `ffi_include("sqlite3.h")`, first time | under 500 ms | 642 ms | no: [#37](https://github.com/pedrobtz/zuffi/issues/37) | fresh R process, 300 functions declared; with the compiler already known 525 ms; a second call in the session (preprocessor output cached) 374 ms |
 | a UniFFI method call with a string argument | under 5 µs | 4.14 µs | yes | `Counter$add_len("abc")` of the fixture crate (UniFFI 0.33, release build); `Counter$get()`, no argument: 2.86 µs |
 
-Two targets are missed, each with an issue. #38 also asks which
-comparison the `.Call` row means: `lib$f` is an R closure, so the
-like-for-like comparison is with a closure around `.Call` (met), not a
-bare `.Call` (missed). That is the maintainer's decision; the target is
-not edited here.
+One target is missed, `ffi_include("sqlite3.h")`, with an issue (#37),
+to be fixed before 0.1.0. The `.Call` row compares with an R function
+around `.Call`, as `lib$f` is one (design §9, the maintainer's decision
+of 2026-12-04 in #38).

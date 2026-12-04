@@ -748,12 +748,12 @@ from the README and the Get started vignette.
 
 **Done 2026-12-04.** Every §9 row is in
 [benchmarks.md](benchmarks.md), measured on one local machine (CI does
-not run the benchmarks). Two targets missed, each with an issue and
-neither edited: the scalar call against a bare `.Call`
-([#38](https://github.com/pedrobtz/zuffi/issues/38), which also asks
-whether the row means a bare `.Call` or a closure around it) and
+not run the benchmarks). One target missed:
 `ffi_include("sqlite3.h")` the first time
-([#37](https://github.com/pedrobtz/zuffi/issues/37)). The fixture crate
+([#37](https://github.com/pedrobtz/zuffi/issues/37)), fixed in Stage
+10. The `.Call` row was met once the maintainer settled what it
+compares with: an R function around `.Call`, not a bare `.Call`
+([#38](https://github.com/pedrobtz/zuffi/issues/38), design §9). The fixture crate
 gained `Counter::add_len()`, a method with a string argument, for the
 UniFFI row. Deviation, recorded the same day: `uniffi-bindgen-r` is not
 on crates.io, and is not published in this stage (the maintainer's
@@ -781,6 +781,13 @@ five kinds. No new features.
 - Every row of `.agents/assurance.md` filled.
 - The mutation survivors and the fuzz-reach and native-coverage gap
   lists read; the ones that are missing oracles filed as issues.
+- Added 2026-12-04, the maintainer's decision: the tests of
+  [#29](https://github.com/pedrobtz/zuffi/issues/29) (a UDL-defined
+  crate) and [#30](https://github.com/pedrobtz/zuffi/issues/30) (a
+  failed `uniffi_load()` closes the library), and `ffi_include()`
+  under design §9's 500 ms
+  ([#37](https://github.com/pedrobtz/zuffi/issues/37)), the one
+  target Stage 9 missed.
 
 **Tests.**
 

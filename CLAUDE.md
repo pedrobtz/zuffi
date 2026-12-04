@@ -253,8 +253,8 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
   `rchk`, `analyzers` (skipping `src/vendor` and `src/ffi`),
   `cran-special`, `threadcheck` (the suite under an R that ends the
   process when another thread calls the R API; Stage 7).
-- `gctorture.yaml`: the wide step on pull requests under a 10-minute
-  budget; step 100 daily (`43 9 * * *`) and on dispatch. Dispatch it
+- `gctorture.yaml`: step 700 on pull requests under a 10-minute
+  budget (700 not 500 by the maintainer's decision of 2026-12-04); step 100 daily (`43 9 * * *`) and on dispatch. Dispatch it
   before merging a change to `PROTECT`s, finalisers or handles. Step 100,
   not the shared rules' step 20, by the maintainer's decision of
   2026-12-03: step 20 took over an hour on this suite.

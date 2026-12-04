@@ -42,6 +42,7 @@ test_that("an error part way leaves the handle as it was", {
   before <- cdef_print(lib, verbose = TRUE)
   bound <- sort(ls(lib, all.names = TRUE))
   fns <- ffi_functions(lib)
+  cons <- ffi_constants(lib)
   sizes <- ffi_sizeof(lib, "fx_pt")
   # the parser's error, after declarations it had read
   expect_error(ffi_cdef(lib, "
@@ -63,6 +64,7 @@ test_that("an error part way leaves the handle as it was", {
   expect_identical(cdef_print(lib, verbose = TRUE), before)
   expect_identical(sort(ls(lib, all.names = TRUE)), bound)
   expect_identical(ffi_functions(lib), fns)
+  expect_identical(ffi_constants(lib), cons)
   expect_identical(lib$fx_sum3, f)
   expect_identical(lib$K, 1L)
   expect_false(exists("M1", envir = lib, inherits = FALSE))

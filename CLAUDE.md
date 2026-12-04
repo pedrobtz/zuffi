@@ -117,6 +117,10 @@ See [.agents/design.md](.agents/design.md); this grows as stages land.
 - `R/cdef.R`: `ffi_cdef()`, which binds what a parse changed through a
   journal (undone on error); `ffi_functions()`; `user_type()`, user
   type text read by the parser and cached per handle; `zuffi_enum`.
+- `R/constants.R`: `ffi_constants()`, from the handle's `constants`
+  environment (name to `list(kind, reason, seq)`), which
+  `bind_constant()` fills through the journal and `ffi_include()` adds
+  its skipped macros to (`record_skipped()`).
 - `R/types.R`: canonical type text (the parser's) and the per-handle
   table of struct, union and enum layouts imported from the parser.
 - `R/declare.R`: `ffi_declare(lib, name, ret, args, variadic, errno,

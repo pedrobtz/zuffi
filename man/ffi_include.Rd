@@ -57,7 +57,8 @@ Constants: each object-like macro that the header, or a file it
 includes, defines is expanded and bound into the handle where the
 parser can evaluate the expansion as an integer, floating or string
 constant, as \code{\link[=ffi_cdef]{ffi_cdef()}} binds a \verb{#define}. The rest (macros that
-expand to a type, a function call or nothing) are skipped.
+expand to a type, a function call or nothing) are skipped, and
+\code{\link[=ffi_constants]{ffi_constants()}} lists them with the reason.
 
 The preprocessor's output is cached for the session, by header, include
 directories, \code{defines} and preprocessor, and used again while no file

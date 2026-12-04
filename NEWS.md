@@ -68,7 +68,9 @@
   builds packages with (`R CMD config CC`) preprocesses it, with
   `include` directories and `defines`, and the `ffi_cdef()` parser reads
   the result. Every object-like macro the header defines is expanded and
-  bound as a constant where it is one. Preprocessed headers are cached
+  bound as a constant where it is one. `ffi_constants()` lists the
+  enumerators and constants a handle bound, and the macros it skipped
+  with the reason. Preprocessed headers are cached
   for the session. Without a compiler, or with a header missing, the
   error says what is missing. `zuffi_info()$preprocessors` lists the
   preprocessors found.

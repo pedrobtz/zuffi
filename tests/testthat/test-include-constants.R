@@ -11,7 +11,8 @@ test_that("every constant bound from a header is the value the compiler prints",
     lib <- include_lib()
     ffi_include(h$header, lib, include = h$include)
     pp <- preprocess(h$header, normalizePath(h$include, winslash = "/"), character(), "auto")
-    skipped <- lib_types(lib)$skipped$name
+    cons <- ffi_constants(lib)
+    skipped <- cons$name[is.na(cons$kind)]
     bound <- setdiff(pp$constants$name, c(skipped, ffi_functions(lib)$name))
     expect_gt(length(bound), 5)
     cc <- compiler_constants(bound, include_prelude(h$header), h$include)
@@ -32,7 +33,8 @@ test_that("no constant the compiler can evaluate is skipped", {
   for (h in heads) {
     lib <- include_lib()
     ffi_include(h$header, lib, include = h$include)
-    skipped <- lib_types(lib)$skipped
+    cons <- ffi_constants(lib)
+    skipped <- cons[is.na(cons$kind), ]
     expect_true(all(nzchar(skipped$reason)))
     # Oracle: the compiler, which accepts a macro as the initializer of a
     # static double only if it is an arithmetic constant expression
@@ -48,7 +50,8 @@ test_that("the probe's choices on the fixture header are the expected ones", {
   skip_if_no_cc()
   lib <- include_lib()
   ffi_include("constants.h", lib, include = header_path())
-  sk <- lib_types(lib)$skipped
+  cons <- ffi_constants(lib)
+  sk <- cons[is.na(cons$kind), ]
   # not constants: a type, nothing, a call, a division by zero, a pointer
   expect_true(all(c("ZC_TYPE", "ZC_EMPTY", "ZC_CALL", "ZC_DIV0", "ZC_PTR") %in% sk$name))
   # #undef'd, never defined, or defined to itself: not probed at all

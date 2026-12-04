@@ -522,9 +522,7 @@ A macro that expands to its own name is not probed: glibc defines
 enumerators so, and a macro `#undef`'d or never defined expands to
 itself too. A macro with the name of a function the header declares
 stays the function. The skipped names and the parser's reasons are
-kept on the handle (`attr(lib, "types")$skipped`) and not yet
-exported: what the "listed" of the paragraph above means to a user is
-the maintainer's call. gcc prints `#pragma pack(push, NAME)` with NAME
+kept on the handle, for `ffi_constants()`. gcc prints `#pragma pack(push, NAME)` with NAME
 unexpanded, so an object-like macro whose value is a number is put in
 its place. The probe run takes `-P`: without it gcc breaks a line with
 a marker where a token comes from a system header's macro (gcc PR
@@ -536,6 +534,39 @@ comment) fails the whole run, so its probe line, named in the error
 (clang) or in the note that follows it (gcc names the macro's
 definition first), is dropped and the rest probed again, up to four runs; it is skipped with
 the reason "the preprocessor refused its expansion".*
+
+*Decided 2026-12-04 (M): "listed" means `ffi_constants(lib)`, exported,
+the counterpart of `ffi_functions(lib)`: a data frame with one row per
+constant the handle knows, the enumerators and `#define` constants
+`ffi_cdef()` and `ffi_include()` bound and the macros `ffi_include()`
+probed and skipped, with columns `name`, `kind` and `reason`.*
+
+*Decided 2026-12-04 (C), the shape:*
+
+- *`kind` is the constant's C kind, in the parser's words with R's
+  spelling: `"integer"` (an integer constant or an enumerator, which R
+  holds as an integer or, past R's integers, a double: `INT_MIN` is
+  `"integer"`), `"double"` (a floating constant) or `"string"`; `NA`
+  for a skipped macro. So `kind` is `NA` exactly when the name is not
+  bound.*
+- *`reason` is `NA` exactly when `lib$NAME` gives the value: for a
+  constant bound as an active binding that raises (§4.2: an integer a
+  double does not hold, a string that is not UTF-8 or holds a NUL) it
+  is that error's message, as `ffi_functions()` gives a reason for a
+  function it declared and cannot call; for a skipped macro, the
+  parser's reason, or "the preprocessor refused its expansion".*
+- *No `value` column: the value is `lib$NAME`, as the function is for
+  `ffi_functions()`, and a column would be a list, of mixed types.*
+- *Order is the order bound, on the handle's one counter with
+  `ffi_functions()`: within one parse the enumerators come before the
+  `#define`s, as the parser reports its changes; a name bound again
+  moves to the end. A second `ffi_include()` adds to the list: a name
+  skipped again takes the later reason and place, a skipped name that
+  is later bound becomes a constant, and a name already bound is not
+  marked skipped by a later header (the handle still reads it). A name
+  declared as a function after it was a constant is not listed. The
+  record goes through `ffi_cdef()`'s journal, so an error leaves it as
+  it was.*
 
 Header processing is cached per header path, modification time, macro
 set and preprocessor, in memory, because parsing a large header such
@@ -975,6 +1006,7 @@ ffi_include("zstd.h", lib = "zstd", include = "/opt/zstd/include",
             annotate = list(), preprocessor = "auto")
 lib$cos(0)                              # 1
 ffi_functions(lib)                      # name, signature, callable, reason
+ffi_constants(lib)                      # name, kind, reason
 ffi_in(len = ); ffi_out(len = ); ffi_inout(len = ); ffi_owned("free_fn")
 ffi_arg(3, "long")                      # a typed variadic argument
 

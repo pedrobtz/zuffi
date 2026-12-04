@@ -359,3 +359,22 @@ test_that("a complex type of an unsupported floating type is unsupported", {
   ffi_cdef(again, cdef_print(lib))
   expect_identical(cdef_print(again, verbose = TRUE), cdef_print(lib, verbose = TRUE))
 })
+
+test_that("a tagged struct with no member name is a member only where the compiler says so", {
+  # Oracle: the gcc manual, "Unnamed Structure and Union Fields": with
+  # -fms-extensions, on by default for Windows targets (Rtools), a tagged
+  # definition, a reference to a defined struct or a typedef name with no
+  # declarator is an unnamed member; in C11 it declares nothing (found by
+  # the layout oracle on objidl.h's _userSTGMEDIUM, through uv.h)
+  lib <- fixture_lib()
+  ffi_cdef(lib, c(
+    "typedef struct { int x; } zms_t;",
+    "struct zms_a { struct zms_in { int tymed; void *p; }; void *after; };",
+    "struct zms_b { zms_t; int b; };"
+  ))
+  ms <- .Platform$OS.type == "windows"
+  ptr <- as.double(.Machine$sizeof.pointer)
+  expect_identical(ffi_offsetof(lib, "struct zms_a", "after"), if (ms) 2 * ptr else 0)
+  expect_identical(ffi_sizeof(lib, "struct zms_b"), if (ms) 8 else 4)
+  if (ms) expect_identical(ffi_offsetof(lib, "struct zms_a", "tymed"), 0)
+})

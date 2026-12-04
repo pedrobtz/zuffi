@@ -574,7 +574,12 @@ and `_Float16 _Complex` (gcc's `<avx512fp16intrin.h>`) are read as
 unsupported types. A bare `__attribute__((aligned))` is 16 bytes, what
 gcc and clang give it on x86-64 and aarch64, not the building
 compiler's `__BIGGEST_ALIGNMENT__` (32 under Ubuntu's gcc 15, 8 on
-Apple arm64), which the layout oracle showed.*
+Apple arm64), which the layout oracle showed. Where zuffi is built
+for Windows, it follows that compiler's default `-fms-extensions`: in a
+struct, a defined struct or union named with no declarator (a tagged
+definition, `struct tag;`, a typedef name) is an unnamed member, as
+`<objidl.h>`'s `_userSTGMEDIUM` needs; elsewhere it declares nothing,
+as in C11.*
 
 What a header cannot say, `ffi_include()` cannot know. Ownership,
 array lengths, nullability and out-parameters are not in C's types. An

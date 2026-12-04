@@ -91,6 +91,17 @@ static const struct {
     {"__int128_t", S_INT128}, {"__uint128_t", S_UINT128}};
 #define NBUILTIN ((int)(sizeof builtin_names / sizeof builtin_names[0]))
 
+/* Windows' gcc (MinGW, Rtools) has -fms-extensions on by default, and
+   Windows headers rely on it: in a struct, a declaration of a defined
+   struct or union with no declarator (`struct tag { ... };`, `struct
+   tag;`, a typedef name) is an unnamed member, as an untagged one is in
+   C11. zuffi follows the compiler it was built with. */
+#if defined(_WIN32)
+#define MS_EXTENSIONS 1
+#else
+#define MS_EXTENSIONS 0
+#endif
+
 /* What a bare `__attribute__((aligned))` gives: 16 bytes on x86-64 and
    aarch64, the targets zuffi supports, in gcc (ATTRIBUTE_ALIGNED_VALUE)
    and clang (DefaultAlignForAttributeAligned) alike. Not the building
@@ -2651,7 +2662,8 @@ static void parse_struct_body(zp *p, int ai) {
     parse_specifiers(p, &s, CTX_MEMBER);
     if (at(p, ';')) {
       int r = resolve(t, s.base, NULL);
-      if (t->nodes.v[r].kind == T_AGG && s.defines_anon) {
+      if (t->nodes.v[r].kind == T_AGG &&
+          (s.defines_anon || (MS_EXTENSIONS && t->aggs.v[t->nodes.v[r].ref].defined))) {
         PUSH(p, t->members, ((zmember){NOSTR, s.base, -1, (int)s.attrs.aligned, -1, 0}));
         int idx = t->members.n - 1;
         if (last >= 0)

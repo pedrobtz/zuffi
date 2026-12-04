@@ -54,6 +54,16 @@ struct fx_arr2d { short m[2][3]; char tail; };
 typedef struct { unsigned char r, g, b; } fx_rgb;
 struct fx_rgb_line { fx_rgb px[3]; int (*filter[2])(fx_rgb); };
 struct fx_bits { int a : 3; int b : 5; };
+/* Typedefs with an alignment of their own (#33), which C's _Alignof
+   counts and sizeof does not: raised on a struct by aligned(32) and by a
+   bare __aligned__, lowered on a typedef by aligned(2) (GCC's rule for
+   typedefs), and an array of one whose size is a multiple of it. */
+typedef struct fx_named_s { double d; } fx_named_al __attribute__((aligned(32)));
+typedef struct { void *p[13]; } fx_bare_al __attribute__((__aligned__));
+typedef double fx_low_al __attribute__((aligned(2)));
+typedef struct fx_big_s { double d[4]; } fx_big_al __attribute__((aligned(32)));
+typedef fx_big_al fx_big_al_arr[3];
+struct fx_holds_al { char c; fx_named_al n; char c2; fx_bare_al u; fx_big_al b[2]; char c3; fx_low_al l; };
 enum fx_sizes {
   FX_SZ_PADDED = sizeof(fx_padded),
   FX_SZ_NESTED = sizeof(struct fx_nested) * 2 + 1,

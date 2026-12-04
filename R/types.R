@@ -14,6 +14,12 @@
 # (ffi_new(), ffi_sizeof(), ffi_cast(), ffi_arg()) goes through the
 # parser first, by user_type().
 #
+# A typedef with `__attribute__((aligned(n)))` names the same type with
+# another alignment (C's _Alignof; its size is unchanged). The text is the
+# type's, so a pointer from either spelling points to the same type, and
+# user_type() gives the typedef's alignment as the text's "align"
+# attribute, which type_info() honours (#33).
+#
 # Each library handle has its own table (attr(lib, "types")), so two
 # libraries can each define `struct config`: `structs` holds the layouts
 # of structs and unions, and the enums, by that name; `cdef` the parser's
@@ -153,8 +159,15 @@ canonical_parts <- function(lib, x) {
 # one of "void", "scalar", "pointer", "struct", "union", "array". A
 # pointer's `to` is its pointee's text without the outer const, the tag a
 # zuffi_ptr to it carries. `incomplete` gives why zuffi cannot lay a type
-# out (D12): it can still be pointed to.
+# out (D12): it can still be pointed to. Text with an "align" attribute
+# (user_type(), an aligned typedef) has that alignment.
 type_info <- function(lib, x) {
+  own <- if (is.character(x)) attr(x, "align", exact = TRUE)
+  if (!is.null(own)) {
+    info <- type_info(lib, as.vector(x))
+    info$align <- own
+    return(info)
+  }
   p <- canonical_parts(lib, x)
   if (length(p$dims)) {
     q <- p

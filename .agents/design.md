@@ -367,6 +367,14 @@ Decided 2026-12-03 (Stage 4, #6), all (C):
 - **A typedef's own `aligned`** changes the layout of the structs that
   hold it, as the compiler's does, but not `ffi_new()` of the typedef
   alone, which allocates at the underlying type's alignment.
+  *Decided 2026-12-04 (#33): reversed at the maintainer's request (M).
+  The typedef's alignment is the type's, C's `_Alignof`, raised or (as
+  GCC allows on a typedef) lowered, and `ffi_new()` allocates at it;
+  its size is unchanged. The type keeps its name: a pointer from
+  `ffi_new()` of the typedef points to the type it names, so the two
+  spellings stay one pointee. An array whose element size is not a
+  multiple of the element's alignment, which only such a typedef
+  makes, is a declaration error, as gcc and clang refuse it (C).*
 - **Enums.** An enum is its underlying scalar, chosen by the compiler's
   rule (int, unsigned int, or a 64-bit type; the smallest type for
   `packed`). Results and members read as an integer (a double where

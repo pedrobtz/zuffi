@@ -146,7 +146,8 @@ global_types <- local({
 # handle's declarations (lib = NULL: none) and cached, so
 # ffi_cast(p, "int *") parses once. Only what parsed is cached: a name
 # that is unknown now may be declared later, and a declared name keeps
-# its meaning.
+# its meaning. A typedef's own alignment comes as the "align" attribute
+# (R/types.R).
 user_type <- function(lib, text) {
   if (!is_string(text) || !nzchar(trimws(text))) {
     zuffi_abort("A C type must be one non-empty string.", "declare")

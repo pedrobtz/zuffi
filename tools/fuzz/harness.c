@@ -32,6 +32,7 @@ static const char prelude[] =
     "struct node { int v; struct node *next; };\n"
     "typedef struct node node;\n"
     "typedef struct { double x, y; } pt;\n"
+    "typedef pt apt __attribute__((aligned(32)));\n"
     "enum color { RED, GREEN = 4, BLUE };\n"
     "#define N 4\n"
     "typedef int vec[N];\n"
@@ -78,9 +79,12 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   }
   if (size >= 4 && memcmp(data, "//T\n", 4) == 0) {
     char *out = NULL;
-    if (zc_typename(t, (const char *)data + 4, size - 4, &out, &err) == 0) {
+    int64_t align = -1;
+    if (zc_typename(t, (const char *)data + 4, size - 4, &out, &align, &err) == 0) {
       if (!out || !out[0])
         die("a type name gave no text", NULL, NULL);
+      if (align < 0 || (align & (align - 1)) != 0)
+        die("a type name gave an alignment that is not 0 or a power of two", NULL, NULL);
       free(out);
     } else if (!err.msg[0]) {
       die("a failed type name gave no message", NULL, NULL);

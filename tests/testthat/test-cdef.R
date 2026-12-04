@@ -255,3 +255,61 @@ test_that("an enum with a fixed underlying type has that type's size and range",
   expect_error(ffi_cdef(lib, "enum zf_p : int * { ZF_P };"), "integer type", class = "zuffi_declare_error")
   expect_error(ffi_cdef(lib, "enum zf_b : _Bool { ZF_BOOL };"), "integer type", class = "zuffi_declare_error")
 })
+
+test_that("typeof of a type is that type, and of an expression incomplete", {
+  # gcc 15's <stddef.h> has `typedef __typeof__(nullptr) nullptr_t;`,
+  # which every header that includes it reaches (found on the Linux legs)
+  lib <- fixture_lib()
+  ffi_cdef(lib, c(
+    "typedef __typeof__(nullptr) zt_nullptr;",
+    "typedef typeof(int *) zt_intp;",
+    "typedef __typeof(struct zt_s { char c; double d; }) zt_s_t;",
+    "struct zt_holds { int a; zt_nullptr n; };",
+    "int zt_takes(zt_intp p, typeof_unqual(long) x);",
+    "zt_nullptr zt_gives(void);"
+  ))
+  # Oracle: C23 6.7.2.5, typeof of a type names that type
+  expect_identical(ffi_sizeof(lib, "zt_intp"), as.double(.Machine$sizeof.pointer))
+  expect_identical(ffi_offsetof(lib, "zt_s_t", "d"), 8)
+  fns <- ffi_functions(lib)
+  expect_true(fns$callable[fns$name == "zt_takes"] || grepl("no symbol", fns$reason[fns$name == "zt_takes"]))
+  expect_match(fns$reason[fns$name == "zt_gives"], "typeof")
+  expect_error(ffi_sizeof(lib, "struct zt_holds"), "typeof", class = "zuffi_unsupported_error")
+  again <- fixture_lib()
+  ffi_cdef(again, cdef_print(lib))
+  expect_identical(cdef_print(again, verbose = TRUE), cdef_print(lib, verbose = TRUE))
+  expect_error(ffi_cdef(lib, "typedef typeof zt_bad;"), "typeof", class = "zuffi_declare_error")
+})
+
+test_that("an enum's fixed type defines nothing, and a forward one keeps it", {
+  # found by the fuzz target: `enum e : enum e : long long { ... }`
+  lib <- fixture_lib()
+  expect_error(ffi_cdef(lib, "enum zw : enum zw : long long { ZW_A };"), class = "zuffi_declare_error")
+  expect_identical(cdef_print(lib), "")
+  ffi_cdef(lib, "enum zw_later : unsigned char;")
+  expect_match(cdef_print(lib), "enum zw_later : unsigned char;", fixed = TRUE)
+})
+
+test_that("static assertions are checked where zuffi has the layout", {
+  # Oracle: C11 6.7.10, a false assertion is an error; one whose sizeof
+  # zuffi cannot make (a bit-field's struct, D12) is the compiler's to
+  # check, as macOS SDK 26.6's <mach/message.h> asks of uv.h
+  lib <- fixture_lib()
+  ffi_cdef(lib, c(
+    "struct zsa { int a; double b; };",
+    "_Static_assert(sizeof(struct zsa) == 16, \"layout\");",
+    "struct zsa_in { char c; static_assert(sizeof(int) == 4, \"int\"); int i; };",
+    "struct zsa_bits { unsigned a : 24; unsigned b : 8; };",
+    "_Static_assert(sizeof(struct zsa_bits) == 4, \"bits\");",
+    "_Static_assert(sizeof(struct zsa_bits) == 99, \"not zuffi's to check\");",
+    "struct zsa_in2 { static_assert(_Alignof(struct zsa_bits) == 99, \"x\"); int i; };"
+  ))
+  expect_identical(ffi_sizeof(lib, "struct zsa_in"), 8)
+  expect_error(ffi_cdef(lib, "_Static_assert(sizeof(struct zsa) == 15, \"no\");"), class = "zuffi_declare_error")
+  expect_error(ffi_cdef(lib, "struct zsa_f { static_assert(sizeof(struct zsa) == 15, \"no\"); int i; };"), class = "zuffi_declare_error")
+  expect_error(ffi_cdef(lib, "_Static_assert(0, \"zero\");"), class = "zuffi_declare_error")
+  # outside an assertion, the size is still needed and refused
+  expect_error(ffi_cdef(lib, "typedef char zsa_arr[sizeof(struct zsa_bits)];"), "bit-field", class = "zuffi_declare_error")
+  # and the state after an unchecked assertion does not leak into the next
+  expect_error(ffi_cdef(lib, c("_Static_assert(sizeof(struct zsa_bits) == 1, \"\");", "_Static_assert(1 == 2, \"\");")), class = "zuffi_declare_error")
+})

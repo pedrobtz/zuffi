@@ -156,16 +156,13 @@ test_that("a second header adds to what the first listed, and a later binding wi
     "#define ZA_NEW 3"
   ), "two.h")
   lib <- fixture_lib()
-  # the test's own macros: glibc's gcc also includes <stdc-predef.h>,
-  # whose macros are probed too
-  own <- function(x) x[startsWith(x$name, "ZA_"), , drop = FALSE]
   ffi_include(one$header, lib, include = one$include)
-  first <- own(ffi_constants(lib))
+  first <- ffi_constants(lib)
   expect_identical(first$name, c("ZA_ONE", "ZA_STAYS", "ZA_LATER", "ZA_TYPE"))
   expect_identical(first$kind, c("integer", "string", NA, NA))
   expect_match(first$reason[[3]], "`za_not_yet`", fixed = TRUE)
   ffi_include(two$header, lib, include = two$include)
-  got <- own(ffi_constants(lib))
+  got <- ffi_constants(lib)
   # ZA_LATER is now bound; ZA_STAYS keeps its binding, which the handle
   # still reads; ZA_TYPE is skipped again, with the second header's reason
   expect_identical(got$name, c("ZA_ONE", "ZA_STAYS", "ZA_LATER", "ZA_NEW", "ZA_TYPE"))
@@ -176,4 +173,33 @@ test_that("a second header adds to what the first listed, and a later binding wi
   # ffi_cdef() binding a skipped name makes it a constant too
   ffi_cdef(lib, "#define ZA_TYPE 4")
   expect_identical(ffi_constants(lib)$kind[ffi_constants(lib)$name == "ZA_TYPE"], "integer")
+})
+
+test_that("a file the compiler includes before the unit is not the header's", {
+  skip_on_cran()
+  skip_if_no_cc()
+  # glibc's gcc includes <stdc-predef.h> before every unit, from
+  # `<command-line>`, as `-include` does on every compiler: the oracle is
+  # the compiler's own output, of a header that includes another
+  h <- local_header(c("#include \"zp_sub.h\"", "#define ZP_OWN 3"), "zp.h")
+  writeLines("#define ZP_SUB 2", file.path(h$include, "zp_sub.h"))
+  pre <- file.path(h$include, "zp_pre.h")
+  writeLines("#define ZP_PRE 1", pre)
+  cc <- cc_command()
+  unit <- sprintf("#include \"%s\"", file.path(h$include, h$header))
+  run <- run_cc(cc, unit, h$include, c("-E", "-dD", "-include", pre), h$header)
+  expect_true(any(grepl("ZP_PRE", run$lines, fixed = TRUE)))
+  got <- scan_output(run$lines, run$unit)
+  expect_setequal(got$names, c("ZP_SUB", "ZP_OWN"))
+})
+
+test_that("ffi_include() lists only the header's macros, none of <stdc-predef.h>'s", {
+  skip_on_cran()
+  skip_if_no_cc()
+  h <- local_header("#define ZP_ONLY 1", "only.h")
+  lib <- fixture_lib()
+  ffi_include(h$header, lib, include = h$include)
+  # Oracle: the header's own text. On glibc this held only once the file
+  # gcc includes implicitly was left out (__STDC_IEC_559__, _STDC_PREDEF_H)
+  expect_identical(ffi_constants(lib)$name, "ZP_ONLY")
 })

@@ -179,13 +179,16 @@ include_abort <- function(res, decls, header) {
 # Line markers, `# 12 "file" 1 3`: for each line, the file and line it
 # names, or NA.
 markers <- function(lines) {
-  rx <- "^#[[:space:]]*(line[[:space:]]+)?([0-9]+)[[:space:]]+\"((\\\\.|[^\"\\\\])*)\".*$"
+  rx <- "^#[[:space:]]*(line[[:space:]]+)?([0-9]+)[[:space:]]+\"((\\\\.|[^\"\\\\])*)\"(.*)$"
   is_m <- grepl(rx, lines, perl = TRUE)
   file <- rep(NA_character_, length(lines))
   line <- rep(NA_integer_, length(lines))
+  enter <- rep(FALSE, length(lines))
   file[is_m] <- unescape_c(sub(rx, "\\3", lines[is_m], perl = TRUE))
   line[is_m] <- as.integer(sub(rx, "\\2", lines[is_m], perl = TRUE))
-  list(file = file, line = line)
+  # flag 1: the marker enters a file (gcc and clang alike)
+  enter[is_m] <- grepl("^[[:space:]]+1([[:space:]]|$)", sub(rx, "\\5", lines[is_m], perl = TRUE))
+  list(file = file, line = line, enter = enter)
 }
 
 # A file name as a line marker writes it: `\\` and `\"` escaped.
@@ -320,7 +323,7 @@ scan_output <- function(lines, unit) {
   file <- c(NA_character_, file[!is.na(file)])[idx + 1L]
   files <- unique(file[!is.na(file) & !grepl("^<.*>$", file)])
   files <- files[normalize(files) != unit]
-  own <- !is.na(file) & file %in% files
+  own <- !is.na(file) & file %in% included_by(m, unit)
   def_rx <- "^#[[:space:]]*define[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)(\\(?)(.*)$"
   undef_rx <- "^#[[:space:]]*undef[[:space:]]+([A-Za-z_][A-Za-z0-9_]*).*$"
   is_def <- grepl(def_rx, lines, perl = TRUE)
@@ -342,6 +345,28 @@ scan_output <- function(lines, unit) {
   }
   decls[is_def | is_undef] <- ""
   list(decls = decls, names = names, files = files[file.exists(files)])
+}
+
+# The files the unit includes, directly or through each other. A file
+# the compiler includes before the unit, from `<command-line>` (glibc's
+# gcc includes <stdc-predef.h> in every unit, and `-include` does the
+# same), is not one of them: its macros are not the header's.
+included_by <- function(m, unit) {
+  at <- which(!is.na(m$file))
+  seen <- unique(m$file[at])
+  is_unit <- normalize(seen) == unit
+  own <- setNames(is_unit, seen)
+  current <- NA_character_
+  for (i in at) {
+    f <- m$file[[i]]
+    # `<built-in>` and `<command-line>` are the compiler's, never the
+    # unit's, though clang enters `<built-in>` from the unit's first line
+    if (m$enter[[i]] && !is.na(current) && own[[current]] && !grepl("^<.*>$", f)) {
+      own[[f]] <- TRUE
+    }
+    current <- f
+  }
+  seen[own & !is_unit]
 }
 
 expand_pack <- function(line, defs, def_rx) {

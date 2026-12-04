@@ -20,4 +20,5 @@
 ^tools/valgrind\.supp$
 ^tools/fuzz$
 ^tools/uniffi-fixture$
+^tools/uniffi-udl-fixture$
 ^tools/uniffi-bindgen\.sh$

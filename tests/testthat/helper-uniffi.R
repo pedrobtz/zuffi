@@ -226,6 +226,18 @@ fixture_crate_path <- function(var = "ZUFFI_UNIFFI_FIXTURE") {
   path
 }
 
+# The UDL fixture crate (tools/uniffi-udl-fixture, #29) with its generated
+# bindings, loaded once per session.
+udl_crate <- local({
+  cache <- NULL
+  function() {
+    if (is.null(cache)) {
+      cache <<- load_bindings(fixture_crate_path("ZUFFI_UNIFFI_UDL"), "zuffi_uniffi_udl.R")
+    }
+    cache
+  }
+})
+
 # Bindings from tests/testthat/bindings/, loaded with uniffi_load().
 load_bindings <- function(path, file = "zuffi_uniffi_fixture.R", int64 = "double") {
   uniffi_load(path, bindings = testthat::test_path("bindings", file), int64 = int64)

@@ -11,7 +11,7 @@
 # tests, which then require it; Stage 6 uniffi-bindgen-r, installed at the
 # commit tools/uniffi-bindgen.sh pins; Stage 7 libffi's closure programs
 # (roadmap); Stage 8 requires libzstd on Linux for ffi_include()'s round
-# trip.
+# trip; Stage 10 the UDL fixture crate (tools/uniffi-udl-fixture, #29).
 set -euo pipefail
 os=${1:?usage: tools/ci/platform.sh <macos|windows|ubuntu>}
 profile=${R_ACTIONS_PROFILE:-quick}
@@ -92,6 +92,12 @@ cp "$crate_dir/target/release/$dylib" "$tmp/uniffi-altered/$dylib"
 cargo build --locked --release --manifest-path "$crate_dir/Cargo.toml"
 export ZUFFI_UNIFFI_FIXTURE=$(native "$PWD/$crate_dir/target/release/$dylib")
 export ZUFFI_UNIFFI_FIXTURE_ALTERED=$(native "$tmp/uniffi-altered/$dylib")
+# The UDL fixture crate (#29): its interface is a .udl file, not
+# proc-macros (test-uniffi-udl.R).
+udl_dir=tools/uniffi-udl-fixture
+udl_dylib=$(echo "$dylib" | sed 's/zuffi_uniffi_fixture/zuffi_uniffi_udl/')
+cargo build --locked --release --manifest-path "$udl_dir/Cargo.toml"
+export ZUFFI_UNIFFI_UDL=$(native "$PWD/$udl_dir/target/release/$udl_dylib")
 export ZUFFI_REQUIRE_UNIFFI_FIXTURE=1
 # uniffi-bindgen-r at the pinned commit, so that test-uniffi-load.R can
 # generate the fixture's bindings again and compare them with the file

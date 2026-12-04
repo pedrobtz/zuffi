@@ -25,8 +25,8 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | [#27](https://github.com/pedrobtz/zuffi/pull/27) | 2026-12-03 |
 | 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | [#31](https://github.com/pedrobtz/zuffi/pull/31) | 2026-12-03 |
 | 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | [#32](https://github.com/pedrobtz/zuffi/pull/32) | 2026-12-04 |
-| 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | |
-| 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | | 2026-12-04 |
+| 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | 2026-12-04 |
+| 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | [#43](https://github.com/pedrobtz/zuffi/pull/43) | 2026-12-04 |
 | 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | | |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness) | full | [#14](https://github.com/pedrobtz/zuffi/issues/14) | | |
 | 13 | [Review](#stage-13--review) | full | [#15](https://github.com/pedrobtz/zuffi/issues/15) | | |
@@ -745,6 +745,21 @@ from the README and the Get started vignette.
 - Every design §9 row recorded; a missed target has an issue or a
   design change.
 - R CMD check passes on the quick profile, the vignette included.
+
+**Done 2026-12-04.** Every §9 row is in
+[benchmarks.md](benchmarks.md), measured on one local machine (CI does
+not run the benchmarks). Two targets missed, each with an issue and
+neither edited: the scalar call against a bare `.Call`
+([#38](https://github.com/pedrobtz/zuffi/issues/38), which also asks
+whether the row means a bare `.Call` or a closure around it) and
+`ffi_include("sqlite3.h")` the first time
+([#37](https://github.com/pedrobtz/zuffi/issues/37)). The fixture crate
+gained `Counter::add_len()`, a method with a string argument, for the
+UniFFI row. Deviation, recorded the same day: `uniffi-bindgen-r` is not
+on crates.io, and is not published in this stage (the maintainer's
+call). The vignette links its repository and shows its command line on
+a built library, but gives no install command; it says the generator
+is not on crates.io yet. The UniFFI chunk is not evaluated.
 
 **Design.** [§9](design.md#9-performance-targets),
 [§5](design.md#5-public-r-api-complete-v010-surface).

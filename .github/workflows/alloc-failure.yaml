@@ -1,0 +1,31 @@
+# Fails one allocation per run, swept over zuffi's workload
+# (tools/alloc-exercise.R), and checks each run raised an error rather than
+# dying. Not on pull requests: the sweep starts R once per allocation.
+on:
+  schedule:
+    - cron: "48 9 * * 6"
+  workflow_dispatch:
+
+name: alloc-failure
+
+permissions:
+  contents: read
+
+jobs:
+  alloc-failure:
+    uses: pedrobtz/r-actions/.github/workflows/alloc-failure.yml@v1
+    with:
+      # the baseline loads zuffi and reads the fixture's headers, as the
+      # workload does before its first call, so the sweep starts at zuffi
+      baseline-run: R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R baseline
+      run: R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R
+      # an injected failure must end in an R error: the parser's own, R's,
+      # or libffi refusing a callback's closure
+      expect-pattern: "out of memory|cannot allocate|memory exhausted|executable memory"
+      # the declaration parser's out-of-memory error, from its own malloc()
+      target-pattern: "out of memory"
+      min-target-hits: 1
+      # R's own regex and gzfile() crash on a failed allocation, outside zuffi
+      ignore-crash-pattern: "^ 1: (grepl?|sub|gsub|strsplit|gzfile|trimws)\\("
+      max-allocations: 3000
+      timeout-minutes: 120

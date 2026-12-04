@@ -20,6 +20,7 @@
 ^tools/valgrind\.supp$
 ^tools/fuzz$
 ^tools/ctest$
+^tools/alloc-exercise\.R$
 ^tools/uniffi-fixture$
 ^tools/uniffi-udl-fixture$
 ^tools/uniffi-bindgen\.sh$

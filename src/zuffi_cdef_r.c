@@ -175,6 +175,22 @@ static SEXP entry_of(const zc_xentry *e) {
   }
 }
 
+/* What the last parse of c changed, as a list of entries. */
+static SEXP changes_of(const zc_table *c) {
+  SEXP exp = PROTECT(owner(export_finalizer));
+  zc_export *x = zc_export_changes(c);
+  if (!x)
+    zuffi_abort("declare", "out of memory");
+  R_SetExternalPtrAddr(exp, x);
+  SEXP changes = PROTECT(Rf_allocVector(VECSXP, x->n));
+  for (int i = 0; i < x->n; i++)
+    SET_VECTOR_ELT(changes, i, entry_of(&x->e[i]));
+  zc_export_free(x);
+  R_ClearExternalPtr(exp);
+  UNPROTECT(2);
+  return changes;
+}
+
 /* Parse `text` into a copy of the table: list(table, changes), or
    list(error, line, column). The handle keeps its table until R/cdef.R has
    bound everything the copy adds. */
@@ -193,21 +209,47 @@ SEXP zuffi_cdef_parse(SEXP xp, SEXP text) {
     UNPROTECT(1);
     return parse_error(&err);
   }
-  SEXP exp = PROTECT(owner(export_finalizer));
-  zc_export *x = zc_export_changes(c);
-  if (!x)
-    zuffi_abort("declare", "out of memory");
-  R_SetExternalPtrAddr(exp, x);
-  SEXP changes = PROTECT(Rf_allocVector(VECSXP, x->n));
-  for (int i = 0; i < x->n; i++)
-    SET_VECTOR_ELT(changes, i, entry_of(&x->e[i]));
-  zc_export_free(x);
-  R_ClearExternalPtr(exp);
+  SEXP changes = PROTECT(changes_of(c));
   const char *names[] = {"table", "changes", ""};
   SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
   SET_VECTOR_ELT(out, 0, nxp);
   SET_VECTOR_ELT(out, 1, changes);
-  UNPROTECT(4);
+  UNPROTECT(3);
+  return out;
+}
+
+/* ffi_include()'s constants (zc_parse_constants()) into a copy of the
+   table: list(table, changes, skipped), `skipped` the raw bytes of lines
+   `NAME\treason`. Only running out of memory is an error. */
+SEXP zuffi_cdef_constants(SEXP xp, SEXP text) {
+  zc_table *old = table_of(xp);
+  const char *s;
+  size_t n;
+  text_of(text, &s, &n);
+  SEXP nxp = PROTECT(owner(table_finalizer));
+  zc_table *c = zc_clone(old);
+  if (!c)
+    zuffi_abort("declare", "out of memory");
+  R_SetExternalPtrAddr(nxp, c);
+  SEXP hold = PROTECT(owner(free_finalizer));
+  char *skipped = NULL;
+  zc_error err;
+  if (zc_parse_constants(c, s, n, &err, &skipped))
+    zuffi_abort("declare", "%s", err.msg);
+  R_SetExternalPtrAddr(hold, skipped);
+  size_t ns = strlen(skipped);
+  SEXP sk = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)ns));
+  if (ns)
+    memcpy(RAW(sk), skipped, ns);
+  free(skipped);
+  R_ClearExternalPtr(hold);
+  SEXP changes = PROTECT(changes_of(c));
+  const char *names[] = {"table", "changes", "skipped", ""};
+  SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
+  SET_VECTOR_ELT(out, 0, nxp);
+  SET_VECTOR_ELT(out, 1, changes);
+  SET_VECTOR_ELT(out, 2, sk);
+  UNPROTECT(5);
   return out;
 }
 

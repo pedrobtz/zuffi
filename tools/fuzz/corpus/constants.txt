@@ -1,0 +1,11 @@
+//C
+#define A 1
+#define B (A + 1)
+#define S "s" "t"
+#define F 0.5f
+#define T unsigned int
+#define E
+#define P ((void *)0)
+#define C puts("x")
+#define D (1/0)
+#define N (B * 3)

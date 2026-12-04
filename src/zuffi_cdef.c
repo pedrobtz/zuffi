@@ -102,7 +102,7 @@ static const struct {
 
 enum { T_VOID, T_SCALAR, T_PTR, T_ARRAY, T_FUNC, T_AGG, T_ENUM, T_TYPEDEF, T_BAD };
 enum { Q_CONST = 1, Q_VOLATILE = 2, Q_RESTRICT = 4 };
-enum { BAD_NAMED, BAD_COMPLEX, BAD_ATOMIC, BAD_SUFFIX };
+enum { BAD_NAMED, BAD_COMPLEX, BAD_ATOMIC, BAD_SUFFIX, BAD_BLOCK };
 
 typedef struct {
   int kind;
@@ -139,6 +139,7 @@ typedef struct {
 typedef struct {
   uint32_t tag, rname;
   int defined, dead, first, last, count, packed, scalar, seq, dirty;
+  int fixed; /* the underlying type was given: `enum e : uint8_t` */
 } zenum;
 
 typedef struct {
@@ -2279,9 +2280,10 @@ static int declarator(zp *p, int base, uint32_t *name, int *name_line, int *name
   for (;;) {
     if (parse_attribute_like(p, a))
       continue;
-    if (accept(p, '^'))
-      fail(p, "blocks (`^`) are not supported");
-    if (!accept(p, '*'))
+    /* an Apple block pointer, `int (^cb)(int)`: read as a pointer that
+       makes what holds it incomplete (D12), as macOS headers declare them */
+    int block = accept(p, '^');
+    if (!block && !accept(p, '*'))
       break;
     int quals = 0, atomic = 0;
     for (;;) {
@@ -2295,7 +2297,13 @@ static int declarator(zp *p, int base, uint32_t *name, int *name_line, int *name
         break;
       }
     }
-    base = mk_ptr(p, base, quals);
+    if (block) {
+      if (p->t->nodes.v[resolve(p->t, base, NULL)].kind != T_FUNC)
+        fail(p, "a block (`^`) must point to a function");
+      base = mk_bad(p, BAD_BLOCK, base, "blocks (`^`) are not supported", NOSTR, quals);
+    } else {
+      base = mk_ptr(p, base, quals);
+    }
     if (atomic)
       base = mk_bad(p, BAD_ATOMIC, base, "`_Atomic` types are not supported", NOSTR, 0);
   }
@@ -2816,8 +2824,20 @@ static int parse_enum(zp *p, zattrs *outer) {
   if (tag != NOSTR && find_agg_n(t, STR(t, tag), strlen(STR(t, tag))) >= 0)
     fail_at(p, tline, tcol, "`%s` is already the tag of a struct or union", STR(t, tag));
   int existing = tag != NOSTR ? find_enum_n(t, STR(t, tag), strlen(STR(t, tag))) : -1;
-  if (at(p, ':'))
-    fail(p, "an enum with a fixed underlying type is not supported");
+  /* a fixed underlying type (C23, and Apple's headers before it) */
+  int fixed = -1;
+  if (accept(p, ':')) {
+    int fline = cur(p)->line, fcol = cur(p)->col;
+    int r = resolve(t, type_name(p), NULL);
+    const znode *k = &t->nodes.v[r];
+    if (k->kind == T_ENUM && t->enums.v[k->ref].defined)
+      fixed = t->enums.v[k->ref].scalar;
+    else if (k->kind == T_SCALAR && scalars[k->ref].is_int && k->ref != S_INT128 &&
+             k->ref != S_UINT128 && k->ref != S_BOOL)
+      fixed = k->ref;
+    else
+      fail_at(p, fline, fcol, "an enum's underlying type must be an integer type");
+  }
   if (!at(p, '{')) {
     if (tag == NOSTR)
       fail(p, "expected a tag or `{` after `enum`");
@@ -2826,7 +2846,8 @@ static int parse_enum(zp *p, zattrs *outer) {
     char buf[300];
     snprintf(buf, sizeof buf, "enum %s", STR(t, tag));
     uint32_t rn = intern(p, buf, strlen(buf));
-    PUSH(p, t->enums, ((zenum){tag, rn, 0, 0, -1, -1, 0, 0, S_UINT, ++t->seq, 1}));
+    PUSH(p, t->enums, ((zenum){tag, rn, 0, 0, -1, -1, 0, 0, fixed >= 0 ? fixed : S_UINT,
+                               ++t->seq, 1, fixed >= 0}));
     return enum_node(p, t->enums.n - 1);
   }
   if (p->no_define)
@@ -2918,7 +2939,20 @@ static int parse_enum(zp *p, zattrs *outer) {
   if (twin)
     t->enums.v[existing].dead = 0;
   t->enums.v[ei].packed = a.packed;
-  t->enums.v[ei].scalar = enum_scalar(lo, hi, a.packed);
+  t->enums.v[ei].fixed = fixed >= 0;
+  if (fixed >= 0) {
+    const zscalar *f = &scalars[fixed];
+    int bits = f->size * 8;
+    int64_t fmin = f->is_signed ? (bits >= 64 ? INT64_MIN : -((int64_t)1 << (bits - 1))) : 0;
+    int64_t fmax = bits >= 64 ? INT64_MAX
+                   : f->is_signed ? ((int64_t)1 << (bits - 1)) - 1
+                                  : (int64_t)((UINT64_C(1) << bits) - 1);
+    if (lo < fmin || hi > fmax)
+      fail_at(p, tline, tcol, "an enumerator does not fit the enum's type, `%s`", f->name);
+    t->enums.v[ei].scalar = fixed;
+  } else {
+    t->enums.v[ei].scalar = enum_scalar(lo, hi, a.packed);
+  }
   t->enums.v[ei].seq = ++t->seq;
   if (twin) {
     char *x = enum_text(t, existing), *y = enum_text(t, ei);
@@ -3385,6 +3419,143 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
 }
 
 /* ---------------------------------------------------------------------- */
+/* Constants probed from a header (design §4.3, ffi_include()) */
+
+/* How long each array of a table is, to undo what a failed line added:
+   tables only grow while a line is read, and nothing but a successful
+   `#define` changes an entry already there. */
+typedef struct {
+  size_t plen;
+  int seq, nodes, params, aggs, members, enums, enumerators, typedefs, funcs, consts, order;
+} zmark;
+
+static void table_mark(const zc_table *t, zmark *m) {
+  m->plen = t->plen;
+  m->seq = t->seq;
+  m->nodes = t->nodes.n;
+  m->params = t->params.n;
+  m->aggs = t->aggs.n;
+  m->members = t->members.n;
+  m->enums = t->enums.n;
+  m->enumerators = t->enumerators.n;
+  m->typedefs = t->typedefs.n;
+  m->funcs = t->funcs.n;
+  m->consts = t->consts.n;
+  m->order = t->order.n;
+}
+
+static void table_rollback(zc_table *t, const zmark *m) {
+  t->plen = m->plen;
+  t->seq = m->seq;
+  t->nodes.n = m->nodes;
+  t->params.n = m->params;
+  t->aggs.n = m->aggs;
+  t->members.n = m->members;
+  t->enums.n = m->enums;
+  t->enumerators.n = m->enumerators;
+  t->typedefs.n = m->typedefs;
+  t->funcs.n = m->funcs;
+  t->consts.n = m->consts;
+  t->order.n = m->order;
+}
+
+/* One line, `#define NAME expansion`, read on its own: 0 when it was
+   read, 1 when it was not (err says why), 2 when out of memory. */
+static int probe_line(zp *p, const char *line, size_t n) {
+  zmark m;
+  table_mark(p->t, &m);
+  p->src = line;
+  p->len = n;
+  p->ntok = 0;
+  p->i = 0;
+  p->depth = 0;
+  p->noeval = 0;
+  p->no_define = 0;
+  p->nsfx = 0;
+  memset(p->err, 0, sizeof *p->err);
+  if (setjmp(p->jb)) {
+    table_rollback(p->t, &m);
+    if (p->err->line == 0 && strcmp(p->err->msg, "out of memory") == 0)
+      return 2;
+    return 1;
+  }
+  lex(p);
+  if (cur(p)->kind == K_EOF)
+    return 0;
+  if (cur(p)->kind != K_DEFINE)
+    fail(p, "expected `#define`");
+  define_directive(p);
+  if (cur(p)->kind != K_EOF)
+    fail(p, "one `#define` per line");
+  return 0;
+}
+
+int zc_parse_constants(zc_table *t, const char *text, size_t len, zc_error *err,
+                       char **skipped) {
+  memset(err, 0, sizeof *err);
+  *skipped = NULL;
+  zc_table *c = zc_clone(t);
+  zp *p = c ? calloc(1, sizeof(zp)) : NULL;
+  sbuf *sk = p ? calloc(1, sizeof(sbuf)) : NULL;
+  zc_error *e = sk ? calloc(1, sizeof(zc_error)) : NULL;
+  if (!e) {
+    free(sk);
+    free(p);
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  clear_dirty(c);
+  p->t = c;
+  p->err = e;
+  int status = 0;
+  for (size_t at = 0; at < len && status != 2;) {
+    size_t end = at;
+    while (end < len && text[end] != '\n')
+      end++;
+    status = probe_line(p, text + at, end - at);
+    if (status == 1) {
+      /* the name: the word after `#define` */
+      size_t i = at, wl = 0;
+      while (i < end && text[i] != '#')
+        i++;
+      i++;
+      while (i < end && (text[i] == ' ' || text[i] == '\t'))
+        i++;
+      i += 6; /* define */
+      while (i < end && (text[i] == ' ' || text[i] == '\t'))
+        i++;
+      while (i + wl < end && is_ident_char((unsigned char)text[i + wl]))
+        wl++;
+      sb_printf(sk, "%.*s\t%s\n", (int)(i < end ? wl : 0), i < end ? text + i : "", e->msg);
+    }
+    at = end + 1;
+  }
+  free(p->tok);
+  free(p->sfx);
+  free(p->lit.s);
+  free(p);
+  free(e);
+  if (status == 2 || sk->oom) {
+    free(sk->s);
+    free(sk);
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  *skipped = sk->s ? sk->s : calloc(1, 1);
+  free(sk);
+  if (!*skipped) {
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  swap_tables(t, c);
+  zc_free(c);
+  return 0;
+}
+
+/* ---------------------------------------------------------------------- */
 /* Canonical type text for the R side (R/types.R's grammar) */
 
 static void rtext(const zc_table *t, int ty, sbuf *b) {
@@ -3690,36 +3861,51 @@ static void print_base(const zc_table *t, sbuf *b, int ty, int verbose, int inde
   }
 }
 
+/* A pointer, or a block (`^`), to a declaration of `inner`. */
+static void print_ptr_decl(const zc_table *t, sbuf *b, const znode *k, const char *inner,
+                           int verbose, int indent) {
+  sbuf s = {0};
+  const znode *to = &t->nodes.v[k->ref];
+  int paren = to->kind == T_ARRAY || to->kind == T_FUNC || k->kind == T_BAD;
+  if (paren)
+    sb_puts(&s, "(");
+  sb_puts(&s, k->kind == T_BAD ? "^" : "*");
+  if (k->quals & Q_CONST)
+    sb_puts(&s, " const");
+  if (k->quals & Q_VOLATILE)
+    sb_puts(&s, " volatile");
+  if (k->quals & Q_RESTRICT)
+    sb_puts(&s, " restrict");
+  if ((k->quals & (Q_CONST | Q_VOLATILE | Q_RESTRICT)) && inner[0])
+    sb_puts(&s, " ");
+  sb_puts(&s, inner);
+  if (paren)
+    sb_puts(&s, ")");
+  if (s.oom)
+    b->oom = 1;
+  print_decl(t, b, k->ref, sb_str(&s), verbose, indent);
+  free(s.s);
+}
+
 /* A declaration of `inner` (a name or an abstract declarator) of type ty,
    written inside out as C wants it. */
 static void print_decl(const zc_table *t, sbuf *b, int ty, const char *inner, int verbose,
                        int indent) {
   const znode *k = &t->nodes.v[ty];
   switch (k->kind) {
-  case T_PTR: {
-    sbuf s = {0};
-    const znode *to = &t->nodes.v[k->ref];
-    int paren = to->kind == T_ARRAY || to->kind == T_FUNC;
-    if (paren)
-      sb_puts(&s, "(");
-    sb_puts(&s, "*");
-    if (k->quals & Q_CONST)
-      sb_puts(&s, " const");
-    if (k->quals & Q_VOLATILE)
-      sb_puts(&s, " volatile");
-    if (k->quals & Q_RESTRICT)
-      sb_puts(&s, " restrict");
-    if ((k->quals & (Q_CONST | Q_VOLATILE | Q_RESTRICT)) && inner[0])
-      sb_puts(&s, " ");
-    sb_puts(&s, inner);
-    if (paren)
-      sb_puts(&s, ")");
-    if (s.oom)
-      b->oom = 1;
-    print_decl(t, b, k->ref, sb_str(&s), verbose, indent);
-    free(s.s);
+  case T_BAD:
+    if (k->c == BAD_SUFFIX) {
+      print_decl(t, b, k->ref, inner, verbose, indent);
+      sb_printf(b, " __attribute__((%s))", STR(t, k->b));
+      return;
+    }
+    if (k->c != BAD_BLOCK)
+      break;
+    print_ptr_decl(t, b, k, inner, verbose, indent); /* a block, with `^` */
     return;
-  }
+  case T_PTR:
+    print_ptr_decl(t, b, k, inner, verbose, indent);
+    return;
   case T_ARRAY: {
     sbuf s = {0};
     sb_puts(&s, inner);
@@ -3755,13 +3941,6 @@ static void print_decl(const zc_table *t, sbuf *b, int ty, const char *inner, in
     free(s.s);
     return;
   }
-  case T_BAD:
-    if (k->c == BAD_SUFFIX) {
-      print_decl(t, b, k->ref, inner, verbose, indent);
-      sb_printf(b, " __attribute__((%s))", STR(t, k->b));
-      return;
-    }
-    break;
   default:
     break;
   }
@@ -3816,6 +3995,8 @@ static void print_enum_body(const zc_table *t, sbuf *b, int ei, int verbose, int
     sb_puts(b, " __attribute__((packed))");
   if (e->tag != NOSTR)
     sb_printf(b, " %s", STR(t, e->tag));
+  if (e->fixed)
+    sb_printf(b, " : %s", scalars[e->scalar].name);
   if (!e->defined)
     return;
   sb_puts(b, " {\n");
@@ -4096,6 +4277,19 @@ static int cmp_seq(const void *x, const void *y) {
   return (a->seq > b->seq) - (a->seq < b->seq);
 }
 
+/* Does a double hold the integer exactly (D5)? Exactly when its bits,
+   without the trailing zeros, fit the 53 of a double's significand, as the
+   call path decides for a 64-bit result (src/zuffi_call.c). */
+static int u64_exact(uint64_t u) {
+  while (u && !(u & 1))
+    u >>= 1;
+  return u <= (UINT64_C(1) << 53);
+}
+
+static int i64_exact(int64_t v) {
+  return u64_exact(v < 0 ? (uint64_t)(-(v + 1)) + 1 : (uint64_t)v);
+}
+
 zc_export *zc_export_changes(const zc_table *t) {
   zc_export *x = calloc(1, sizeof *x);
   zarena *a = calloc(1, sizeof *a);
@@ -4236,7 +4430,7 @@ zc_export *zc_export_changes(const zc_table *t) {
       e->name = ar_str(a, STR(t, z->name), strlen(STR(t, z->name)));
       e->ctype = ZC_C_INT;
       e->num = (double)z->value;
-      e->exact = z->value >= -9007199254740992LL && z->value <= 9007199254740992LL;
+      e->exact = i64_exact(z->value);
     }
   }
   for (int o = 0; o < t->order.n; o++) {
@@ -4259,11 +4453,11 @@ zc_export *zc_export_changes(const zc_table *t) {
       e->ctype = ZC_C_INT;
       if (c->is_unsigned) {
         e->num = (double)c->u;
-        e->exact = c->u <= UINT64_C(9007199254740992);
+        e->exact = u64_exact(c->u);
       } else {
         int64_t v = sval((zval){0, 0, c->bits, c->u, 0});
         e->num = (double)v;
-        e->exact = v >= -9007199254740992LL && v <= 9007199254740992LL;
+        e->exact = i64_exact(v);
       }
     }
   }

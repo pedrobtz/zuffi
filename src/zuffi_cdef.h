@@ -37,6 +37,16 @@ zc_table *zc_clone(const zc_table *t); /* NULL when out of memory */
    `err` filled and t unchanged. A NUL byte in the text is an error. */
 int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err);
 
+/* Constants probed from a header (ffi_include(), design §4.3): `text` is
+   lines of `#define NAME expansion`, each read on its own into t, with
+   the declarations already there in scope. A line that does not read as
+   an integer, floating or string constant is skipped, and `*skipped` (a
+   malloc'd string the caller frees) gets a line `NAME\treason\n` for
+   it. Returns 0, or non-zero with `err` filled and t unchanged, which
+   happens only when memory runs out. */
+int zc_parse_constants(zc_table *t, const char *text, size_t len, zc_error *err,
+                       char **skipped);
+
 /* A type name such as "const struct pt *", read against t without
    changing it, as zuffi's canonical type text (R/types.R) in a malloc'd
    string. Returns 0, or non-zero with `err` filled. */

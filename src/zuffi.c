@@ -36,6 +36,7 @@ SEXP zuffi_native_info(void);
 SEXP zuffi_has_target(void);
 SEXP zuffi_cdef_new(void);
 SEXP zuffi_cdef_parse(SEXP, SEXP);
+SEXP zuffi_cdef_constants(SEXP, SEXP);
 SEXP zuffi_cdef_typename(SEXP, SEXP);
 SEXP zuffi_cdef_fntype(SEXP, SEXP);
 SEXP zuffi_callback_new(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
@@ -98,6 +99,7 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_has_target, 0),
     CALL(zuffi_cdef_new, 0),
     CALL(zuffi_cdef_parse, 2),
+    CALL(zuffi_cdef_constants, 2),
     CALL(zuffi_cdef_typename, 2),
     CALL(zuffi_cdef_fntype, 2),
     CALL(zuffi_callback_new, 8),

@@ -85,6 +85,11 @@ test_that("constants bind as R holds them exactly", {
     "#define NEG (-2147483647 - 1)",
     "#define EXACT 9007199254740992",
     "#define INEXACT 9007199254740993",
+    "#define EVEN 9007199254740994",
+    "#define LMIN (-9223372036854775807LL - 1)",
+    "#define TOP 0x8000000000000000ULL",
+    "#define TOPLESS 0xfffffffffffffffeULL",
+    "enum { E64 = -9223372036854775807LL - 1, E63 = 1LL << 62, ENX = (1LL << 62) + 1 };",
     "#define D 0x1.8p1",
     "#define S \"caf\\xc3\\xa9\"",
     "#define BAD \"\\xff\"",
@@ -105,6 +110,15 @@ test_that("constants bind as R holds them exactly", {
   expect_identical(lib$NEG, -2147483648)
   expect_identical(lib$EXACT, 2^53)
   expect_error(lib$INEXACT, class = "zuffi_range_error")
+  # exact means the double holds it, as for a call's 64-bit result, not
+  # |x| <= 2^53 (found by test-include-constants.R: LLONG_MIN was refused)
+  expect_identical(lib$EVEN, 2^53 + 2)
+  expect_identical(lib$LMIN, -2^63)
+  expect_identical(lib$TOP, 2^63)
+  expect_error(lib$TOPLESS, class = "zuffi_range_error")
+  expect_identical(lib$E64, -2^63)
+  expect_identical(lib$E63, 2^62)
+  expect_error(lib$ENX, class = "zuffi_range_error")
   expect_identical(lib$D, 3)
   expect_identical(lib$S, "caf\u00e9")
   expect_identical(Encoding(lib$S), "UTF-8")
@@ -179,4 +193,65 @@ test_that("a handle prints the functions it declares", {
   ffi_cdef(lib, "int fx_live(void);\n#define K 3")
   out <- capture.output(print(lib))
   expect_match(out[[3]], "^1 function: fx_live$")
+})
+
+test_that("an Apple block pointer makes what holds it incomplete", {
+  # macOS headers declare blocks (`^`): read, not called (D12), so that
+  # a header holding them can still be read (uv.h, through <dirent.h>)
+  lib <- fixture_lib()
+  ffi_cdef(lib, c(
+    "int zb_scan(const char *dir, int (^select)(const char *));",
+    "typedef void (^zb_handler)(int code);",
+    "struct zb_holder { int tag; void (^cb)(void); };",
+    "struct zb_ptr { int tag; zb_handler *where; };",
+    "int zb_plain(int);"
+  ))
+  fns <- ffi_functions(lib)
+  expect_false(fns$callable[fns$name == "zb_scan"])
+  expect_match(fns$reason[fns$name == "zb_scan"], "blocks")
+  expect_error(lib$zb_scan("x", NULL), "blocks", class = "zuffi_unsupported_error")
+  expect_error(ffi_sizeof(lib, "struct zb_holder"), "blocks", class = "zuffi_unsupported_error")
+  # a pointer to one is a pointer
+  expect_identical(ffi_sizeof(lib, "struct zb_ptr"), 2 * as.double(.Machine$sizeof.pointer))
+  # Oracle: the round trip of design §8
+  again <- fixture_lib()
+  ffi_cdef(again, cdef_print(lib))
+  expect_identical(cdef_print(again, verbose = TRUE), cdef_print(lib, verbose = TRUE))
+  expect_match(cdef_print(lib), "(^select)", fixed = TRUE)
+  # a block must point to a function
+  expect_error(ffi_cdef(lib, "int (^zb_bad);"), "function", class = "zuffi_declare_error")
+})
+
+test_that("an enum with a fixed underlying type has that type's size and range", {
+  lib <- fixture_lib()
+  ffi_cdef(lib, c(
+    "typedef enum : unsigned char { ZF_A, ZF_B = 200 } zf_small;",
+    "enum zf_wide : long long { ZF_W = -1, ZF_X = 4294967296LL };",
+    "typedef unsigned short zf_u16;",
+    "enum zf_t16 : zf_u16 { ZF_T = 65535 };",
+    "enum zf_later : int;",
+    "struct zf_uses { zf_small s; enum zf_wide w; enum zf_t16 t; };"
+  ))
+  # Oracle: C23 6.7.2.2, the enum is its underlying type
+  expect_identical(ffi_sizeof(lib, "zf_small"), 1)
+  expect_identical(ffi_sizeof(lib, "enum zf_wide"), 8)
+  expect_identical(ffi_sizeof(lib, "enum zf_t16"), 2)
+  expect_identical(ffi_offsetof(lib, "struct zf_uses", "w"), 8)
+  expect_identical(ffi_offsetof(lib, "struct zf_uses", "t"), 16)
+  expect_identical(lib$ZF_B, 200L)
+  expect_identical(lib$ZF_X, 4294967296)
+  again <- fixture_lib()
+  ffi_cdef(again, cdef_print(lib))
+  expect_identical(cdef_print(again, verbose = TRUE), cdef_print(lib, verbose = TRUE))
+  # an enumerator outside the type, at the limits of a byte
+  expect_silent(ffi_cdef(lib, "enum zf_s8 : signed char { ZF_LO = -128, ZF_HI = 127 };"))
+  expect_error(ffi_cdef(lib, "enum zf_s8b : signed char { ZF_OVER = 128 };"), "fit", class = "zuffi_declare_error")
+  expect_error(ffi_cdef(lib, "enum zf_s8c : signed char { ZF_UNDER = -129 };"), "fit", class = "zuffi_declare_error")
+  expect_error(ffi_cdef(lib, "enum zf_u8 : unsigned char { ZF_NEG = -1 };"), "fit", class = "zuffi_declare_error")
+  expect_silent(ffi_cdef(lib, "enum zf_u8b : unsigned char { ZF_255 = 255 };"))
+  expect_error(ffi_cdef(lib, "enum zf_u8c : unsigned char { ZF_256 = 256 };"), "fit", class = "zuffi_declare_error")
+  # and the type must be an integer type
+  expect_error(ffi_cdef(lib, "enum zf_d : double { ZF_D };"), "integer type", class = "zuffi_declare_error")
+  expect_error(ffi_cdef(lib, "enum zf_p : int * { ZF_P };"), "integer type", class = "zuffi_declare_error")
+  expect_error(ffi_cdef(lib, "enum zf_b : _Bool { ZF_BOOL };"), "integer type", class = "zuffi_declare_error")
 })

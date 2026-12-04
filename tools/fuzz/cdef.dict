@@ -74,3 +74,6 @@
 "int64_t"
 "uint8_t"
 "//T\x0a"
+"//C\x0a"
+"^"
+"enum e : int"

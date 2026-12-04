@@ -17,7 +17,7 @@ test_that("every constant bound from a header is the value the compiler prints",
     cc <- compiler_constants(bound, include_prelude(h$header), h$include)
     expect_setequal(cc$name, bound)
     for (k in seq_len(nrow(cc))) {
-      expect_constant(lib, cc$name[[k]], cc$kind[[k]], cc$value[[k]], h$header)
+      expect_constant(lib, cc$name[[k]], cc$kind[[k]], cc$value[[k]], h$header, cc$exact[[k]])
     }
   }
 })
@@ -90,4 +90,28 @@ test_that("an expansion the preprocessor breaks across lines is read whole", {
   expect_identical(got$name, c("ZJ_INT", "ZJ_STR", "ZJ_LAST"))
   expect_identical(got$value, c("2147483647", "\"11\" \".\" \"0\"", "(1 + 2)"))
   expect_identical(got$refused, character())
+})
+
+test_that("the probe lines a refused expansion is at are read from either compiler", {
+  # Oracle: the diagnostics as gcc 15 and clang 17 print them for
+  # constants.h's ZC_PASTE_BAD (gcc names the header's line in the error,
+  # and the unit's in a note), with a warning's lines not taken
+  gcc <- c(
+    "C:/Temp/zuffi-include1/unit.c:1:10: warning: something harmless",
+    "C:/Temp/zuffi-include1/unit.c:7:1: note: in expansion of macro 'NOT_THIS'",
+    "In file included from C:/Temp/zuffi-include1/unit.c:1:",
+    "/h/constants.h:48:30: error: pasting \"/\" and \"/\" does not give a valid preprocessing token",
+    "   48 | #define ZC_PASTE_BAD ZC_GLUE(/, /)",
+    "/h/constants.h:47:24: note: in definition of macro 'ZC_GLUE'",
+    "C:/Temp/zuffi-include1/unit.c:250:1: note: in expansion of macro 'ZC_PASTE_BAD'",
+    "C:\\Temp\\zuffi-include1\\unit.c:260:31: error: pasting \"/\" and \"/\" does not give a valid preprocessing token"
+  )
+  expect_identical(error_lines(gcc, "unit.c"), c(250L, 260L))
+  clang <- c(
+    "/var/T/zuffi-include2/unit.c:248:30: error: pasting formed '//', an invalid preprocessing token",
+    "  248 | zuffi_probe_(\"ZC_PASTE_BAD\") ZC_PASTE_BAD",
+    "/h/constants.h:48:22: note: expanded from macro 'ZC_PASTE_BAD'",
+    "1 error generated."
+  )
+  expect_identical(error_lines(clang, "unit.c"), 248L)
 })

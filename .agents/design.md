@@ -532,8 +532,9 @@ a marker where a token comes from a system header's macro (gcc PR
 values on the Linux and Windows legs; a line that does not start a probe
 still continues the one before. A macro whose expansion the
 preprocessor itself refuses (MinGW's `uv.h` pastes `/` and `/` into a
-comment) fails the whole run, so its probe line, named in the error, is
-dropped and the rest probed again, up to four runs; it is skipped with
+comment) fails the whole run, so its probe line, named in the error
+(clang) or in the note that follows it (gcc names the macro's
+definition first), is dropped and the rest probed again, up to four runs; it is skipped with
 the reason "the preprocessor refused its expansion".*
 
 Header processing is cached per header path, modification time, macro
@@ -567,7 +568,13 @@ clang 23's `<stddef.h>` define `nullptr_t` as `typeof(nullptr)`). A
 static assertion whose condition needs the size or alignment of a type
 zuffi does not lay out (a struct with bit-fields, in macOS SDK 26.6's
 `<mach/message.h>`) is the compiler's check to make and is not checked;
-every other is, and a false one is an error.*
+every other is, and a false one is an error. aarch64's builtin vector
+types (`__Float32x4_t`, `__SVBool_t`; glibc's `<bits/math-vector.h>`)
+and `_Float16 _Complex` (gcc's `<avx512fp16intrin.h>`) are read as
+unsupported types. A bare `__attribute__((aligned))` is 16 bytes, what
+gcc and clang give it on x86-64 and aarch64, not the building
+compiler's `__BIGGEST_ALIGNMENT__` (32 under Ubuntu's gcc 15, 8 on
+Apple arm64), which the layout oracle showed.*
 
 What a header cannot say, `ffi_include()` cannot know. Ownership,
 array lengths, nullability and out-parameters are not in C's types. An

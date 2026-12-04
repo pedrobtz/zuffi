@@ -245,9 +245,9 @@ probe_macros <- function(cc, unit, names, include, header) {
     probe <- c(unit, sprintf("zuffi_probe_(\"%s\") %s", names, names))
     run <- run_cc(cc, probe, include, c("-E", "-P"), header, fail = attempt < 4)
     if (is.null(run$status)) break
-    # the probe lines the preprocessor named in its errors
-    rx <- "^(.*[/\\\\])?unit\\.c:([0-9]+):([0-9]+:)? *(fatal )?error:.*$"
-    at <- as.integer(sub(rx, "\\2", grep(rx, run$msg, value = TRUE, perl = TRUE), perl = TRUE))
+    # the probe lines the preprocessor named in its errors: where the error
+    # is (clang), or where the macro it is in was expanded (gcc's notes)
+    at <- error_lines(run$msg, "unit.c")
     at <- unique(at[at >= first & at <= length(probe)]) - first + 1L
     if (!length(at)) {
       preprocess_abort(run$msg, header, run$status)
@@ -267,6 +267,27 @@ probe_macros <- function(cc, unit, names, include, header) {
     value = sub(rx, "\\2", hits, perl = TRUE),
     refused = refused
   )
+}
+
+# The lines of `file` that the diagnostics `msg` name in an error, or in
+# the notes that follow one, as gcc names a macro's expansion: "x.h:48:30:
+# error: ...", then "unit.c:250:1: note: in expansion of macro 'X'".
+error_lines <- function(msg, file) {
+  diag <- "^(.*?):([0-9]+):([0-9]+:)? *(fatal error|error|warning|note):.*$"
+  kind <- ifelse(grepl(diag, msg, perl = TRUE), sub(diag, "\\4", msg, perl = TRUE), "")
+  in_error <- FALSE
+  out <- integer()
+  for (k in seq_along(msg)) {
+    if (kind[[k]] %in% c("error", "fatal error")) in_error <- TRUE
+    if (kind[[k]] == "warning") in_error <- FALSE
+    if (in_error && nzchar(kind[[k]])) {
+      path <- sub(diag, "\\1", msg[[k]], perl = TRUE)
+      if (basename(gsub("\\\\", "/", path)) == file) {
+        out <- c(out, as.integer(sub(diag, "\\2", msg[[k]], perl = TRUE)))
+      }
+    }
+  }
+  out
 }
 
 include_cache <- local({

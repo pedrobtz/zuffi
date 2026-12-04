@@ -160,12 +160,19 @@ zstd_lib <- function(env = parent.frame()) {
 
 # What the compiler makes of each constant `names` names, after `prelude`:
 # a data frame of name, kind ("i" signed, "u" unsigned, "f" floating, as
-# the bits of the double it converts to, "s" a string, as hex bytes) and
-# value as text.
+# the bits of the double it converts to, "s" a string, as hex bytes),
+# value as text, and for an integer whether a double holds it exactly (C
+# decides: R's reading of a 19-digit decimal is not exact everywhere).
 compiler_constants <- function(names, prelude, include) {
   fns <- c(
-    "static void zp_i(const char *n, long long v, size_t s) { (void)s; printf(\"%s\\ti\\t%lld\\n\", n, v); }",
-    "static void zp_u(const char *n, unsigned long long v, size_t s) { (void)s; printf(\"%s\\tu\\t%llu\\n\", n, v); }",
+    "static void zp_i(const char *n, long long v, size_t s) {",
+    "  double d = (double)v; int exact = d >= -0x1p63 && d < 0x1p63 && (long long)d == v; (void)s;",
+    "  printf(\"%s\\ti\\t%lld\\t%d\\n\", n, v, exact);",
+    "}",
+    "static void zp_u(const char *n, unsigned long long v, size_t s) {",
+    "  double d = (double)v; int exact = d < 0x1p64 && (unsigned long long)d == v; (void)s;",
+    "  printf(\"%s\\tu\\t%llu\\t%d\\n\", n, v, exact);",
+    "}",
     "static void zp_f(const char *n, long double v, size_t s) {",
     "  double d = (double)v; unsigned char b[8]; (void)s; memcpy(b, &d, 8);",
     "  printf(\"%s\\tf\\t\", n);",
@@ -189,17 +196,17 @@ compiler_constants <- function(names, prelude, include) {
     name = vapply(parts, `[`, "", 1L),
     kind = vapply(parts, `[`, "", 2L),
     value = vapply(parts, function(p) if (length(p) > 2) p[[3]] else "", ""),
+    exact = vapply(parts, function(p) length(p) > 3 && p[[4]] == "1", NA),
     stringsAsFactors = FALSE
   )
 }
 
 # A constant as zuffi bound it against the compiler's value: an integer or
 # double where R holds it exactly, and otherwise a classed error (D5).
-expect_constant <- function(lib, name, kind, value, header) {
+expect_constant <- function(lib, name, kind, value, header, exact = NA) {
   info <- paste(header, name)
   got <- tryCatch(get(name, envir = lib), zuffi_error = function(e) e)
   if (kind %in% c("i", "u")) {
-    exact <- sprintf("%.0f", as.numeric(value)) == value
     if (!exact) {
       return(expect_true(
         inherits(got, "zuffi_range_error"),
@@ -207,8 +214,9 @@ expect_constant <- function(lib, name, kind, value, header) {
       ))
     }
     expect_true(is.numeric(got) && length(got) == 1, info = info)
+    # printing a double is exact, reading a long decimal is not
     expect_identical(sprintf("%.0f", as.numeric(got)), value, info = info)
-    if (abs(as.numeric(value)) <= .Machine$integer.max) expect_type(got, "integer")
+    if (nchar(value) <= 11 && abs(as.numeric(value)) <= .Machine$integer.max) expect_type(got, "integer")
   } else if (kind == "f") {
     expect_type(got, "double")
     bits <- paste(rev(as.character(writeBin(got, raw(), size = 8, endian = "little"))), collapse = "")

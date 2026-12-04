@@ -115,10 +115,13 @@
   and `defines`, and the
   [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
   parser reads the result. Every object-like macro the header defines is
-  expanded and bound as a constant where it is one. Preprocessed headers
-  are cached for the session. Without a compiler, or with a header
-  missing, the error says what is missing. `zuffi_info()$preprocessors`
-  lists the preprocessors found.
+  expanded and bound as a constant where it is one.
+  [`ffi_constants()`](https://pedrobtz.github.io/zuffi/reference/ffi_constants.md)
+  lists the enumerators and constants a handle bound, and the macros it
+  skipped with the reason. Preprocessed headers are cached for the
+  session. Without a compiler, or with a header missing, the error says
+  what is missing. `zuffi_info()$preprocessors` lists the preprocessors
+  found.
 
 - [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
   reads Apple’s block pointers (making what holds them incomplete),

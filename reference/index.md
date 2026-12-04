@@ -8,6 +8,8 @@
   : R functions as C function pointers
 - [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
   : Declare C functions, types and constants
+- [`ffi_constants()`](https://pedrobtz.github.io/zuffi/reference/ffi_constants.md)
+  : The constants a handle knows
 - [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
   [`ffi_dlsym()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
   [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)

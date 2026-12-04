@@ -5,6 +5,8 @@ Lists what
 declared in a library handle, with whether zuffi can call each one and,
 if not, why (D12): a type it cannot pass, a symbol the library does not
 export, a body it skipped.
+[`ffi_constants()`](https://pedrobtz.github.io/zuffi/reference/ffi_constants.md)
+lists the constants.
 
 ## Usage
 

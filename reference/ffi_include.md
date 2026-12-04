@@ -82,7 +82,9 @@ can evaluate the expansion as an integer, floating or string constant,
 as
 [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
 binds a `#define`. The rest (macros that expand to a type, a function
-call or nothing) are skipped.
+call or nothing) are skipped, and
+[`ffi_constants()`](https://pedrobtz.github.io/zuffi/reference/ffi_constants.md)
+lists them with the reason.
 
 The preprocessor's output is cached for the session, by header, include
 directories, `defines` and preprocessor, and used again while no file it

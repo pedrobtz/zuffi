@@ -107,7 +107,8 @@ call raise a <code>zuffi_unsupported_error</code> that says why, and
 <p>Each enumerator and <code>#define</code> constant is bound into the handle too:
 an integer when R's integers hold it, a double when a double holds it
 exactly, a string for a string constant. One that R cannot hold
-exactly raises an error when it is read. A function or constant
+exactly raises an error when it is read; <code><a href="ffi_constants.html">ffi_constants()</a></code> lists
+them. A function or constant
 declared again replaces the earlier one; a type declared again must be
 the same type. A function declared with <code>()</code> takes no arguments, as
 <code>(void)</code>, and a pointer to a function or to an array is a <code>void *</code>.</p>

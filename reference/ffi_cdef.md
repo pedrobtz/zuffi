@@ -67,10 +67,12 @@ lists the reason.
 Each enumerator and `#define` constant is bound into the handle too: an
 integer when R's integers hold it, a double when a double holds it
 exactly, a string for a string constant. One that R cannot hold exactly
-raises an error when it is read. A function or constant declared again
-replaces the earlier one; a type declared again must be the same type. A
-function declared with `()` takes no arguments, as `(void)`, and a
-pointer to a function or to an array is a `void *`.
+raises an error when it is read;
+[`ffi_constants()`](https://pedrobtz.github.io/zuffi/reference/ffi_constants.md)
+lists them. A function or constant declared again replaces the earlier
+one; a type declared again must be the same type. A function declared
+with `()` takes no arguments, as `(void)`, and a pointer to a function
+or to an array is a `void *`.
 
 The declarations are read whole or not at all: an error, which gives the
 line and column, leaves the handle as it was.

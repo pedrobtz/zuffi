@@ -156,13 +156,16 @@ test_that("a second header adds to what the first listed, and a later binding wi
     "#define ZA_NEW 3"
   ), "two.h")
   lib <- fixture_lib()
+  # the test's own macros: glibc's gcc also includes <stdc-predef.h>,
+  # whose macros are probed too
+  own <- function(x) x[startsWith(x$name, "ZA_"), , drop = FALSE]
   ffi_include(one$header, lib, include = one$include)
-  first <- ffi_constants(lib)
+  first <- own(ffi_constants(lib))
   expect_identical(first$name, c("ZA_ONE", "ZA_STAYS", "ZA_LATER", "ZA_TYPE"))
   expect_identical(first$kind, c("integer", "string", NA, NA))
   expect_match(first$reason[[3]], "`za_not_yet`", fixed = TRUE)
   ffi_include(two$header, lib, include = two$include)
-  got <- ffi_constants(lib)
+  got <- own(ffi_constants(lib))
   # ZA_LATER is now bound; ZA_STAYS keeps its binding, which the handle
   # still reads; ZA_TYPE is skipped again, with the second header's reason
   expect_identical(got$name, c("ZA_ONE", "ZA_STAYS", "ZA_LATER", "ZA_NEW", "ZA_TYPE"))

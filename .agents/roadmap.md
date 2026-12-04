@@ -26,7 +26,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | [#31](https://github.com/pedrobtz/zuffi/pull/31) | 2026-12-03 |
 | 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | [#32](https://github.com/pedrobtz/zuffi/pull/32) | 2026-12-04 |
 | 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | |
-| 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | | |
+| 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | | 2026-12-04 |
 | 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | | |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness) | full | [#14](https://github.com/pedrobtz/zuffi/issues/14) | | |
 | 13 | [Review](#stage-13--review) | full | [#15](https://github.com/pedrobtz/zuffi/issues/15) | | |
@@ -777,6 +777,28 @@ five kinds. No new features.
 - `assurance.yml` green.
 - Every remaining `gap #<issue>` closed, or moved under "After 0.1.0"
   with a reason.
+
+**Done 2026-12-04.** `alloc-failure.yaml` and `mutation.yaml` wired,
+both weekly and by dispatch; Mull runs over the parser alone, against
+`tools/ctest/cdef_test`, a new C test of the parser with no R (the rest
+of the C calls R and has no test outside it). The two `gap #12` rows are
+facts. #29 (a UDL-defined crate, `tools/uniffi-udl-fixture`), #30 (a
+failed `uniffi_load()` closes its library, seen by the system loader)
+and #37 (`ffi_include("sqlite3.h")` 385 ms the first time, from 655:
+each type text is read once a session) are done. The native-coverage
+gap list of main (118a6f8) was read: what lacks an oracle is filed as
+[#41](https://github.com/pedrobtz/zuffi/issues/41) (call paths) and
+[#42](https://github.com/pedrobtz/zuffi/issues/42) (parser constant
+expressions), each a `gap` row. Fuzz reach on the scheduled run of
+2026-12-04: 91.6% of the parser's lines, 84.8% of its branches, 165 of
+166 functions (the floor is 85% of lines). `oom()`, which no test
+enters (native coverage), is what alloc-failure's target pattern needs
+reached. Deviation, recorded the same day: the first mutation and
+alloc-failure runs, and so the survivors, can only be read once the
+workflows are on `main` (a dispatch needs the file on the default
+branch); Stage 11 dispatches them and reads them. Whether #41 and #42
+land before 0.1.0 or move under "After 0.1.0" is the maintainer's call;
+until then they keep the exit criterion's second line open.
 
 **Design.** [§8](design.md#8-testing).
 

@@ -19,6 +19,7 @@
 ^tools/ci-run-tests\.R$
 ^tools/valgrind\.supp$
 ^tools/fuzz$
+^tools/ctest$
 ^tools/uniffi-fixture$
 ^tools/uniffi-udl-fixture$
 ^tools/uniffi-bindgen\.sh$

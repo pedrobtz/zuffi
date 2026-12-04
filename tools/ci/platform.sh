@@ -120,6 +120,16 @@ echo "::endgroup::"
 
 tools/ci/libffi-tests.sh
 
+if [ "$os" != windows ]; then
+  echo "::group::The parser's C test (tools/ctest)"
+  # The fixture's layouts against this compiler's, the fuzz corpus through
+  # the harness's round trip, and the limits at their edges, with no R:
+  # the program mutation.yaml runs under Mull.
+  make -C tools/ctest check CC="$cc"
+  make -C tools/ctest clean
+  echo "::endgroup::"
+fi
+
 if [ "$os" = ubuntu ]; then
   echo "::group::Without libffi (ZUFFI_NO_LIBFFI=1)"
   # The build on a CPU libffi has no target for: installs, loads, declares,

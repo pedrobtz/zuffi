@@ -253,16 +253,19 @@ SEXP zuffi_cdef_constants(SEXP xp, SEXP text) {
   return out;
 }
 
-/* A type name as zuffi's canonical text, or list(error, line, column). */
+/* A type name as zuffi's canonical text, with an "align" attribute when
+   a typedef gives it an alignment of its own, or list(error, line,
+   column). */
 SEXP zuffi_cdef_typename(SEXP xp, SEXP text) {
   zc_table *t = table_of(xp);
   const char *s;
   size_t n;
   text_of(text, &s, &n);
   char *out = NULL;
+  int64_t align = 0;
   zc_error err;
   SEXP hold = PROTECT(owner(free_finalizer));
-  if (zc_typename(t, s, n, &out, &err)) {
+  if (zc_typename(t, s, n, &out, &align, &err)) {
     UNPROTECT(1);
     return parse_error(&err);
   }
@@ -271,6 +274,12 @@ SEXP zuffi_cdef_typename(SEXP xp, SEXP text) {
   SET_STRING_ELT(res, 0, Rf_mkCharCE(out, CE_UTF8));
   free(out);
   R_ClearExternalPtr(hold);
+  /* an aligned typedef's own alignment, which the text does not carry */
+  if (align) {
+    SEXP al = PROTECT(Rf_ScalarReal((double)align));
+    Rf_setAttrib(res, Rf_install("align"), al);
+    UNPROTECT(1);
+  }
   UNPROTECT(2);
   return res;
 }

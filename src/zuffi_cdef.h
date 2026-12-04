@@ -49,8 +49,11 @@ int zc_parse_constants(zc_table *t, const char *text, size_t len, zc_error *err,
 
 /* A type name such as "const struct pt *", read against t without
    changing it, as zuffi's canonical type text (R/types.R) in a malloc'd
-   string. Returns 0, or non-zero with `err` filled. */
-int zc_typename(const zc_table *t, const char *text, size_t len, char **out, zc_error *err);
+   string, and in `align` the alignment a typedef's `aligned` gives the
+   type (or an array's element), which the text does not carry, or 0.
+   Returns 0, or non-zero with `err` filled. */
+int zc_typename(const zc_table *t, const char *text, size_t len, char **out, int64_t *align,
+                zc_error *err);
 
 /* A pointer-to-function type, such as "int (*)(const void *, const void *)"
    or a typedef of one, read against t without changing it: its result and

@@ -128,3 +128,55 @@ test_that("alignment and packing are limited to 2^28, at the limit and past it",
   expect_error(ffi_cdef(lib, "#pragma pack(536870912)\nstruct pk2 { int x; };"), class = "zuffi_declare_error")
   expect_error(ffi_cdef(lib, "typedef float v __attribute__((vector_size(536870912)));"), class = "zuffi_declare_error")
 })
+
+test_that("a typedef's own alignment is C's _Alignof, and ffi_new() honours it (#33)", {
+  lib <- typed_fixture()
+  layout <- compiler_layout()
+  types <- c("fx_aligned_int", "fx_named_al", "fx_bare_al", "fx_low_al", "fx_big_al", "fx_big_al_arr")
+  for (t in types) {
+    row <- layout[layout$name == t, ]
+    expect_identical(nrow(row), 1L, info = t)
+    # Oracle: the compiler's _Alignof and sizeof (src/fixture/zuffi_fixture.c)
+    expect_identical(as.double(type_info(lib, user_type(lib, t))$align), as.double(row$align), info = t)
+    expect_identical(ffi_sizeof(lib, t), as.double(row$size), info = t)
+    # the memory ffi_new() gives is aligned as C aligns the type, every time
+    addrs <- vapply(1:16, function(k) .Call(zuffi_ptr_addr_num, ffi_new(lib, t)), 0)
+    expect_identical(addrs %% row$align, rep(0, 16), info = t)
+  }
+  # the alignment is not part of the type's name: a pointer from either
+  # spelling points to the same type
+  expect_identical(ptr_info(ffi_new(lib, "fx_named_al"))$type, "struct fx_named_s")
+  expect_identical(ptr_info(ffi_new(lib, "struct fx_named_s"))$type, "struct fx_named_s")
+  p <- ffi_new(lib, "fx_named_al", d = 2.5)
+  expect_identical(ffi_cast(p, "struct fx_named_s *")$d, 2.5)
+  # the issue's two typedefs, declared at run time
+  ffi_cdef(lib, c(
+    "typedef struct named_s { double d; } named_t __attribute__((aligned(32)));",
+    "typedef struct { void *p[13]; } ub_t __attribute__((__aligned__));"
+  ))
+  expect_identical(type_info(lib, user_type(lib, "named_t"))$align, 32)
+  expect_identical(type_info(lib, user_type(lib, "ub_t"))$align,
+    type_info(lib, user_type(lib, "fx_bare_al"))$align)
+})
+
+test_that("an array of a type whose size is not a multiple of its alignment is refused, as C refuses it", {
+  lib <- fixture_lib()
+  decls <- c(
+    "typedef struct { double d; } al32_t __attribute__((aligned(32))); al32_t a1[2];",
+    "typedef struct { void *p[13]; } ub2_t __attribute__((aligned(16))); typedef ub2_t ub2_arr[2];",
+    "typedef int i16_t __attribute__((aligned(16))); struct ia { char c; i16_t x[2]; };",
+    "typedef int i16b_t __attribute__((aligned(16))); void f_ia(i16b_t x[]);"
+  )
+  for (d in decls) {
+    expect_error(ffi_cdef(lib, d), class = "zuffi_declare_error", info = d)
+  }
+  expect_error(ffi_new(typed_fixture(), "fx_named_al[2]"), class = "zuffi_declare_error")
+  # the arrays C allows are laid out (fx_big_al_arr above)
+  expect_identical(ffi_sizeof(typed_fixture(), "fx_big_al[2]"), 64)
+  # Oracle: this leg's compiler refuses each of them too
+  skip_if_no_cc()
+  for (d in decls) {
+    expect_false(cc_run(d, run = FALSE), info = d)
+  }
+  expect_true(cc_run(sub("a1[2]", "a1", decls[[1]], fixed = TRUE), run = FALSE))
+})

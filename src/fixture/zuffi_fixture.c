@@ -564,6 +564,8 @@ const fx_layout_row fx_layout[] = {
     FX_STRUCT(enum fx_color) FX_STRUCT(enum fx_flags) FX_STRUCT(enum fx_small)
     FX_STRUCT(enum fx_neg) FX_STRUCT(struct fx_with_enum) FX_STRUCT(struct fx_fnptr)
     FX_STRUCT(struct fx_arr2d) FX_STRUCT(fx_rgb) FX_STRUCT(struct fx_rgb_line)
+    FX_STRUCT(fx_aligned_int) FX_STRUCT(fx_named_al) FX_STRUCT(fx_bare_al) FX_STRUCT(fx_low_al)
+    FX_STRUCT(fx_big_al) FX_STRUCT(fx_big_al_arr) FX_STRUCT(struct fx_holds_al)
 #undef FX_STRUCT
     /* constants the compiler evaluated, in `size` (test-cdef-layout.R) */
     {"FX_SZ_PADDED", FX_SZ_PADDED, 0, 0}, {"FX_SZ_NESTED", FX_SZ_NESTED, 0, 0},
@@ -603,6 +605,9 @@ const fx_offset_row fx_offsets[] = {
     FX_OFF(struct fx_fnptr, ctx) FX_OFF(struct fx_fnptr, c)
     FX_OFF(struct fx_arr2d, m[1][2]) FX_OFF(struct fx_arr2d, tail)
     FX_OFF(fx_rgb, b) FX_OFF(struct fx_rgb_line, px[2].g) FX_OFF(struct fx_rgb_line, filter[1])
+    FX_OFF(struct fx_holds_al, n) FX_OFF(struct fx_holds_al, c2) FX_OFF(struct fx_holds_al, u)
+    FX_OFF(struct fx_holds_al, b) FX_OFF(struct fx_holds_al, b[1]) FX_OFF(struct fx_holds_al, c3)
+    FX_OFF(struct fx_holds_al, l)
     FX_ABI_OFFSET_ROWS
 };
 #undef FX_OFF

@@ -925,6 +925,22 @@ static int64_t typedef_align(const zc_table *t, int ty) {
   return 0;
 }
 
+/* The alignment a typedef's `aligned` gives a type, or an array's
+   element, which canonical type text does not carry (#33); 0 when no
+   typedef gives one. */
+static int64_t own_align(const zc_table *t, int ty) {
+  for (int guard = 0; guard <= ZC_MAX_DEPTH + 1; guard++) {
+    int64_t al = typedef_align(t, ty);
+    if (al)
+      return al;
+    int r = resolve(t, ty, NULL);
+    if (t->nodes.v[r].kind != T_ARRAY)
+      return 0;
+    ty = t->nodes.v[r].ref;
+  }
+  return 0;
+}
+
 /* Why a value of the type has no size, or NULL; `buf` holds the text. */
 static const char *value_problem(const zc_table *t, int ty, char *buf, size_t n) {
   int r = resolve(t, ty, NULL);
@@ -2343,9 +2359,17 @@ static int apply_suffixes(zp *p, int base) {
       if (bk == T_VOID)
         fail_at(p, s.line, s.col, "an array of `void`");
       char buf[256];
-      if (s.n > 0 && !value_problem(p->t, base, buf, sizeof buf)) {
+      if (!value_problem(p->t, base, buf, sizeof buf)) {
         int64_t es = type_size(p->t, base);
-        if ((double)s.n * (double)es > ZC_MAX_SIZE)
+        /* gcc and clang refuse an element its own alignment does not fit
+           end to end, which only a typedef's `aligned` makes (#33) */
+        int64_t ea = type_align(p->t, base);
+        if (ea > 1 && es % ea != 0)
+          fail_at(p, s.line, s.col,
+                  "the size of an array element (%" PRId64
+                  " bytes) is not a multiple of its alignment (%" PRId64 " bytes)",
+                  es, ea);
+        if (s.n > 0 && (double)s.n * (double)es > ZC_MAX_SIZE)
           fail_at(p, s.line, s.col, "an array larger than 2^53 - 1 bytes");
       }
       base = new_node(p, (znode){T_ARRAY, base, 0, node_depth(p->t, base) + 1, s.n, 0, 0, 0});
@@ -3717,9 +3741,11 @@ static void rtext(const zc_table *t, int ty, sbuf *b) {
   }
 }
 
-int zc_typename(const zc_table *t, const char *text, size_t len, char **out, zc_error *err) {
+int zc_typename(const zc_table *t, const char *text, size_t len, char **out, int64_t *align,
+                zc_error *err) {
   memset(err, 0, sizeof *err);
   *out = NULL;
+  *align = 0;
   zc_table *c = zc_clone(t);
   zp *p = c ? calloc(1, sizeof(zp)) : NULL;
   if (!p) {
@@ -3751,6 +3777,7 @@ int zc_typename(const zc_table *t, const char *text, size_t len, char **out, zc_
   }
   sbuf b = {0};
   rtext(c, ty, &b);
+  *align = own_align(c, ty);
   free(p->tok);
   free(p->sfx);
   free(p->lit.s);

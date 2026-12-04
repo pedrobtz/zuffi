@@ -796,9 +796,10 @@ enters (native coverage), is what alloc-failure's target pattern needs
 reached. Deviation, recorded the same day: the first mutation and
 alloc-failure runs, and so the survivors, can only be read once the
 workflows are on `main` (a dispatch needs the file on the default
-branch); Stage 11 dispatches them and reads them. Whether #41 and #42
-land before 0.1.0 or move under "After 0.1.0" is the maintainer's call;
-until then they keep the exit criterion's second line open.
+branch); Stage 11 dispatches them and reads them. #41 and #42 land
+before 0.1.0, in their own pull request after this stage (the
+maintainer's decision, 2026-12-04); the exit criterion's second line is
+carried into Stage 11, whose exit criteria now include them.
 
 **Design.** [§8](design.md#8-testing).
 
@@ -819,6 +820,12 @@ new features.
   `nold`, cran-special.
 - Dispatch gctorture at step 100 on the branch and fix what it finds,
   with any open `gctorture` issue the scheduled run filed.
+- Dispatch `mutation.yaml` and `alloc-failure.yaml` on `main` and read
+  them: a survivor or failure that shows a missing oracle is a test here
+  or an issue (Stage 10's deviation).
+- Added 2026-12-04: [#41](https://github.com/pedrobtz/zuffi/issues/41)
+  and [#42](https://github.com/pedrobtz/zuffi/issues/42), Stage 10's
+  gaps, closed before this stage merges (their own pull request).
 
 **Tests.**
 

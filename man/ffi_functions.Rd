@@ -18,6 +18,7 @@ A data frame with one row per function, in the order declared:
 Lists what \code{\link[=ffi_cdef]{ffi_cdef()}} declared in a library handle, with whether
 zuffi can call each one and, if not, why (D12): a type it cannot pass,
 a symbol the library does not export, a body it skipped.
+\code{\link[=ffi_constants]{ffi_constants()}} lists the constants.
 }
 \examples{
 lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")

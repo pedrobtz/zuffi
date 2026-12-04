@@ -30,7 +30,8 @@
 #' Each enumerator and `#define` constant is bound into the handle too:
 #' an integer when R's integers hold it, a double when a double holds it
 #' exactly, a string for a string constant. One that R cannot hold
-#' exactly raises an error when it is read. A function or constant
+#' exactly raises an error when it is read; [ffi_constants()] lists
+#' them. A function or constant
 #' declared again replaces the earlier one; a type declared again must be
 #' the same type. A function declared with `()` takes no arguments, as
 #' `(void)`, and a pointer to a function or to an array is a `void *`.
@@ -231,35 +232,42 @@ unsupported_function <- function(name, reason) {
 }
 
 # An enumerator or #define constant, as R holds it exactly, or an active
-# binding that raises why it cannot.
+# binding that raises why it cannot; recorded for ffi_constants() with its
+# C kind and, for one that cannot be read, the reason.
 bind_constant <- function(lib, journal, e) {
-  fail <- function(msg, kind) {
-    force(msg)
-    function(value) {
+  types <- lib_types(lib)
+  kind <- switch(e$ctype, string = "string", double = "double", "integer")
+  set <- function(value, reason = NA_character_) {
+    types$seq <- types$seq + 1
+    journal$set(lib, e$name, value, !is.na(reason))
+    journal$set(constants_env(types), e$name, list(kind = kind, reason = reason, seq = types$seq))
+  }
+  fail <- function(msg, class) {
+    set(function(value) {
       if (!missing(value)) zuffi_abort(sprintf("`%s` is a C constant.", e$name), "type")
-      zuffi_abort(msg, kind)
-    }
+      zuffi_abort(msg, class)
+    }, msg)
   }
   if (e$ctype == "string") {
     bytes <- e$value
     if (any(bytes == as.raw(0))) {
-      return(journal$set(lib, e$name, fail(sprintf("The string constant `%s` holds a NUL byte, which an R string cannot.", e$name), "encoding"), TRUE))
+      return(fail(sprintf("The string constant `%s` holds a NUL byte, which an R string cannot.", e$name), "encoding"))
     }
     s <- rawToChar(bytes)
     if (!validUTF8(s)) {
-      return(journal$set(lib, e$name, fail(sprintf("The string constant `%s` is not valid UTF-8.", e$name), "encoding"), TRUE))
+      return(fail(sprintf("The string constant `%s` is not valid UTF-8.", e$name), "encoding"))
     }
     Encoding(s) <- "UTF-8"
-    return(journal$set(lib, e$name, s))
+    return(set(s))
   }
   v <- e$value
   if (e$ctype == "int") {
     if (!isTRUE(e$exact)) {
-      return(journal$set(lib, e$name, fail(sprintf("The constant `%s` is an integer that a double does not hold exactly.", e$name), "range"), TRUE))
+      return(fail(sprintf("The constant `%s` is an integer that a double does not hold exactly.", e$name), "range"))
     }
     if (abs(v) <= .Machine$integer.max) v <- as.integer(v)
   }
-  journal$set(lib, e$name, v)
+  set(v)
 }
 
 #' The functions a handle declares
@@ -267,6 +275,7 @@ bind_constant <- function(lib, journal, e) {
 #' Lists what [ffi_cdef()] declared in a library handle, with whether
 #' zuffi can call each one and, if not, why (D12): a type it cannot pass,
 #' a symbol the library does not export, a body it skipped.
+#' [ffi_constants()] lists the constants.
 #'
 #' @param lib A handle from [ffi_dlopen()].
 #' @return A data frame with one row per function, in the order declared:

@@ -44,6 +44,8 @@ enum zc_e { ZC_E1 = 3, ZC_E2 };
 #define ZC_INACTIVE 5
 #endif
 #define ZC_SELF ZC_SELF
+#define ZC_LOOP (ZC_LOOP + 1)
+#define ZC_FNLIKE ZC_TWICE
 #define ZC_GLUE(a, b) a##b
 #define ZC_PASTE_BAD ZC_GLUE(/, /)
 #define ZC_AFTER_PASTE 5

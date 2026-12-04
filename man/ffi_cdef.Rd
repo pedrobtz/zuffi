@@ -48,7 +48,8 @@ call raise a \code{zuffi_unsupported_error} that says why, and
 Each enumerator and \verb{#define} constant is bound into the handle too:
 an integer when R's integers hold it, a double when a double holds it
 exactly, a string for a string constant. One that R cannot hold
-exactly raises an error when it is read. A function or constant
+exactly raises an error when it is read; \code{\link[=ffi_constants]{ffi_constants()}} lists
+them. A function or constant
 declared again replaces the earlier one; a type declared again must be
 the same type. A function declared with \verb{()} takes no arguments, as
 \code{(void)}, and a pointer to a function or to an array is a \verb{void *}.

@@ -235,3 +235,30 @@ expect_constant <- function(lib, name, kind, value, header, exact = NA) {
     expect_identical(charToRaw(got), bytes, info = info)
   }
 }
+
+# A header written for one test, in its own directory: list(header,
+# include), as ffi_include() takes them.
+local_header <- function(lines, name = "local.h", env = parent.frame()) {
+  dir <- withr::local_tempdir("zuffi-header", .local_envir = env)
+  writeLines(lines, file.path(dir, name))
+  list(header = name, include = normalizePath(dir, winslash = "/"))
+}
+
+# The kind ffi_constants() gives for the compiler's kind of a constant
+# (compiler_constants(): "i" and "u" integers, "f" floating, "s" a string).
+constant_kind <- function(cc_kind) {
+  unname(c(i = "integer", u = "integer", f = "double", s = "string")[cc_kind])
+}
+
+# Whether R holds the compiler's value exactly (D5): an integer a double
+# holds, a string with no NUL that is UTF-8.
+constant_readable <- function(cc_kind, value, exact) {
+  if (cc_kind %in% c("i", "u")) {
+    return(exact)
+  }
+  if (cc_kind != "s") {
+    return(TRUE)
+  }
+  bytes <- if (nzchar(value)) as.raw(strtoi(substring(value, seq(1, nchar(value), 2), seq(2, nchar(value), 2)), 16L)) else raw()
+  !any(bytes == as.raw(0)) && validUTF8(rawToChar(bytes))
+}

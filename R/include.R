@@ -27,7 +27,8 @@
 #' includes, defines is expanded and bound into the handle where the
 #' parser can evaluate the expansion as an integer, floating or string
 #' constant, as [ffi_cdef()] binds a `#define`. The rest (macros that
-#' expand to a type, a function call or nothing) are skipped.
+#' expand to a type, a function call or nothing) are skipped, and
+#' [ffi_constants()] lists them with the reason.
 #'
 #' The preprocessor's output is cached for the session, by header, include
 #' directories, `defines` and preprocessor, and used again while no file
@@ -108,16 +109,16 @@ ffi_include <- function(header, lib, include = character(), defines = character(
     vapply(res$changes, function(e) if (e$kind == "function") e$name else "", "")
   )
   keep <- !pp$constants$name %in% funs
-  text <- paste0("#define ", pp$constants$name[keep], " ", pp$constants$value[keep], collapse = "\n")
+  # sprintf(), not paste0(), so that no constants is no lines (paste0()
+  # would make one `#define` with no name)
+  text <- paste(sprintf("#define %s %s", pp$constants$name[keep], pp$constants$value[keep]), collapse = "\n")
   con <- .Call(zuffi_cdef_constants, res$table, enc2utf8(text))
   cdef_bind(lib, c(res$changes, con$changes), con$table, FALSE, annotate)
-  types <- lib_types(lib)
-  skipped <- skipped_frame(con$skipped)
   refused <- pp$refused[!pp$refused %in% funs]
-  types$skipped <- rbind(skipped, data.frame(
+  record_skipped(lib, rbind(skipped_frame(con$skipped), data.frame(
     name = refused, reason = rep("the preprocessor refused its expansion", length(refused)),
     stringsAsFactors = FALSE
-  ))
+  )))
   invisible(lib)
 }
 

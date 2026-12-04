@@ -182,6 +182,29 @@ test_that("a declaration the parser refuses is placed in its file and line", {
   expect_identical(nrow(ffi_functions(lib)), 0L)
 })
 
+test_that("a header in a directory with spaces and non-ASCII in its name is read", {
+  skip_if_no_cc()
+  base <- withr::local_tempdir()
+  name <- "with space"
+  # non-ASCII where the locale can name the file; gcc on Windows opens
+  # paths in the ANSI code page, so there the name stays ASCII
+  if (.Platform$OS.type != "windows" && l10n_info()[["UTF-8"]]) name <- paste(name, "caf\u00e9")
+  dir <- file.path(base, name)
+  dir.create(dir)
+  inc <- file.path(dir, "inc dir")
+  dir.create(inc)
+  writeLines(c("#define ZS_IN 7", "struct zs { char c; double d; };"), file.path(inc, "zs inner.h"))
+  writeLines(c("#include \"zs inner.h\"", "#define ZS_TOP (ZS_IN * 6)"), file.path(dir, "top header.h"))
+  lib <- include_lib()
+  ffi_include(file.path(dir, "top header.h"), lib, include = inc)
+  expect_identical(lib$ZS_TOP, 42L)
+  expect_identical(ffi_offsetof(lib, "struct zs", "d"), 8)
+  # and by name, found in `include`
+  other <- include_lib()
+  ffi_include("zs inner.h", other, include = inc)
+  expect_identical(other$ZS_IN, 7L)
+})
+
 test_that("the preprocessor's output is cached until a file it read changes", {
   skip_if_no_cc()
   runs <- 0L

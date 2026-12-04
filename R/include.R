@@ -112,7 +112,12 @@ ffi_include <- function(header, lib, include = character(), defines = character(
   con <- .Call(zuffi_cdef_constants, res$table, enc2utf8(text))
   cdef_bind(lib, c(res$changes, con$changes), con$table, FALSE, annotate)
   types <- lib_types(lib)
-  types$skipped <- skipped_frame(con$skipped)
+  skipped <- skipped_frame(con$skipped)
+  refused <- pp$refused[!pp$refused %in% funs]
+  types$skipped <- rbind(skipped, data.frame(
+    name = refused, reason = rep("the preprocessor refused its expansion", length(refused)),
+    stringsAsFactors = FALSE
+  ))
   invisible(lib)
 }
 
@@ -209,24 +214,59 @@ preprocess <- function(header, include, defines, preprocessor) {
   )
   first <- run_cc(cc, unit, include, c("-E", "-dD"), header)
   scan <- scan_output(first$lines, first$unit)
-  # the probe: one line per macro name, which the preprocessor expands
-  probe <- c(unit, sprintf("zuffi_probe_(\"%s\") %s", scan$names, scan$names))
-  second <- run_cc(cc, probe, include, "-E", header)
-  rx <- "^zuffi_probe_\\(\"([A-Za-z_][A-Za-z0-9_]*)\"\\)[[:space:]]*(.*?)[[:space:]]*$"
-  hits <- grep(rx, second$lines, perl = TRUE, value = TRUE)
-  name <- sub(rx, "\\1", hits, perl = TRUE)
-  value <- sub(rx, "\\2", hits, perl = TRUE)
+  probed <- probe_macros(cc, unit, scan$names, include, header)
+  name <- probed$name
+  value <- probed$value
   # a macro that expands to its own name is one the header did not define
   # in the end, or defines to an enumerator of the same name
   keep <- value != name & name %in% scan$names
   out <- list(
     decls = enc2utf8(paste(scan$decls, collapse = "\n")),
     constants = data.frame(name = name[keep], value = value[keep], stringsAsFactors = FALSE),
+    refused = probed$refused,
     files = scan$files
   )
   out$stamps <- file_stamps(out$files)
   include_cache$set(key, out)
   out
+}
+
+# The probe: one line per macro name, `zuffi_probe_("NAME") NAME`, which
+# the preprocessor expands. `-P` keeps each expansion on its line (gcc
+# otherwise breaks a line with a marker where a token comes from a system
+# header's macro), and a line that does not start a probe still continues
+# the one before. A macro whose expansion the preprocessor refuses (a `##`
+# that pastes no token, as MinGW's headers have) is dropped and the rest
+# probed again: its name is returned in `refused`.
+probe_macros <- function(cc, unit, names, include, header) {
+  refused <- character()
+  for (attempt in 1:4) {
+    first <- length(unit) + 1L
+    probe <- c(unit, sprintf("zuffi_probe_(\"%s\") %s", names, names))
+    run <- run_cc(cc, probe, include, c("-E", "-P"), header, fail = attempt < 4)
+    if (is.null(run$status)) break
+    # the probe lines the preprocessor named in its errors
+    rx <- "^(.*[/\\\\])?unit\\.c:([0-9]+):([0-9]+:)? *(fatal )?error:.*$"
+    at <- as.integer(sub(rx, "\\2", grep(rx, run$msg, value = TRUE, perl = TRUE), perl = TRUE))
+    at <- unique(at[at >= first & at <= length(probe)]) - first + 1L
+    if (!length(at)) {
+      preprocess_abort(run$msg, header, run$status)
+    }
+    refused <- c(refused, names[at])
+    names <- names[-at]
+  }
+  lines <- run$lines[!grepl("^#", run$lines)]
+  starts <- startsWith(lines, "zuffi_probe_(")
+  group <- cumsum(starts)
+  lines <- lines[group > 0]
+  joined <- vapply(split(trimws(lines), group[group > 0]), paste, "", collapse = " ", USE.NAMES = FALSE)
+  rx <- "^zuffi_probe_\\(\"([A-Za-z_][A-Za-z0-9_]*)\"\\)[[:space:]]*(.*?)[[:space:]]*$"
+  hits <- grep(rx, joined, perl = TRUE, value = TRUE)
+  list(
+    name = sub(rx, "\\1", hits, perl = TRUE),
+    value = sub(rx, "\\2", hits, perl = TRUE),
+    refused = refused
+  )
 }
 
 include_cache <- local({
@@ -300,7 +340,7 @@ expand_pack <- function(line, defs, def_rx) {
 # Run the preprocessor on `unit` (lines of C), with the arguments in a
 # response file so that no shell quotes them: list(lines, unit), `unit`
 # the file it read, normalised.
-run_cc <- function(cc, unit, include, flags, header) {
+run_cc <- function(cc, unit, include, flags, header, fail = FALSE) {
   dir <- tempfile("zuffi-include")
   dir.create(dir)
   on.exit(unlink(dir, recursive = TRUE))
@@ -315,6 +355,9 @@ run_cc <- function(cc, unit, include, flags, header) {
   lines <- if (file.exists(out)) readLines(out, warn = FALSE) else character()
   if (!identical(as.integer(status), 0L)) {
     msg <- if (file.exists(err)) readLines(err, warn = FALSE) else character()
+    if (fail) {
+      return(list(lines = lines, unit = src, status = status, msg = msg))
+    }
     preprocess_abort(msg, header, status)
   }
   list(lines = lines, unit = src)

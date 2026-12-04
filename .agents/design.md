@@ -526,7 +526,15 @@ kept on the handle (`attr(lib, "types")$skipped`) and not yet
 exported: what the "listed" of the paragraph above means to a user is
 the maintainer's call. gcc prints `#pragma pack(push, NAME)` with NAME
 unexpanded, so an object-like macro whose value is a number is put in
-its place.*
+its place. The probe run takes `-P`: without it gcc breaks a line with
+a marker where a token comes from a system header's macro (gcc PR
+60723), and `INT_MAX` or MinGW's `__MINGW64_VERSION_STR` lost their
+values on the Linux and Windows legs; a line that does not start a probe
+still continues the one before. A macro whose expansion the
+preprocessor itself refuses (MinGW's `uv.h` pastes `/` and `/` into a
+comment) fails the whole run, so its probe line, named in the error, is
+dropped and the rest probed again, up to four runs; it is skipped with
+the reason "the preprocessor refused its expansion".*
 
 Header processing is cached per header path, modification time, macro
 set and preprocessor, in memory, because parsing a large header such
@@ -552,7 +560,14 @@ type's size, and refuses an enumerator outside its range. And an
 integer constant is exact (D5) when a double holds it, as for a call's
 64-bit result, not when it is within 2^53: `LLONG_MIN` from
 `<limits.h>` was refused, which the compiler's own values in
-`test-include-constants.R` showed.*
+`test-include-constants.R` showed. `typeof` (and `__typeof__`,
+`typeof_unqual`) of a type is that type; of an expression, which the
+parser does not type, it is incomplete with that reason (gcc 15's and
+clang 23's `<stddef.h>` define `nullptr_t` as `typeof(nullptr)`). A
+static assertion whose condition needs the size or alignment of a type
+zuffi does not lay out (a struct with bit-fields, in macOS SDK 26.6's
+`<mach/message.h>`) is the compiler's check to make and is not checked;
+every other is, and a false one is an error.*
 
 What a header cannot say, `ffi_include()` cannot know. Ownership,
 array lengths, nullability and out-parameters are not in C's types. An

@@ -6,7 +6,7 @@
 test_that("every constant bound from a header is the value the compiler prints", {
   skip_on_cran()
   skip_if_no_cc()
-  heads <- c(list(constants = list(header = "constants.h", include = header_path())), fixture_headers()[intersect(names(fixture_headers()), c("zstd", "sqlite"))])
+  heads <- constant_headers()
   for (h in heads) {
     lib <- include_lib()
     ffi_include(h$header, lib, include = h$include)
@@ -25,7 +25,7 @@ test_that("every constant bound from a header is the value the compiler prints",
 test_that("no constant the compiler can evaluate is skipped", {
   skip_on_cran()
   skip_if_no_cc()
-  heads <- c(list(constants = list(header = "constants.h", include = header_path())), fixture_headers()[intersect(names(fixture_headers()), c("zstd", "sqlite"))])
+  heads <- constant_headers()
   for (h in heads) {
     lib <- include_lib()
     ffi_include(h$header, lib, include = h$include)
@@ -60,4 +60,34 @@ test_that("the probe's choices on the fixture header are the expected ones", {
   expect_identical(lib$ZC_UTF8, "caf\u00e9")
   # a function's name is not taken by a macro of the same name
   expect_true(is.function(lib$zc_fn))
+  # an expansion the preprocessor refuses (a paste that makes no token) is
+  # skipped with its reason, and the macros after it are still probed
+  expect_identical(sk$reason[sk$name == "ZC_PASTE_BAD"], "the preprocessor refused its expansion")
+  expect_identical(lib$ZC_AFTER_PASTE, 5L)
+})
+
+test_that("an expansion the preprocessor breaks across lines is read whole", {
+  # gcc marks where a token from a system header's macro starts (PR 60723)
+  # by breaking the line with a marker; zuffi asks for -P, and still joins
+  # what continues a probe line. Oracle: the expansion as written.
+  cc <- list(name = "cc", command = "cc", program = "cc", args = character())
+  local_mocked_bindings(run_cc = function(cc, unit, include, flags, header, fail = FALSE) {
+    list(lines = c(
+      "int zc_decl;",
+      "zuffi_probe_(\"ZJ_INT\")",
+      "# 120 \"/usr/include/limits.h\" 3 4",
+      " 2147483647",
+      "# 20 \"unit.c\"",
+      "zuffi_probe_(\"ZJ_STR\") \"11\"",
+      "# 5 \"/mingw/include/_mingw_mac.h\" 3",
+      " \".\" \"0\"",
+      "",
+      "zuffi_probe_(\"ZJ_LAST\") (1 +",
+      " 2)"
+    ), unit = "unit.c")
+  })
+  got <- probe_macros(cc, "#include <x.h>", c("ZJ_INT", "ZJ_STR", "ZJ_LAST"), character(), "x.h")
+  expect_identical(got$name, c("ZJ_INT", "ZJ_STR", "ZJ_LAST"))
+  expect_identical(got$value, c("2147483647", "\"11\" \".\" \"0\"", "(1 + 2)"))
+  expect_identical(got$refused, character())
 })

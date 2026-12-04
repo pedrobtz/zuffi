@@ -73,7 +73,8 @@
   error says what is missing. `zuffi_info()$preprocessors` lists the
   preprocessors found.
 * `ffi_cdef()` reads Apple's block pointers (making what holds them
-  incomplete) and enums with a fixed underlying type, and binds a 64-bit
+  incomplete), enums with a fixed underlying type and `typeof`, does not
+  check a static assertion on a type it does not lay out, and binds a 64-bit
   constant that a double holds exactly, such as `LLONG_MIN`, instead of
   refusing it.
 

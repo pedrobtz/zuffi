@@ -36,7 +36,9 @@ test_that("a header's functions, types and constants are bound", {
   expect_identical(ffi_sizeof(lib, "ZSTD_inBuffer"), 3 * as.double(.Machine$sizeof.pointer))
   expect_identical(lib$ZSTD_CLEVEL_DEFAULT, 3L)
   # constants that are expressions of other macros, expanded by the probe
-  ver <- as.integer(regmatches(src, regexpr("(?<=#define ZSTD_VERSION_(MAJOR|MINOR|RELEASE)) +[0-9]+", src, perl = TRUE)))
+  m <- regmatches(src, regexec("^#define ZSTD_VERSION_(MAJOR|MINOR|RELEASE) +([0-9]+)", src))
+  ver <- as.integer(vapply(m[lengths(m) > 0], `[`, "", 3L))
+  expect_length(ver, 3L)
   expect_identical(lib$ZSTD_VERSION_NUMBER, ver[[1]] * 10000L + ver[[2]] * 100L + ver[[3]])
   # enums, with their enumerators as constants
   expect_identical(lib$ZSTD_e_end, 2L)
@@ -81,6 +83,7 @@ test_that("packed, aligned and #pragma pack headers lay out as the compiler's", 
   expect_identical(ffi_sizeof(lib, "zp_packed_t"), 9)
   expect_identical(ffi_sizeof(lib, "struct zp_aligned"), 32)
   expect_identical(ffi_offsetof(lib, "struct zp_aligned_member", "i"), 16)
+  expect_identical(ffi_sizeof(lib, "zp_unwind_t"), 13 * as.double(.Machine$sizeof.pointer))
   expect_gt(ffi_sizeof(lib, "struct zp_natural"), ffi_sizeof(lib, "struct zp_pragma1"))
 })
 

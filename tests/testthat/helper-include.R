@@ -28,6 +28,14 @@ fixture_headers <- function() {
   heavy(all, all["zstd"])
 }
 
+# The headers whose constants are checked against the compiler: zuffi's
+# own, and zstd's and sqlite's (with the system headers they include),
+# except under heavy(), where each skipped macro's compile costs most.
+constant_headers <- function() {
+  own <- list(constants = list(header = "constants.h", include = header_path()))
+  c(own, heavy(fixture_headers()[c("zstd", "sqlite")], list()))
+}
+
 # A handle to declare a header into when its library is not loaded: the
 # fixture. Functions the fixture does not export are listed, not callable.
 include_lib <- function(env = parent.frame()) fixture_lib(env = env)
@@ -118,7 +126,12 @@ expect_layouts_match <- function(lib, header, include, defines = character()) {
   whole <- !nzchar(cc$member)
   got <- cc
   got$value[whole] <- vapply(cc$type[whole], function(t) ffi_sizeof(lib, t), 0)
-  got$align[whole] <- vapply(cc$type[whole], function(t) as.double(lib_types(lib)$structs[[t]]$align), 0)
+  # the alignment as C defines it: the offset of a T after a char, which
+  # counts an `aligned` typedef's own alignment (glibc's
+  # __pthread_unwind_buf_t), not only its struct's
+  probes <- sprintf("zuffi_al_%d", seq_len(sum(whole)))
+  ffi_cdef(lib, sprintf("struct %s { char c; %s x; };", probes, cc$type[whole]))
+  got$align[whole] <- vapply(probes, function(s) ffi_offsetof(lib, paste("struct", s), "x"), 0)
   got$value[!whole] <- vapply(which(!whole), function(k) ffi_offsetof(lib, cc$type[[k]], cc$member[[k]]), 0)
   bad <- got$value != cc$value | got$align != cc$align
   expect_identical(
@@ -188,7 +201,10 @@ expect_constant <- function(lib, name, kind, value, header) {
   if (kind %in% c("i", "u")) {
     exact <- sprintf("%.0f", as.numeric(value)) == value
     if (!exact) {
-      return(expect_s3_class(got, "zuffi_range_error"))
+      return(expect_true(
+        inherits(got, "zuffi_range_error"),
+        info = paste(info, kind, value, "zuffi gave:", paste(format(got), collapse = " "))
+      ))
     }
     expect_true(is.numeric(got) && length(got) == 1, info = info)
     expect_identical(sprintf("%.0f", as.numeric(got)), value, info = info)
@@ -201,7 +217,7 @@ expect_constant <- function(lib, name, kind, value, header) {
     bytes <- if (nzchar(value)) as.raw(strtoi(substring(value, seq(1, nchar(value), 2), seq(2, nchar(value), 2)), 16L)) else raw()
     s <- rawToChar(bytes[bytes != as.raw(0)])
     if (any(bytes == as.raw(0)) || !validUTF8(s)) {
-      return(expect_s3_class(got, "zuffi_encoding_error"))
+      return(expect_true(inherits(got, "zuffi_encoding_error"), info = paste(info, value)))
     }
     expect_type(got, "character")
     expect_identical(charToRaw(got), bytes, info = info)

@@ -7,3 +7,9 @@
 struct ZP_ALIGNED(32) zp_aligned { char c; };
 struct zp_aligned_member { char c; int i ZP_ALIGNED(16); char d; };
 struct zp_holds_aligned { char c; struct zp_aligned a; };
+/* an `aligned` typedef raises the typedef's alignment, not its struct's
+   or its size (glibc's __pthread_unwind_buf_t, bare `__aligned__`) */
+#ifdef __GNUC__
+typedef struct { void *p[13]; } zp_unwind_t __attribute__((__aligned__));
+typedef struct zp_eight { double d; } zp_eight_t __attribute__((aligned(32)));
+#endif

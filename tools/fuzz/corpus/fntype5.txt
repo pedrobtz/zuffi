@@ -1,0 +1,2 @@
+//F
+enum color (*)(vec *, int (*)(int), _Complex double)

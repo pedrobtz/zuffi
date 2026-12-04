@@ -11,7 +11,12 @@
    - a type name ("//T\n" first) never changes the table;
    - constants ("//C\n" first, ffi_include()'s probe lines) never fail
      but for memory, each line that is not read is listed as skipped with
-     a reason, and the table they make still round-trips.
+     a reason, and the table they make still round-trips;
+   - a function-pointer type ("//F\n" first, a callback's signature)
+     never changes the table, and when it can be called, the canonical
+     signature it is tagged with reads back to the same result,
+     parameters and variadic flag (one that cannot be called is tagged
+     with `void` for what zuffi cannot pass, so it does not).
 
    Built with -DZUFFI_FUZZ_MAIN it is also a standalone driver that runs
    each file given (a replay), or with `-mutate N`, N naive mutations of
@@ -83,6 +88,30 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     char *after = zc_print(t, 1);
     if (after && strcmp(before, after) != 0)
       die("a type name changed the table", before, after);
+    free(after);
+  } else if (size >= 4 && memcmp(data, "//F\n", 4) == 0) {
+    zc_fn f, g;
+    if (zc_fntype(t, (const char *)data + 4, size - 4, &f, &err) == 0) {
+      if (!f.ret || !f.text || (f.nargs && !f.args))
+        die("a function type gave no text", NULL, NULL);
+      if (!f.reason) {
+        if (zc_fntype(t, f.text, strlen(f.text), &g, &err))
+          die("a function type written back does not read", err.msg, f.text);
+        int same = strcmp(f.ret, g.ret) == 0 && f.nargs == g.nargs &&
+                   f.variadic == g.variadic && !g.reason;
+        for (int k = 0; same && k < f.nargs; k++)
+          same = strcmp(f.args[k], g.args[k]) == 0;
+        if (!same)
+          die("a function type written back reads differently", f.text, g.text);
+        zc_fn_free(&g);
+      }
+      zc_fn_free(&f);
+    } else if (!err.msg[0]) {
+      die("a failed function type gave no message", NULL, NULL);
+    }
+    char *after = zc_print(t, 1);
+    if (after && strcmp(before, after) != 0)
+      die("a function type changed the table", before, after);
     free(after);
   } else if (size >= 4 && memcmp(data, "//C\n", 4) == 0) {
     char *skipped = NULL;

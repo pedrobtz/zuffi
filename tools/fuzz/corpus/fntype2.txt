@@ -1,0 +1,2 @@
+//F
+void (*)(pt, struct node *, ...)

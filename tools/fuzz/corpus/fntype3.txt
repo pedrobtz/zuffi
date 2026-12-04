@@ -1,0 +1,2 @@
+//F
+int (*)(long double)

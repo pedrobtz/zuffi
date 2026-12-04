@@ -313,3 +313,49 @@ test_that("static assertions are checked where zuffi has the layout", {
   # and the state after an unchecked assertion does not leak into the next
   expect_error(ffi_cdef(lib, c("_Static_assert(sizeof(struct zsa_bits) == 1, \"\");", "_Static_assert(1 == 2, \"\");")), class = "zuffi_declare_error")
 })
+
+test_that("aarch64's builtin vector types are read as unsupported types", {
+  # glibc's <bits/math-vector.h> on aarch64 names them (found on the
+  # ubuntu-24.04-arm leg): AdvSIMD __Float32x4_t, SVE __SVFloat32_t
+  lib <- fixture_lib()
+  ffi_cdef(lib, c(
+    "typedef __Float32x4_t zv_f32x4;",
+    "typedef __SVBool_t zv_svbool;",
+    "typedef __Uint8x16_t zv_u8;",
+    "zv_f32x4 zv_fn(zv_f32x4 x);",
+    "struct zv_holds { int a; __Float64x2_t v; };"
+  ))
+  fns <- ffi_functions(lib)
+  expect_match(fns$reason[fns$name == "zv_fn"], "__Float32x4_t", fixed = TRUE)
+  expect_error(ffi_sizeof(lib, "struct zv_holds"), "vector type", class = "zuffi_unsupported_error")
+  ffi_cdef(lib, "int zv_sv(zv_svbool *b, zv_svbool v);")
+  fns <- ffi_functions(lib)
+  expect_match(fns$reason[fns$name == "zv_sv"], "__SVBool_t", fixed = TRUE)
+  # names that only look alike are ordinary identifiers
+  ffi_cdef(lib, c("typedef int __Float32_t;", "typedef int __Int8x_t;", "typedef int __SV_t;"))
+  expect_identical(ffi_sizeof(lib, "__Float32_t"), 4)
+  expect_identical(ffi_sizeof(lib, "__Int8x_t"), 4)
+  again <- fixture_lib()
+  ffi_cdef(again, cdef_print(lib))
+  expect_identical(cdef_print(again, verbose = TRUE), cdef_print(lib, verbose = TRUE))
+})
+
+test_that("a complex type of an unsupported floating type is unsupported", {
+  # gcc 14's <avx512fp16intrin.h> (MinGW's uv.h reaches it):
+  # `_mm512_set1_pch (_Float16 _Complex __A)`
+  lib <- fixture_lib()
+  ffi_cdef(lib, c(
+    "int zc16_a(_Float16 _Complex x);",
+    "int zc16_b(_Complex _Float16 x);",
+    "struct zc16_s { int a; const _Float16 _Complex z; };"
+  ))
+  fns <- ffi_functions(lib)
+  expect_match(fns$reason[fns$name == "zc16_a"], "_Float16 _Complex", fixed = TRUE)
+  expect_match(fns$reason[fns$name == "zc16_b"], "_Float16 _Complex", fixed = TRUE)
+  expect_error(ffi_sizeof(lib, "struct zc16_s"), "_Float16 _Complex", class = "zuffi_unsupported_error")
+  expect_error(ffi_cdef(lib, "int zc16_c(_Float16 int x);"), class = "zuffi_declare_error")
+  expect_error(ffi_cdef(lib, "int zc16_d(_Float16 _Complex _Complex x);"), class = "zuffi_declare_error")
+  again <- fixture_lib()
+  ffi_cdef(again, cdef_print(lib))
+  expect_identical(cdef_print(again, verbose = TRUE), cdef_print(lib, verbose = TRUE))
+})

@@ -91,11 +91,12 @@ static const struct {
     {"__int128_t", S_INT128}, {"__uint128_t", S_UINT128}};
 #define NBUILTIN ((int)(sizeof builtin_names / sizeof builtin_names[0]))
 
-#if defined(__BIGGEST_ALIGNMENT__)
-#define BIGGEST_ALIGN __BIGGEST_ALIGNMENT__
-#else
+/* What a bare `__attribute__((aligned))` gives: 16 bytes on x86-64 and
+   aarch64, the targets zuffi supports, in gcc (ATTRIBUTE_ALIGNED_VALUE)
+   and clang (DefaultAlignForAttributeAligned) alike. Not the building
+   compiler's __BIGGEST_ALIGNMENT__, which -mavx (or a distribution's
+   default -march) raises to 32 without changing what `aligned` means. */
 #define BIGGEST_ALIGN 16
-#endif
 
 /* ---------------------------------------------------------------------- */
 /* The table */
@@ -1940,10 +1941,51 @@ static const char *const type_words[] = {
     "_Alignas", "alignas",  "__declspec", "_Imaginary", "typeof",    "__typeof__",
     "__typeof", "typeof_unqual", "__typeof_unqual__"};
 
+/* gcc's and clang's builtin aarch64 vector types, which glibc's
+   <bits/math-vector.h> names: AdvSIMD `__Float32x4_t` (also __Int, __Uint,
+   __Poly, __Bfloat, __Mfloat, an element width, `x`, a count) and SVE
+   `__SVFloat32_t`, `__SVBool_t`. Reserved names: zuffi reads them as types
+   it does not support (D12). */
+static int az_digit(char c) { return c >= '0' && c <= '9'; }
+
+static int is_vector_builtin(zp *p, const ztok *k) {
+  if (k->kind != K_IDENT || k->len < 6)
+    return 0;
+  const char *s = p->src + k->pos;
+  size_t n = (size_t)k->len;
+  if (s[0] != '_' || s[1] != '_' || s[n - 2] != '_' || s[n - 1] != 't')
+    return 0;
+  if (n > 6 && s[2] == 'S' && s[3] == 'V') {
+    for (size_t i = 4; i < n - 2; i++)
+      if (!(az_digit(s[i]) || (s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z')))
+        return 0;
+    return s[4] >= 'A' && s[4] <= 'Z';
+  }
+  static const char *const kinds[] = {"Int", "Uint", "Float", "Poly", "Bfloat", "Mfloat"};
+  for (size_t j = 0; j < sizeof kinds / sizeof kinds[0]; j++) {
+    size_t kl = strlen(kinds[j]), i = 2 + kl;
+    if (n <= i || strncmp(s + 2, kinds[j], kl) != 0)
+      continue;
+    size_t d = 0;
+    while (i < n - 2 && az_digit(s[i]))
+      i++, d++;
+    if (!d || i >= n - 2 || s[i] != 'x')
+      return 0;
+    i++;
+    d = 0;
+    while (i < n - 2 && az_digit(s[i]))
+      i++, d++;
+    return d && i == n - 2;
+  }
+  return 0;
+}
+
 /* A keyword that begins or qualifies a type: never a declarator's name. */
 static int is_type_keyword(zp *p, const ztok *k) {
   if (k->kind != K_IDENT)
     return 0;
+  if (is_vector_builtin(p, k))
+    return 1;
   for (size_t i = 0; i < sizeof type_words / sizeof type_words[0]; i++)
     if (tok_is(p, k, type_words[i]))
       return 1;
@@ -2120,6 +2162,16 @@ static void parse_specifiers(zp *p, zspec *s, int ctx) {
       p->i++;
       continue;
     }
+    if (is_vector_builtin(p, k)) {
+      if (other >= 0)
+        fail(p, "two types in one declaration");
+      char why[128];
+      snprintf(why, sizeof why, "`%.*s` (a vector type) is not supported",
+               (int)(k->len < 60 ? k->len : 60), p->src + k->pos);
+      other = mk_bad(p, BAD_NAMED, -1, why, intern(p, p->src + k->pos, (size_t)k->len), 0);
+      p->i++;
+      continue;
+    }
     /* a typedef name, only where no other type has been given */
     int any = n_void + n_char + n_short + n_int + n_long + n_float + n_double + n_signed +
               n_unsigned + n_bool + n_int128 + n_complex;
@@ -2145,7 +2197,15 @@ static void parse_specifiers(zp *p, zspec *s, int ctx) {
   int any = n_void + n_char + n_short + n_int + n_long + n_float + n_double + n_signed +
             n_unsigned + n_bool + n_int128;
   int base;
-  if (other >= 0) {
+  const znode *on = other >= 0 ? &p->t->nodes.v[other] : NULL;
+  if (on && !any && n_complex == 1 && on->kind == T_BAD && on->c == BAD_NAMED &&
+      on->ref < 0 && on->b != NOSTR) {
+    /* `_Float16 _Complex` (gcc's <avx512fp16intrin.h>): still unsupported */
+    char sp[160], why[200];
+    snprintf(sp, sizeof sp, "%.120s _Complex", STR(p->t, on->b));
+    snprintf(why, sizeof why, "`%s` is not supported", sp);
+    base = mk_bad(p, BAD_NAMED, -1, why, intern(p, sp, strlen(sp)), 0);
+  } else if (other >= 0) {
     if (any || n_complex)
       fail_at(p, start_line, start_col, "two types in one declaration");
     base = other;

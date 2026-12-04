@@ -543,6 +543,13 @@ comment) fails the whole run, so its probe line, named in the error
 definition first), is dropped and the rest probed again, up to four runs; it is skipped with
 the reason "the preprocessor refused its expansion".*
 
+*Decided 2026-12-04 (C): "the files it includes" are the files the
+unit enters, directly or through each other, as the line markers show.
+A file the compiler includes before the unit, from `<command-line>`
+(glibc's gcc includes `<stdc-predef.h>` in every unit, as `-include`
+does), is not one of them, so the same header gives the same constants
+on Linux as on macOS.*
+
 *Decided 2026-12-04 (M): "listed" means `ffi_constants(lib)`, exported,
 the counterpart of `ffi_functions(lib)`: a data frame with one row per
 constant the handle knows, the enumerators and `#define` constants

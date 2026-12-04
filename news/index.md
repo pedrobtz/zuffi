@@ -128,4 +128,12 @@
   wherever zuffi was built, and binds a 64-bit constant that a double
   holds exactly, such as `LLONG_MIN`, instead of refusing it.
 
+- A typedef with its own `aligned` attribute has that alignment, as C’s
+  `_Alignof` gives it:
+  [`ffi_new()`](https://pedrobtz.github.io/zuffi/reference/ffi_new.md)
+  allocates at it, where before it used the alignment of the type the
+  typedef names. An array whose element size is not a multiple of its
+  alignment is refused, as gcc and clang refuse it
+  ([\#33](https://github.com/pedrobtz/zuffi/issues/33)).
+
 - Initial CRAN submission.

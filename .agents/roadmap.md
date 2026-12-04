@@ -25,7 +25,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | [#27](https://github.com/pedrobtz/zuffi/pull/27) | 2026-12-03 |
 | 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | [#31](https://github.com/pedrobtz/zuffi/pull/31) | 2026-12-03 |
 | 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | [#32](https://github.com/pedrobtz/zuffi/pull/32) | 2026-12-04 |
-| 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | 2026-12-04 |
+| 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | [#40](https://github.com/pedrobtz/zuffi/pull/40) | 2026-12-04 |
 | 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | [#43](https://github.com/pedrobtz/zuffi/pull/43) | 2026-12-04 |
 | 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | | |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness) | full | [#14](https://github.com/pedrobtz/zuffi/issues/14) | | |

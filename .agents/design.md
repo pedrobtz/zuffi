@@ -418,6 +418,21 @@ the function, then the system compiler, and otherwise raises an error
 that names both. On Windows it goes straight to the system compiler,
 which is Rtools' gcc; without Rtools the error says so.
 
+*Decided 2026-12-04 (Stage 8, C): `c2mir` waits. The only `zumir`
+release, 0.1.0 (CRAN has none), exports `cfunction()`, `mir_compile()`,
+`mir_function()`, `zumir_tier()` and `zumir_info()`, and no
+preprocessing function, so v0.1.0's `"auto"` is the system compiler,
+and its error without one names both preprocessors (roadmap, After
+0.1.0). `preprocessor` takes `"auto"` and `"cc"`; `"c2mir"` arrives with
+the route. `lib` takes a handle or what `ffi_dlopen()` takes. The
+compiler runs with its arguments in a response file (`@file`, which gcc
+and clang read alike), and `defines` are written as `#define` lines at
+the top of the unit it preprocesses, so that no shell quotes a value. A
+failure is a `zuffi_preprocess_error`: a header it could not find is
+named; any other failure gives the compiler's first error. A
+declaration the parser refuses is placed in its file and line through
+the line markers.*
+
 **Why not `c2mir` on Windows.** The spike (2026-12-02, question 4) ran
 upstream `c2mir` over `sqlite3.h`, `zstd.h` and `uv.h` on every leg.
 Under MinGW, any header that reaches `<windows.h>` fails: `vadefs.h`
@@ -495,9 +510,49 @@ to the translation unit, and keeps each expansion the parser can
 evaluate as an integer, floating or string constant. The rest are
 listed as skipped.
 
+*Decided 2026-12-04 (Stage 8, C): the first run is `cc -E -dD`. Its
+`#define` and `#undef` lines give the object-like macros still defined
+at the end of the unit, from files other than the compiler's built-ins
+and the unit itself (so `defines` are not probed); they are blanked
+from the declarations, so that line markers still count. A probe line
+is `zuffi_probe_("NAME") NAME`, and each expansion is read on its own
+(`zc_parse_constants()`, in a copy of the table, undoing what a failed
+line added), so one macro that is not a constant cannot fail the rest.
+A macro that expands to its own name is not probed: glibc defines
+enumerators so, and a macro `#undef`'d or never defined expands to
+itself too. A macro with the name of a function the header declares
+stays the function. The skipped names and the parser's reasons are
+kept on the handle (`attr(lib, "types")$skipped`) and not yet
+exported: what the "listed" of the paragraph above means to a user is
+the maintainer's call. gcc prints `#pragma pack(push, NAME)` with NAME
+unexpanded, so an object-like macro whose value is a number is put in
+its place.*
+
 Header processing is cached per header path, modification time, macro
 set and preprocessor, in memory, because parsing a large header such
 as `sqlite3.h` should happen once per session.
+
+*Decided 2026-12-04 (Stage 8, C): the cache holds the preprocessor's
+output (the declarations and the expanded constants), keyed by header,
+resolved path, include directories, `defines` and compiler command, and
+is used while the size and modification time of every file the line
+markers name are unchanged, not only the header's. The parse itself is
+not cached: a type table belongs to one handle, and the C parser reads
+`uv.h`'s preprocessed 34,000 lines in about 70 ms on an x86-64 Mac;
+binding its 1,400 functions in R takes most of the 2 seconds a second
+`ffi_include()` of it costs (Stage 9's benchmarks measure it).*
+
+*Decided 2026-12-04 (Stage 8, C), what real headers asked of the
+parser (§4.2): an Apple block pointer (`int (^cb)(int)`, in macOS's
+`<dirent.h>`, which `uv.h` reaches) is read as a pointer that makes
+what holds it incomplete, as D12 says, instead of failing the header;
+an enum with a fixed underlying type (`enum e : uint32_t`, C23, in
+macOS's `<mach/port.h>` through `__options_decl`) is read, takes that
+type's size, and refuses an enumerator outside its range. And an
+integer constant is exact (D5) when a double holds it, as for a call's
+64-bit result, not when it is within 2^53: `LLONG_MIN` from
+`<limits.h>` was refused, which the compiler's own values in
+`test-include-constants.R` showed.*
 
 What a header cannot say, `ffi_include()` cannot know. Ownership,
 array lengths, nullability and out-parameters are not in C's types. An

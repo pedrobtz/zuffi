@@ -13,6 +13,18 @@
 - **libffi contributors**. Copyright holder.  
   libffi, in src/vendor/libffi; see inst/COPYRIGHTS
 
+- **Meta Platforms, Inc. and affiliates**. Copyright holder.  
+  zstd's headers, a test fixture in tests/testthat/headers
+
+- **libuv project contributors**. Copyright holder.  
+  libuv's headers, a test fixture in tests/testthat/headers
+
+- **Joyent, Inc. and other Node contributors**. Copyright holder.  
+  libuv's headers, a test fixture in tests/testthat/headers
+
+- **Niels Provos**. Copyright holder.  
+  libuv's uv/tree.h, a test fixture in tests/testthat/headers
+
 ## Citation
 
 Source:

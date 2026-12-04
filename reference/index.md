@@ -22,6 +22,8 @@
   [`ffi_inout()`](https://pedrobtz.github.io/zuffi/reference/ffi_in.md)
   [`ffi_owned()`](https://pedrobtz.github.io/zuffi/reference/ffi_in.md)
   : Annotations: what a C declaration cannot say
+- [`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
+  : Declare a C library from its header
 - [`ffi_new()`](https://pedrobtz.github.io/zuffi/reference/ffi_new.md) :
   Allocate C memory
 - [`ffi_sizeof()`](https://pedrobtz.github.io/zuffi/reference/ffi_sizeof.md)

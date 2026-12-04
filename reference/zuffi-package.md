@@ -33,3 +33,15 @@ Other contributors:
 
 - libffi contributors (libffi, in src/vendor/libffi; see
   inst/COPYRIGHTS) \[copyright holder\]
+
+- Meta Platforms, Inc. and affiliates (zstd's headers, a test fixture in
+  tests/testthat/headers) \[copyright holder\]
+
+- libuv project contributors (libuv's headers, a test fixture in
+  tests/testthat/headers) \[copyright holder\]
+
+- Joyent, Inc. and other Node contributors (libuv's headers, a test
+  fixture in tests/testthat/headers) \[copyright holder\]
+
+- Niels Provos (libuv's uv/tree.h, a test fixture in
+  tests/testthat/headers) \[copyright holder\]

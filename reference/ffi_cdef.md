@@ -49,10 +49,12 @@ ffi_cdef(lib, text, errno = FALSE, annotate = list())
 ## Details
 
 It does not preprocess: `#include`, `#if` and macros with arguments are
-errors (`ffi_include()` will run a preprocessor first). Other compiler
-extensions are read and ignored: attributes, `__declspec`, calling
-conventions, `__extension__`, `inline` and the qualifiers. An
-`__asm__("name")` label binds the declaration to that symbol.
+errors
+([`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
+runs a preprocessor first). Other compiler extensions are read and
+ignored: attributes, `__declspec`, calling conventions, `__extension__`,
+`inline` and the qualifiers. An `__asm__("name")` label binds the
+declaration to that symbol.
 
 What zuffi cannot lay out or call does not stop the declarations around
 it (D12): a bit-field, `_Complex`, `_Atomic`, a vector type, a function

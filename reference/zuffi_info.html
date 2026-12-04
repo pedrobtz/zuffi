@@ -51,8 +51,10 @@ are <code>NA</code> where libffi has no target, and every call then raises a
 <code>zuffi_target_error</code> (design §4.8); <code>uniffi</code>, the UniFFI contract
 versions the runtime reads (33, UniFFI 0.33; design D9); <code>closures</code>,
 whether this process can make callbacks now (<code><a href="ffi_callback.html">ffi_callback()</a></code>), which
-needs executable memory the system may refuse (design §4.9). Later
-versions add fields.</p>
+needs executable memory the system may refuse (design §4.9);
+<code>preprocessors</code>, the preprocessors <code><a href="ffi_include.html">ffi_include()</a></code> can use here, a
+named character vector (<code>cc</code>: the C compiler's command), empty when
+there is none. Later versions add fields.</p>
     </div>
 
     <div class="section level2">
@@ -72,6 +74,10 @@ versions add fields.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $closures</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $preprocessors</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    cc </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> "gcc" </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 </code></pre></div>
     </div>

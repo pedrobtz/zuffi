@@ -109,4 +109,23 @@
   to a function-pointer type makes an R function that calls the pointer.
   `zuffi_info()$closures` says whether callbacks can be made.
 
+- [`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
+  declares a library from its header: the C compiler R builds packages
+  with (`R CMD config CC`) preprocesses it, with `include` directories
+  and `defines`, and the
+  [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
+  parser reads the result. Every object-like macro the header defines is
+  expanded and bound as a constant where it is one. Preprocessed headers
+  are cached for the session. Without a compiler, or with a header
+  missing, the error says what is missing. `zuffi_info()$preprocessors`
+  lists the preprocessors found.
+
+- [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
+  reads Apple’s block pointers (making what holds them incomplete),
+  enums with a fixed underlying type, `typeof` and aarch64’s vector
+  types (as unsupported), does not check a static assertion on a type it
+  does not lay out, gives a bare `__attribute__((aligned))` 16 bytes
+  wherever zuffi was built, and binds a 64-bit constant that a double
+  holds exactly, such as `LLONG_MIN`, instead of refusing it.
+
 - Initial CRAN submission.

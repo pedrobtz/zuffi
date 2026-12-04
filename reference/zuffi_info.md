@@ -17,8 +17,11 @@ where libffi has no target, and every call then raises a
 versions the runtime reads (33, UniFFI 0.33; design D9); `closures`,
 whether this process can make callbacks now
 ([`ffi_callback()`](https://pedrobtz.github.io/zuffi/reference/ffi_callback.md)),
-which needs executable memory the system may refuse (design §4.9). Later
-versions add fields.
+which needs executable memory the system may refuse (design §4.9);
+`preprocessors`, the preprocessors
+[`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
+can use here, a named character vector (`cc`: the C compiler's command),
+empty when there is none. Later versions add fields.
 
 ## Examples
 
@@ -38,5 +41,9 @@ zuffi_info()
 #> 
 #> $closures
 #> [1] TRUE
+#> 
+#> $preprocessors
+#>    cc 
+#> "gcc" 
 #> 
 ```

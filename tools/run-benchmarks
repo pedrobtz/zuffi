@@ -1,0 +1,235 @@
+#!/usr/bin/env Rscript
+# tools/run-benchmarks: design section 9's performance targets, measured on
+# this machine against the installed zuffi. Run from the package root after
+# `R CMD INSTALL .`:
+#
+#   tools/run-benchmarks                 print the results as Markdown
+#   tools/run-benchmarks --leg "macOS arm64, R 4.5.2"   name the leg
+#
+# The rows go into .agents/benchmarks.md by hand, with the machine and leg
+# this prints. The UniFFI row needs the fixture crate: set
+# ZUFFI_UNIFFI_FIXTURE as the tests do (CLAUDE.md), or it is reported as not
+# measured.
+#
+# Each timing is the median of `reps` runs of `n` calls in an R `for` loop,
+# per call, the loop included (as a user's code would pay it); the cost of
+# the empty loop is printed beside it. A small C library compiled here with
+# R CMD SHLIB holds the functions zuffi calls and the .Call entry points
+# that call the same functions, so both routes reach the same C.
+suppressPackageStartupMessages(library(zuffi))
+
+args <- commandArgs(trailingOnly = TRUE)
+leg <- if (length(i <- which(args == "--leg")) && length(args) > i) args[[i + 1L]] else "local"
+
+reps <- 15L
+
+per_call <- function(expr_fn, n) {
+  times <- vapply(seq_len(reps), function(r) {
+    t0 <- proc.time()[["elapsed"]]
+    expr_fn(n)
+    proc.time()[["elapsed"]] - t0
+  }, 0)
+  stats::median(times) / n
+}
+
+fmt_time <- function(s) {
+  if (is.na(s)) return("not measured")
+  if (s < 1e-3) sprintf("%.3g µs", s * 1e6) else sprintf("%.3g ms", s * 1e3)
+}
+
+# ---------------------------------------------------------------------------
+# The C side
+
+dir <- tempfile("zuffi-bench")
+dir.create(dir)
+src <- file.path(dir, "zuffi_bench.c")
+writeLines(c(
+  "#include <stddef.h>",
+  "#include <stdint.h>",
+  "#include <R.h>",
+  "#include <Rinternals.h>",
+  "/* what zuffi calls */",
+  "double bm_f(double x) { return x + 1.0; }",
+  "double bm_dlast(const double *x, size_t n) { return x[n - 1]; }",
+  "int bm_ilast(const int *x, size_t n) { return x[n - 1]; }",
+  "unsigned long long bm_daddr(const double *x) { return (unsigned long long)(uintptr_t)x; }",
+  "unsigned long long bm_iaddr(const int *x) { return (unsigned long long)(uintptr_t)x; }",
+  "/* what .Call calls: the same functions */",
+  "SEXP bm_call_f(SEXP x) { return ScalarReal(bm_f(REAL(x)[0])); }",
+  "SEXP bm_call_dlast(SEXP x) { return ScalarReal(bm_dlast(REAL(x), (size_t)XLENGTH(x))); }",
+  "SEXP bm_call_daddr(SEXP x) { return ScalarReal((double)(uintptr_t)REAL(x)); }",
+  "SEXP bm_call_iaddr(SEXP x) { return ScalarReal((double)(uintptr_t)INTEGER(x)); }"
+), src)
+r_bin <- file.path(R.home("bin"), "R")
+out <- system2(r_bin, c("CMD", "SHLIB", "-o", shQuote(file.path(dir, paste0("zuffi_bench", .Platform$dynlib.ext))), shQuote(src)),
+  stdout = TRUE, stderr = TRUE
+)
+so <- file.path(dir, paste0("zuffi_bench", .Platform$dynlib.ext))
+if (!file.exists(so)) stop("R CMD SHLIB failed:\n", paste(out, collapse = "\n"))
+
+dll <- dyn.load(so)
+sym <- function(name) getNativeSymbolInfo(name, dll)
+call_f <- sym("bm_call_f")
+call_dlast <- sym("bm_call_dlast")
+call_daddr <- sym("bm_call_daddr")
+call_iaddr <- sym("bm_call_iaddr")
+
+lib <- ffi_dlopen(so)
+ffi_cdef(lib, "
+  double bm_f(double);
+  double bm_dlast(const double *x, size_t n);
+  int bm_ilast(const int *x, size_t n);
+  unsigned long long bm_daddr(const double *x);
+  unsigned long long bm_iaddr(const int *x);
+")
+
+rows <- list()
+row <- function(workload, target, measured, met, note = "") {
+  rows[[length(rows) + 1L]] <<- data.frame(
+    workload = workload, target = target, measured = measured,
+    met = met, note = note, stringsAsFactors = FALSE
+  )
+}
+yes_no <- function(x) if (is.na(x)) "not measured" else if (x) "yes" else "no"
+
+# ---------------------------------------------------------------------------
+# 1. Scalar call, and the same against .Call
+
+n <- 2e5
+f <- lib$bm_f
+stopifnot(identical(f(1), 2), identical(.Call(call_f, 1), 2))
+t_empty <- per_call(function(n) for (i in seq_len(n)) NULL, n)
+t_scalar <- per_call(function(n) for (i in seq_len(n)) f(1), n)
+t_call <- per_call(function(n) for (i in seq_len(n)) .Call(call_f, 1), n)
+call_wrap <- function(x) .Call(call_f, x)
+t_call_wrap <- per_call(function(n) for (i in seq_len(n)) call_wrap(1), n)
+
+row(
+  "scalar call `double f(double)`, as `f <- lib$f; f(x)`, per call", "under 1 µs",
+  fmt_time(t_scalar), yes_no(t_scalar < 1e-6),
+  sprintf("empty loop %s per iteration", fmt_time(t_empty))
+)
+ratio <- t_scalar / t_call
+ratio_wrap <- t_scalar / t_call_wrap
+row(
+  "the same against `.Call` to compiled C", "within 3×",
+  sprintf("%.1f× (`.Call` %s)", ratio, fmt_time(t_call)), yes_no(ratio <= 3),
+  sprintf("against an R wrapper `function(x) .Call(sym, x)`, %s: %.1f×", fmt_time(t_call_wrap), ratio_wrap)
+)
+
+# ---------------------------------------------------------------------------
+# 2. Vectors of 10^6 elements
+
+big <- 1e6
+xd <- as.double(seq_len(big))
+xi <- seq_len(big) + 0L
+nv <- 2e4
+stopifnot(identical(lib$bm_dlast(xd, big), xd[[big]]), identical(lib$bm_ilast(xi, big), xi[[big]]))
+# no copy: the address C receives is the vector's own, as .Call sees it
+d_nocopy <- identical(lib$bm_daddr(xd), .Call(call_daddr, xd))
+i_nocopy <- identical(lib$bm_iaddr(xi), .Call(call_iaddr, xi))
+dlast <- lib$bm_dlast
+ilast <- lib$bm_ilast
+t_dvec <- per_call(function(n) for (i in seq_len(n)) dlast(xd, big), nv)
+t_dvec1 <- per_call(function(n) for (i in seq_len(n)) dlast(1, 1), nv)
+t_ivec <- per_call(function(n) for (i in seq_len(n)) ilast(xi, big), 200L)
+t_ivec1 <- per_call(function(n) for (i in seq_len(n)) ilast(1L, 1), nv)
+t_dvec_call <- per_call(function(n) for (i in seq_len(n)) .Call(call_dlast, xd), nv)
+
+row(
+  "`const double *` of 10⁶ elements", "no copy; overhead as a scalar call",
+  sprintf("%s; no copy: %s", fmt_time(t_dvec), if (d_nocopy) "yes" else "no"),
+  yes_no(d_nocopy && t_dvec < 2 * t_dvec1),
+  sprintf("one element: %s; `.Call`: %s", fmt_time(t_dvec1), fmt_time(t_dvec_call))
+)
+row(
+  "`const int *` of 10⁶ elements", "no copy; the `NA` scan recorded",
+  sprintf("%s; no copy: %s", fmt_time(t_ivec), if (i_nocopy) "yes" else "no"),
+  yes_no(i_nocopy),
+  sprintf(
+    "one element: %s; the NA scan is %s per call, %.2g ns per element",
+    fmt_time(t_ivec1), fmt_time(t_ivec - t_ivec1), (t_ivec - t_ivec1) / big * 1e9
+  )
+)
+
+# ---------------------------------------------------------------------------
+# 3. ffi_include("sqlite3.h"), first time: each sample a fresh R process
+
+sqlite_dir <- normalizePath("tests/testthat/headers/sqlite", mustWork = TRUE)
+child <- file.path(dir, "include.R")
+writeLines(c(
+  "suppressPackageStartupMessages(library(zuffi))",
+  "a <- commandArgs(trailingOnly = TRUE)",
+  "lib <- ffi_dlopen(a[[1]])",
+  "warm <- identical(a[[3]], 'warm')",
+  # warm: the compiler command is already known (asked once per session)
+  "if (warm) invisible(zuffi:::cc_command())",
+  "t0 <- proc.time()[['elapsed']]",
+  "ffi_include('sqlite3.h', lib = lib, include = a[[2]])",
+  "t1 <- proc.time()[['elapsed']]",
+  "t2 <- proc.time()[['elapsed']]",
+  "ffi_include('sqlite3.h', lib = lib, include = a[[2]])",
+  "t3 <- proc.time()[['elapsed']]",
+  "cat(t1 - t0, t3 - t2, nrow(ffi_functions(lib)), '\\n')"
+), child)
+rscript <- file.path(R.home("bin"), "Rscript")
+include_run <- function(mode) {
+  res <- system2(rscript, c(shQuote(child), shQuote(so), shQuote(sqlite_dir), mode), stdout = TRUE)
+  as.numeric(strsplit(trimws(res[[length(res)]]), " ")[[1]])
+}
+cold <- t(vapply(1:7, function(i) include_run("cold"), numeric(3)))
+warm <- t(vapply(1:7, function(i) include_run("warm"), numeric(3)))
+t_inc <- stats::median(cold[, 1])
+t_inc_warm <- stats::median(warm[, 1])
+t_inc_cached <- stats::median(cold[, 2])
+row(
+  "`ffi_include(\"sqlite3.h\")`, first time", "under 500 ms",
+  fmt_time(t_inc), yes_no(t_inc < 0.5),
+  sprintf(
+    "fresh R process; %d functions declared; with the compiler already known %s; again in the same session (cached) %s",
+    as.integer(cold[1, 3]), fmt_time(t_inc_warm), fmt_time(t_inc_cached)
+  )
+)
+
+# ---------------------------------------------------------------------------
+# 4. A UniFFI method call with a string argument
+
+fixture <- Sys.getenv("ZUFFI_UNIFFI_FIXTURE")
+bindings <- "tests/testthat/bindings/zuffi_uniffi_fixture.R"
+if (nzchar(fixture) && file.exists(fixture)) {
+  b <- uniffi_load(fixture, bindings = bindings)
+  ctr <- b$Counter_new(0)
+  add_len <- ctr$add_len
+  stopifnot(identical(add_len("abc"), 3))
+  t_uni <- per_call(function(n) for (i in seq_len(n)) add_len("abc"), 5e4)
+  get <- ctr$get
+  t_uni0 <- per_call(function(n) for (i in seq_len(n)) get(), 5e4)
+  row(
+    "a UniFFI method call with a string argument", "under 5 µs",
+    fmt_time(t_uni), yes_no(t_uni < 5e-6),
+    sprintf("`Counter$add_len(\"abc\")` of the fixture crate; `Counter$get()`, no argument: %s", fmt_time(t_uni0))
+  )
+} else {
+  row(
+    "a UniFFI method call with a string argument", "under 5 µs",
+    "not measured", "not measured", "ZUFFI_UNIFFI_FIXTURE is not set"
+  )
+}
+
+# ---------------------------------------------------------------------------
+
+info <- zuffi_info()
+si <- utils::sessionInfo()
+cpu <- tryCatch(
+  switch(Sys.info()[["sysname"]],
+    Darwin = system2("sysctl", c("-n", "machdep.cpu.brand_string"), stdout = TRUE),
+    Linux = sub(".*: ", "", grep("^model name", readLines("/proc/cpuinfo"), value = TRUE)[[1]]),
+    Sys.getenv("PROCESSOR_IDENTIFIER")
+  ),
+  error = function(e) "unknown"
+)
+tab <- do.call(rbind, rows)
+cat(sprintf("Machine: %s, %s (%s); %s\n", cpu, si$running, R.version$platform, R.version.string))
+cat(sprintf("zuffi %s, libffi %s (%s); leg: %s; %s\n\n", info$version, info$libffi, info$target, leg, format(Sys.Date())))
+cat("| Workload | Target | Measured | Met | Note |\n| --- | --- | --- | --- | --- |\n")
+cat(sprintf("| %s | %s | %s | %s | %s |\n", tab$workload, tab$target, tab$measured, tab$met, tab$note), sep = "")

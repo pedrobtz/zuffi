@@ -1403,8 +1403,10 @@ item names what its result is compared with.
 
 ## 9. Performance targets
 
-Measured by `tools/run-benchmarks`, recorded in `.agents/benchmarks.md`.
-These are targets; nothing has been measured.
+Measured by `tools/run-benchmarks`, recorded in
+[benchmarks.md](benchmarks.md). First measured 2026-12-04 (Stage 9):
+two rows missed, the `.Call` ratio (#38) and `ffi_include("sqlite3.h")`
+(#37); the targets stand until the maintainer decides otherwise.
 
 | Workload | Target |
 | --- | --- |

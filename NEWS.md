@@ -75,7 +75,9 @@
   out. Preprocessed headers are cached
   for the session. Without a compiler, or with a header missing, the
   error says what is missing. `zuffi_info()$preprocessors` lists the
-  preprocessors found.
+  preprocessors found. Each type's text is read once a session, so
+  `ffi_include("sqlite3.h")` takes about 390 ms the first time, down
+  from 650 (#37).
 * `ffi_cdef()` reads Apple's block pointers (making what holds them
   incomplete), enums with a fixed underlying type, `typeof` and
   aarch64's vector types (as unsupported), does not check a static

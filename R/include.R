@@ -355,7 +355,8 @@ included_by <- function(m, unit) {
   at <- which(!is.na(m$file))
   seen <- unique(m$file[at])
   is_unit <- normalize(seen) == unit
-  own <- setNames(is_unit, seen)
+  own <- is_unit
+  names(own) <- seen
   current <- NA_character_
   for (i in at) {
     f <- m$file[[i]]

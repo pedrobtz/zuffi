@@ -101,7 +101,11 @@ compiler_layouts <- function(types, prelude, include) {
       ))
     }
   }
-  out <- cc_run(c(prelude, "#include <stdio.h>", "#include <stddef.h>", "int main(void) {", body, "  return 0;", "}"), include)
+  # a member a later macro renames (windows.h: `#define SetPort SetPortA`,
+  # after a struct with a member SetPort) is named as declared
+  members <- setdiff(unique(unlist(types, use.names = FALSE)), c("offsetof", "printf"))
+  undef <- sprintf("#ifdef %s\n#undef %s\n#endif", members, members)
+  out <- cc_run(c(prelude, "#include <stdio.h>", "#include <stddef.h>", undef, "int main(void) {", body, "  return 0;", "}"), include)
   parts <- strsplit(out, "\t", fixed = TRUE)
   data.frame(
     type = vapply(parts, `[`, "", 1L),

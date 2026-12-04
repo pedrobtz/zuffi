@@ -13,3 +13,6 @@ struct zp_holds_aligned { char c; struct zp_aligned a; };
 typedef struct { void *p[13]; } zp_unwind_t __attribute__((__aligned__));
 typedef struct zp_eight { double d; } zp_eight_t __attribute__((aligned(32)));
 #endif
+/* a member a later macro renames, as <windows.h> does `SetPort` */
+struct zp_renamed { char c; int SetThing; };
+#define SetThing SetThingA

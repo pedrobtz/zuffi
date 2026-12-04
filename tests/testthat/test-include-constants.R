@@ -25,6 +25,9 @@ test_that("every constant bound from a header is the value the compiler prints",
 test_that("no constant the compiler can evaluate is skipped", {
   skip_on_cran()
   skip_if_no_cc()
+  # one compile per skipped macro: the compiler's question, not the
+  # garbage collector's, so not under gctorture, valgrind or the sanitizers
+  skip_if(heavy(FALSE, TRUE), "one compiler run per skipped macro, under instrumentation")
   heads <- constant_headers()
   for (h in heads) {
     lib <- include_lib()

@@ -33,7 +33,7 @@ enumerators, \code{sizeof} and casts included.
 }
 \details{
 It does not preprocess: \verb{#include}, \verb{#if} and macros with arguments are
-errors (\code{ffi_include()} will run a preprocessor first). Other compiler
+errors (\code{\link[=ffi_include]{ffi_include()}} runs a preprocessor first). Other compiler
 extensions are read and ignored: attributes, \verb{__declspec}, calling
 conventions, \verb{__extension__}, \code{inline} and the qualifiers. An
 \verb{__asm__("name")} label binds the declaration to that symbol.

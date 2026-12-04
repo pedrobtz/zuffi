@@ -23,6 +23,8 @@
 #   thread       a callback called from a thread other than R's main one,
 #                reported by the next call (D6)
 #   callback     a callback that could not run R code where it was called
+#   preprocess   ffi_include() found no preprocessor, or the preprocessor
+#                failed (a header it could not find, an #error)
 #
 # A Rust error a UniFFI function returns has class c("<namespace>_<Error>",
 # "uniffi_error", "zuffi_error", "error", "condition") (uniffi_signal()).

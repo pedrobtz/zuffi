@@ -30,6 +30,10 @@ Other contributors:
   \item Anthony Green (libffi, in src/vendor/libffi) [copyright holder]
   \item Red Hat, Inc. (libffi, in src/vendor/libffi) [copyright holder]
   \item libffi contributors (libffi, in src/vendor/libffi; see inst/COPYRIGHTS) [copyright holder]
+  \item Meta Platforms, Inc. and affiliates (zstd's headers, a test fixture in tests/testthat/headers) [copyright holder]
+  \item libuv project contributors (libuv's headers, a test fixture in tests/testthat/headers) [copyright holder]
+  \item Joyent, Inc. and other Node contributors (libuv's headers, a test fixture in tests/testthat/headers) [copyright holder]
+  \item Niels Provos (libuv's uv/tree.h, a test fixture in tests/testthat/headers) [copyright holder]
 }
 
 }

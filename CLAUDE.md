@@ -45,7 +45,9 @@ structs and ownership; Stage 4 (#6) added the declaration parser,
 (pedrobtz/uniffi-bindgen-r, on UniFFI's bindings IR pipeline, the
 maintainer's answer to Q3); Stage 7 (#9) added callbacks
 (`ffi_callback()`), with D13's unwind protocol and D6's thread rule, and
-callables from `ffi_cast()` to a function-pointer type.
+callables from `ffi_cast()` to a function-pointer type; Stage 8 (#10)
+added `ffi_include()` on the system compiler (the `c2mir` route waits
+for a `zumir` release that offers it).
 
 ## Versions and dependents
 
@@ -120,6 +122,16 @@ See [.agents/design.md](.agents/design.md); this grows as stages land.
 - `R/declare.R`: `ffi_declare(lib, name, ret, args, variadic, errno,
   annotate, symbol)`, which `ffi_cdef()` calls with canonical types and
   which returns the R function; `ffi_arg()`.
+- `R/include.R`: `ffi_include()` (design §4.3). `preprocess()` runs
+  `R CMD config CC` (`cc_command()`, asked once) twice through a
+  response file: `-E -dD` for the declarations and the object-like
+  macro names (`scan_output()`), then a probe unit with one
+  `zuffi_probe_("NAME") NAME` line per name for their expansions. The
+  output is cached in `include_cache` while every file read keeps its
+  size and time. The declarations go to `zuffi_cdef_parse`, the
+  expansions to `zuffi_cdef_constants` (`zc_parse_constants()`, each
+  line on its own, a failed one undone and listed as skipped), and
+  `cdef_bind()` of `R/cdef.R` binds both under one journal.
 - `src/zuffi_callback.c`: callbacks (design §4.5). A callback is a
   `zuffi_ptr` (`OWN_CALLBACK`) whose state lives in a raw vector it
   keeps, with the R function, the libffi closure and the default
@@ -204,7 +216,15 @@ types and declarations are plain C headers
 the tests give `ffi_cdef()` (`fixture_header()`, installed beside the
 fixture library). The helper is
 `fx_declare()`, not `declare()`: base R has a `declare()` primitive that
-masks a helper of that name. `helper-uniffi.R`: `h()` (bytes from hex),
+masks a helper of that name. `helper-include.R`: `header_path()` (the fixture headers in
+`tests/testthat/headers/`: zstd, sqlite and libuv releases, with
+`PROVENANCE` and licences, and zuffi's own small ones), `cc_run()` (a
+program built and run by the leg's compiler, the oracle),
+`expect_layouts_match()`, `compiler_constants()`, `expect_constant()`,
+`zstd_lib()` (skips without libzstd, fails where
+`ZUFFI_REQUIRE_LIBZSTD=1`, as on the Linux platform legs),
+`fixture_headers()` (the small one only under `heavy()`'s instrumented
+runs). `helper-uniffi.R`: `h()` (bytes from hex),
 `mock_lib()`, `mock_crate()`, `lowered()`/`lifted()` (a type through
 the mock), `fixture_crate()`, `load_bindings()` (through
 `uniffi_load()`), `mock_crate_dir()` (the mock copied as a crate `zmock`
@@ -233,8 +253,8 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
   `rchk`, `analyzers` (skipping `src/vendor` and `src/ffi`),
   `cran-special`, `threadcheck` (the suite under an R that ends the
   process when another thread calls the R API; Stage 7).
-- `gctorture.yaml`: the wide step on pull requests under a 10-minute
-  budget; step 100 daily (`43 9 * * *`) and on dispatch. Dispatch it
+- `gctorture.yaml`: step 700 on pull requests under a 10-minute
+  budget (700 not 500 by the maintainer's decision of 2026-12-04); step 100 daily (`43 9 * * *`) and on dispatch. Dispatch it
   before merging a change to `PROTECT`s, finalisers or handles. Step 100,
   not the shared rules' step 20, by the maintainer's decision of
   2026-12-03: step 20 took over an hour on this suite.

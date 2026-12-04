@@ -15,7 +15,7 @@
 #' enumerators, `sizeof` and casts included.
 #'
 #' It does not preprocess: `#include`, `#if` and macros with arguments are
-#' errors (`ffi_include()` will run a preprocessor first). Other compiler
+#' errors ([ffi_include()] runs a preprocessor first). Other compiler
 #' extensions are read and ignored: attributes, `__declspec`, calling
 #' conventions, `__extension__`, `inline` and the qualifiers. An
 #' `__asm__("name")` label binds the declaration to that symbol.
@@ -66,29 +66,40 @@ ffi_cdef <- function(lib, text, errno = FALSE, annotate = list()) {
   if (!isTRUE(errno) && !isFALSE(errno)) {
     zuffi_abort("`errno` must be TRUE or FALSE.", "type")
   }
+  check_annotate(annotate)
+  text <- enc2utf8(paste(text, collapse = "\n"))
+  res <- .Call(zuffi_cdef_parse, cdef_table(lib), text)
+  if (!is.null(res$error)) {
+    cdef_abort(res)
+  }
+  cdef_bind(lib, res$changes, res$table, errno, annotate)
+  invisible(lib)
+}
+
+# Check `annotate` (a list named by function, each a list named by argument).
+check_annotate <- function(annotate) {
   if (!is.list(annotate) || (length(annotate) && (is.null(names(annotate)) ||
     !all(nzchar(names(annotate))) || anyDuplicated(names(annotate)) ||
     !all(vapply(annotate, is.list, NA))))) {
     zuffi_abort("`annotate` must be a list named by function, each a list named by argument.", "declare")
   }
-  text <- enc2utf8(paste(text, collapse = "\n"))
+}
+
+# Bind what a parse changed (functions, constants, structs, unions and
+# enums) and then make `table` the handle's. The bindings go through a
+# journal, so that an error part way (an annotation that does not fit,
+# say) leaves the handle as it was.
+cdef_bind <- function(lib, changes, table, errno, annotate) {
   types <- lib_types(lib)
-  res <- .Call(zuffi_cdef_parse, cdef_table(lib), text)
-  if (!is.null(res$error)) {
-    cdef_abort(res)
-  }
-  funs <- vapply(res$changes, function(e) if (e$kind == "function") e$name else "", "")
+  funs <- vapply(changes, function(e) if (e$kind == "function") e$name else "", "")
   bad <- setdiff(names(annotate), funs)
   if (length(bad)) {
     zuffi_abort(sprintf("`annotate` names `%s`, which these declarations do not declare as a function.", bad[[1]]), "declare")
   }
-
-  # What the parse changed is bound with a journal, so that an error part
-  # way (an annotation that does not fit, say) leaves the handle as it was.
   journal <- new_journal()
   done <- FALSE
   on.exit(if (!done) journal$undo())
-  for (e in res$changes) {
+  for (e in changes) {
     switch(e$kind,
       struct = ,
       union = journal$set(types$structs, e$name, import_aggregate(lib, e)),
@@ -97,7 +108,7 @@ ffi_cdef <- function(lib, text, errno = FALSE, annotate = list()) {
       constant = bind_constant(lib, journal, e)
     )
   }
-  types$cdef <- res$table
+  types$cdef <- table
   done <- TRUE
   invisible(lib)
 }

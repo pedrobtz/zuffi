@@ -24,7 +24,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 5 | [UniFFI runtime](#stage-5--uniffi-runtime) | full | [#7](https://github.com/pedrobtz/zuffi/issues/7) | [#26](https://github.com/pedrobtz/zuffi/pull/26) | 2026-12-03 |
 | 6 | [uniffi-bindgen-r and uniffi_load()](#stage-6--uniffi-bindgen-r-and-uniffi_load) | quick | [#8](https://github.com/pedrobtz/zuffi/issues/8) | [#27](https://github.com/pedrobtz/zuffi/pull/27) | 2026-12-03 |
 | 7 | [Callbacks](#stage-7--callbacks) | full | [#9](https://github.com/pedrobtz/zuffi/issues/9) | [#31](https://github.com/pedrobtz/zuffi/pull/31) | 2026-12-03 |
-| 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | | |
+| 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | [#32](https://github.com/pedrobtz/zuffi/pull/32) | 2026-12-04 |
 | 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | | |
 | 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | | |
 | 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | | |
@@ -695,6 +695,25 @@ fuzzed parser; header differences between platforms are fixed here if
   seen to fail.
 - R CMD check passes on the quick profile.
 
+**Outcome (2026-12-04).** `ffi_include()` runs on the system compiler
+only: no `zumir` release offers the preprocessing function design §4.3
+asks for (0.1.0 is the only one), so the `c2mir` route waits under
+After 0.1.0, as this stage's Work allowed, and `"auto"`'s error names
+both preprocessors. Deviations from **Tests**, recorded the same day:
+
+- The two `c2mir` halves wait with the route: the `c2mir` type table
+  against the `cc -E` one, and the packed check raising its error
+  under `c2mir`. The packed, aligned and `#pragma pack` headers are in
+  `tests/testthat/headers/packed/` and are laid out right under `cc`
+  (`test-include.R`); they are the inputs the check's test will use.
+- The libzstd round trip runs where libzstd is installed, and must run
+  on the Linux legs of `platforms.yaml` (`ZUFFI_REQUIRE_LIBZSTD=1` in
+  `tools/ci/platform.sh`), where `libzstd.so.1` is always present.
+
+The headers asked three things of Stage 4's parser, fixed here (design
+§4.3): Apple block pointers, enums with a fixed underlying type, and
+64-bit constants that a double holds exactly.
+
 **Design.** [§4.3](design.md#43-headers-ffi_include), D2.
 
 ## Stage 9 — Benchmarks, README and vignette
@@ -864,7 +883,9 @@ features.
   release.
 - [§4.3](design.md#43-headers-ffi_include): the `c2mir` route of
   `ffi_include()`, if no released `zumir` offers a preprocessing
-  function by Stage 8.
+  function by Stage 8. None did (2026-12-04): it waits for a `zumir`
+  release with that function, and brings the `c2mir`-against-`cc` type
+  table test and the packed check's test with it.
 - [§7.3](design.md#73-what-v010-of-the-rust-path-supports): UniFFI
   timestamps and durations, until Q8 is decided.
 

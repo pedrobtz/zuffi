@@ -8,7 +8,15 @@
    - text that fails leaves the table exactly as it was, and says where;
    - text that parses parses again into the same table, as a header read
      twice does;
-   - a type name ("//T\n" first) never changes the table.
+   - a type name ("//T\n" first) never changes the table;
+   - constants ("//C\n" first, ffi_include()'s probe lines) never fail
+     but for memory, each line that is not read is listed as skipped with
+     a reason, and the table they make still round-trips;
+   - a function-pointer type ("//F\n" first, a callback's signature)
+     never changes the table, and when it can be called, the canonical
+     signature it is tagged with reads back to the same result,
+     parameters and variadic flag (one that cannot be called is tagged
+     with `void` for what zuffi cannot pass, so it does not).
 
    Built with -DZUFFI_FUZZ_MAIN it is also a standalone driver that runs
    each file given (a replay), or with `-mutate N`, N naive mutations of
@@ -81,6 +89,58 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (after && strcmp(before, after) != 0)
       die("a type name changed the table", before, after);
     free(after);
+  } else if (size >= 4 && memcmp(data, "//F\n", 4) == 0) {
+    zc_fn f, g;
+    if (zc_fntype(t, (const char *)data + 4, size - 4, &f, &err) == 0) {
+      if (!f.ret || !f.text || (f.nargs && !f.args))
+        die("a function type gave no text", NULL, NULL);
+      if (!f.reason) {
+        if (zc_fntype(t, f.text, strlen(f.text), &g, &err))
+          die("a function type written back does not read", err.msg, f.text);
+        int same = strcmp(f.ret, g.ret) == 0 && f.nargs == g.nargs &&
+                   f.variadic == g.variadic && !g.reason;
+        for (int k = 0; same && k < f.nargs; k++)
+          same = strcmp(f.args[k], g.args[k]) == 0;
+        if (!same)
+          die("a function type written back reads differently", f.text, g.text);
+        zc_fn_free(&g);
+      }
+      zc_fn_free(&f);
+    } else if (!err.msg[0]) {
+      die("a failed function type gave no message", NULL, NULL);
+    }
+    char *after = zc_print(t, 1);
+    if (after && strcmp(before, after) != 0)
+      die("a function type changed the table", before, after);
+    free(after);
+  } else if (size >= 4 && memcmp(data, "//C\n", 4) == 0) {
+    char *skipped = NULL;
+    if (zc_parse_constants(t, (const char *)data + 4, size - 4, &err, &skipped)) {
+      if (strcmp(err.msg, "out of memory") != 0)
+        die("constants failed other than for memory", err.msg, NULL);
+    } else {
+      for (const char *q = skipped; *q;) {
+        const char *nl = strchr(q, '\n');
+        const char *tab = strchr(q, '\t');
+        if (!nl || !tab || tab > nl || tab + 1 == nl)
+          die("a skipped constant without its reason", skipped, NULL);
+        q = nl + 1;
+      }
+      free(skipped);
+      char *text = zc_print(t, 0), *verbose = zc_print(t, 1);
+      zc_table *u = text && verbose ? zc_new() : NULL;
+      if (u) {
+        if (zc_parse(u, text, strlen(text), &err))
+          die("printed constants do not parse", err.msg, text);
+        char *again = zc_print(u, 1);
+        if (again && strcmp(verbose, again) != 0)
+          die("the round trip changed the constants", verbose, again);
+        free(again);
+        zc_free(u);
+      }
+      free(text);
+      free(verbose);
+    }
   } else if (zc_parse(t, (const char *)data, size, &err)) {
     if (!err.msg[0])
       die("an error gave no message", NULL, NULL);
@@ -135,7 +195,8 @@ static const char *tokens[] = {
     "*", "(", ")", "[", "]", "{", "}", ";", ",", "...", "__attribute__((packed))",
     "__attribute__((aligned(8)))", "#pragma pack(push, 2)\n", "#pragma pack(pop)\n",
     "#define X 3\n", "sizeof(int)", ":", "=", "1", "0x7fffffff", "-", "<<", "_Complex ",
-    "_Atomic ", "void ", "double ", "x", "f", "__asm__(\"s\")", "\"str\"", "'a'", "?", "<"};
+    "_Atomic ", "void ", "double ", "x", "f", "__asm__(\"s\")", "\"str\"", "'a'", "?", "<",
+    "^", ": unsigned char ", "#define Y (X + 1)\n"};
 
 int main(int argc, char **argv) {
   long mutate = 0;

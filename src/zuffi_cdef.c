@@ -91,18 +91,30 @@ static const struct {
     {"__int128_t", S_INT128}, {"__uint128_t", S_UINT128}};
 #define NBUILTIN ((int)(sizeof builtin_names / sizeof builtin_names[0]))
 
-#if defined(__BIGGEST_ALIGNMENT__)
-#define BIGGEST_ALIGN __BIGGEST_ALIGNMENT__
+/* Windows' gcc (MinGW, Rtools) has -fms-extensions on by default, and
+   Windows headers rely on it: in a struct, a declaration of a defined
+   struct or union with no declarator (`struct tag { ... };`, `struct
+   tag;`, a typedef name) is an unnamed member, as an untagged one is in
+   C11. zuffi follows the compiler it was built with. */
+#if defined(_WIN32)
+#define MS_EXTENSIONS 1
 #else
-#define BIGGEST_ALIGN 16
+#define MS_EXTENSIONS 0
 #endif
+
+/* What a bare `__attribute__((aligned))` gives: 16 bytes on x86-64 and
+   aarch64, the targets zuffi supports, in gcc (ATTRIBUTE_ALIGNED_VALUE)
+   and clang (DefaultAlignForAttributeAligned) alike. Not the building
+   compiler's __BIGGEST_ALIGNMENT__, which -mavx (or a distribution's
+   default -march) raises to 32 without changing what `aligned` means. */
+#define BIGGEST_ALIGN 16
 
 /* ---------------------------------------------------------------------- */
 /* The table */
 
 enum { T_VOID, T_SCALAR, T_PTR, T_ARRAY, T_FUNC, T_AGG, T_ENUM, T_TYPEDEF, T_BAD };
 enum { Q_CONST = 1, Q_VOLATILE = 2, Q_RESTRICT = 4 };
-enum { BAD_NAMED, BAD_COMPLEX, BAD_ATOMIC, BAD_SUFFIX };
+enum { BAD_NAMED, BAD_COMPLEX, BAD_ATOMIC, BAD_SUFFIX, BAD_BLOCK };
 
 typedef struct {
   int kind;
@@ -139,6 +151,7 @@ typedef struct {
 typedef struct {
   uint32_t tag, rname;
   int defined, dead, first, last, count, packed, scalar, seq, dirty;
+  int fixed; /* the underlying type was given: `enum e : uint8_t` */
 } zenum;
 
 typedef struct {
@@ -364,6 +377,8 @@ typedef struct {
   int pack, packstack[64], npack;
   int no_define; /* in a type name or sizeof: no bodies */
   int noeval;    /* in an operand C does not evaluate */
+  int in_assert; /* in a static assertion's condition */
+  int unknown;   /* that condition needs a layout zuffi does not make */
   struct zsfx *sfx; /* declarator suffixes being collected */
   int nsfx, csfx;
   sbuf lit; /* a string literal being read: freed on every exit, errors too */
@@ -1546,6 +1561,11 @@ static zval sizeof_like(zp *p, int is_align) {
   expect(p, ')', "`)`");
   char buf[256];
   const char *why = value_problem(p->t, ty, buf, sizeof buf);
+  if (why && p->in_assert) {
+    /* the assertion is the compiler's check, which zuffi cannot make */
+    p->unknown = 1;
+    return (zval){0, 1, (int)(sizeof(size_t) * 8), 1, 0};
+  }
   if (why)
     fail(p, "%s: %s", is_align ? "_Alignof" : "sizeof", why);
   int64_t v = is_align ? type_align(p->t, ty) : type_size(p->t, ty);
@@ -1930,12 +1950,53 @@ static const char *const type_words[] = {
     "_Float64", "_Float32x", "_Float64x", "_Decimal32", "_Decimal64", "_Decimal128",
     "__int128_t", "__uint128_t", "__attribute__", "__attribute", "__extension__",
     "_Alignas", "alignas",  "__declspec", "_Imaginary", "typeof",    "__typeof__",
-    "__typeof"};
+    "__typeof", "typeof_unqual", "__typeof_unqual__"};
+
+/* gcc's and clang's builtin aarch64 vector types, which glibc's
+   <bits/math-vector.h> names: AdvSIMD `__Float32x4_t` (also __Int, __Uint,
+   __Poly, __Bfloat, __Mfloat, an element width, `x`, a count) and SVE
+   `__SVFloat32_t`, `__SVBool_t`. Reserved names: zuffi reads them as types
+   it does not support (D12). */
+static int az_digit(char c) { return c >= '0' && c <= '9'; }
+
+static int is_vector_builtin(zp *p, const ztok *k) {
+  if (k->kind != K_IDENT || k->len < 6)
+    return 0;
+  const char *s = p->src + k->pos;
+  size_t n = (size_t)k->len;
+  if (s[0] != '_' || s[1] != '_' || s[n - 2] != '_' || s[n - 1] != 't')
+    return 0;
+  if (n > 6 && s[2] == 'S' && s[3] == 'V') {
+    for (size_t i = 4; i < n - 2; i++)
+      if (!(az_digit(s[i]) || (s[i] >= 'a' && s[i] <= 'z') || (s[i] >= 'A' && s[i] <= 'Z')))
+        return 0;
+    return s[4] >= 'A' && s[4] <= 'Z';
+  }
+  static const char *const kinds[] = {"Int", "Uint", "Float", "Poly", "Bfloat", "Mfloat"};
+  for (size_t j = 0; j < sizeof kinds / sizeof kinds[0]; j++) {
+    size_t kl = strlen(kinds[j]), i = 2 + kl;
+    if (n <= i || strncmp(s + 2, kinds[j], kl) != 0)
+      continue;
+    size_t d = 0;
+    while (i < n - 2 && az_digit(s[i]))
+      i++, d++;
+    if (!d || i >= n - 2 || s[i] != 'x')
+      return 0;
+    i++;
+    d = 0;
+    while (i < n - 2 && az_digit(s[i]))
+      i++, d++;
+    return d && i == n - 2;
+  }
+  return 0;
+}
 
 /* A keyword that begins or qualifies a type: never a declarator's name. */
 static int is_type_keyword(zp *p, const ztok *k) {
   if (k->kind != K_IDENT)
     return 0;
+  if (is_vector_builtin(p, k))
+    return 1;
   for (size_t i = 0; i < sizeof type_words / sizeof type_words[0]; i++)
     if (tok_is(p, k, type_words[i]))
       return 1;
@@ -2052,8 +2113,32 @@ static void parse_specifiers(zp *p, zspec *s, int ctx) {
     }
     if (tok_is(p, k, "_Imaginary"))
       fail(p, "`_Imaginary` types are not supported");
-    if (tok_is(p, k, "typeof") || tok_is(p, k, "__typeof__") || tok_is(p, k, "__typeof"))
-      fail(p, "`typeof` is not supported: write the type");
+    if (tok_is(p, k, "typeof") || tok_is(p, k, "__typeof__") || tok_is(p, k, "__typeof") ||
+        tok_is(p, k, "typeof_unqual") || tok_is(p, k, "__typeof_unqual__")) {
+      /* `typeof(type)` is the type; `typeof(expression)`, which zuffi
+         cannot type, makes what uses it incomplete (D12), as gcc 15's
+         <stddef.h> does with `typedef __typeof__(nullptr) nullptr_t;` */
+      if (other >= 0)
+        fail(p, "two types in one declaration");
+      size_t from = k->pos;
+      p->i++;
+      if (!at(p, '('))
+        fail(p, "expected `(` after `typeof`");
+      int open = p->i;
+      p->i++;
+      if (is_type_start(p, cur(p))) {
+        other = type_name(p);
+        expect(p, ')', "`)` after the type in `typeof`");
+      } else {
+        p->i = open;
+        skip_balanced(p);
+        const ztok *last = &p->tok[p->i - 1];
+        size_t to = last->pos + last->len;
+        other = mk_bad(p, BAD_NAMED, -1, "`typeof` of an expression is not supported",
+                       intern(p, p->src + from, to - from), 0);
+      }
+      continue;
+    }
     if (tok_is(p, k, "struct") || tok_is(p, k, "union")) {
       if (other >= 0)
         fail(p, "two types in one declaration");
@@ -2088,6 +2173,16 @@ static void parse_specifiers(zp *p, zspec *s, int ctx) {
       p->i++;
       continue;
     }
+    if (is_vector_builtin(p, k)) {
+      if (other >= 0)
+        fail(p, "two types in one declaration");
+      char why[128];
+      snprintf(why, sizeof why, "`%.*s` (a vector type) is not supported",
+               (int)(k->len < 60 ? k->len : 60), p->src + k->pos);
+      other = mk_bad(p, BAD_NAMED, -1, why, intern(p, p->src + k->pos, (size_t)k->len), 0);
+      p->i++;
+      continue;
+    }
     /* a typedef name, only where no other type has been given */
     int any = n_void + n_char + n_short + n_int + n_long + n_float + n_double + n_signed +
               n_unsigned + n_bool + n_int128 + n_complex;
@@ -2113,7 +2208,15 @@ static void parse_specifiers(zp *p, zspec *s, int ctx) {
   int any = n_void + n_char + n_short + n_int + n_long + n_float + n_double + n_signed +
             n_unsigned + n_bool + n_int128;
   int base;
-  if (other >= 0) {
+  const znode *on = other >= 0 ? &p->t->nodes.v[other] : NULL;
+  if (on && !any && n_complex == 1 && on->kind == T_BAD && on->c == BAD_NAMED &&
+      on->ref < 0 && on->b != NOSTR) {
+    /* `_Float16 _Complex` (gcc's <avx512fp16intrin.h>): still unsupported */
+    char sp[160], why[200];
+    snprintf(sp, sizeof sp, "%.120s _Complex", STR(p->t, on->b));
+    snprintf(why, sizeof why, "`%s` is not supported", sp);
+    base = mk_bad(p, BAD_NAMED, -1, why, intern(p, sp, strlen(sp)), 0);
+  } else if (other >= 0) {
     if (any || n_complex)
       fail_at(p, start_line, start_col, "two types in one declaration");
     base = other;
@@ -2279,9 +2382,10 @@ static int declarator(zp *p, int base, uint32_t *name, int *name_line, int *name
   for (;;) {
     if (parse_attribute_like(p, a))
       continue;
-    if (accept(p, '^'))
-      fail(p, "blocks (`^`) are not supported");
-    if (!accept(p, '*'))
+    /* an Apple block pointer, `int (^cb)(int)`: read as a pointer that
+       makes what holds it incomplete (D12), as macOS headers declare them */
+    int block = accept(p, '^');
+    if (!block && !accept(p, '*'))
       break;
     int quals = 0, atomic = 0;
     for (;;) {
@@ -2295,7 +2399,13 @@ static int declarator(zp *p, int base, uint32_t *name, int *name_line, int *name
         break;
       }
     }
-    base = mk_ptr(p, base, quals);
+    if (block) {
+      if (p->t->nodes.v[resolve(p->t, base, NULL)].kind != T_FUNC)
+        fail(p, "a block (`^`) must point to a function");
+      base = mk_bad(p, BAD_BLOCK, base, "blocks (`^`) are not supported", NOSTR, quals);
+    } else {
+      base = mk_ptr(p, base, quals);
+    }
     if (atomic)
       base = mk_bad(p, BAD_ATOMIC, base, "`_Atomic` types are not supported", NOSTR, 0);
   }
@@ -2407,6 +2517,28 @@ static int params_suffix(zp *p, int *first, int *count, int *variadic) {
   }
   leave(p);
   return 0;
+}
+
+/* `_Static_assert(cond, "text");`, the keyword read. A condition that
+   needs the size of a type zuffi does not lay out (a bit-field's struct,
+   D12) is the compiler's to check, not zuffi's: it is read, not checked. */
+static void static_assert_decl(zp *p) {
+  expect(p, '(', "`(`");
+  int line = cur(p)->line, col = cur(p)->col;
+  int saved = p->in_assert, unknown = p->unknown;
+  p->in_assert = 1;
+  p->unknown = 0;
+  int64_t v = int_expr(p, "a static assertion");
+  int skip = p->unknown;
+  p->in_assert = saved;
+  p->unknown = unknown;
+  if (accept(p, ','))
+    while (cur(p)->kind == K_STR)
+      p->i++;
+  expect(p, ')', "`)`");
+  expect(p, ';', "`;`");
+  if (!v && !skip)
+    fail_at(p, line, col, "a static assertion failed");
 }
 
 /* A type name: specifiers and an abstract declarator. */
@@ -2523,23 +2655,15 @@ static void parse_struct_body(zp *p, int ai) {
     if (accept(p, ';'))
       continue;
     if (accept_word(p, "_Static_assert") || accept_word(p, "static_assert")) {
-      expect(p, '(', "`(`");
-      int line = cur(p)->line, col = cur(p)->col;
-      int64_t v = int_expr(p, "a static assertion");
-      if (accept(p, ','))
-        while (cur(p)->kind == K_STR)
-          p->i++;
-      expect(p, ')', "`)`");
-      expect(p, ';', "`;`");
-      if (!v)
-        fail_at(p, line, col, "a static assertion failed");
+      static_assert_decl(p);
       continue;
     }
     zspec s;
     parse_specifiers(p, &s, CTX_MEMBER);
     if (at(p, ';')) {
       int r = resolve(t, s.base, NULL);
-      if (t->nodes.v[r].kind == T_AGG && s.defines_anon) {
+      if (t->nodes.v[r].kind == T_AGG &&
+          (s.defines_anon || (MS_EXTENSIONS && t->aggs.v[t->nodes.v[r].ref].defined))) {
         PUSH(p, t->members, ((zmember){NOSTR, s.base, -1, (int)s.attrs.aligned, -1, 0}));
         int idx = t->members.n - 1;
         if (last >= 0)
@@ -2816,8 +2940,23 @@ static int parse_enum(zp *p, zattrs *outer) {
   if (tag != NOSTR && find_agg_n(t, STR(t, tag), strlen(STR(t, tag))) >= 0)
     fail_at(p, tline, tcol, "`%s` is already the tag of a struct or union", STR(t, tag));
   int existing = tag != NOSTR ? find_enum_n(t, STR(t, tag), strlen(STR(t, tag))) : -1;
-  if (at(p, ':'))
-    fail(p, "an enum with a fixed underlying type is not supported");
+  /* a fixed underlying type (C23, and Apple's headers before it) */
+  int fixed = -1;
+  if (accept(p, ':')) {
+    int fline = cur(p)->line, fcol = cur(p)->col;
+    int saved = p->no_define;
+    p->no_define = 1; /* `enum e : enum f { ... }` defines nothing */
+    int r = resolve(t, type_name(p), NULL);
+    p->no_define = saved;
+    const znode *k = &t->nodes.v[r];
+    if (k->kind == T_ENUM && t->enums.v[k->ref].defined)
+      fixed = t->enums.v[k->ref].scalar;
+    else if (k->kind == T_SCALAR && scalars[k->ref].is_int && k->ref != S_INT128 &&
+             k->ref != S_UINT128 && k->ref != S_BOOL)
+      fixed = k->ref;
+    else
+      fail_at(p, fline, fcol, "an enum's underlying type must be an integer type");
+  }
   if (!at(p, '{')) {
     if (tag == NOSTR)
       fail(p, "expected a tag or `{` after `enum`");
@@ -2826,7 +2965,8 @@ static int parse_enum(zp *p, zattrs *outer) {
     char buf[300];
     snprintf(buf, sizeof buf, "enum %s", STR(t, tag));
     uint32_t rn = intern(p, buf, strlen(buf));
-    PUSH(p, t->enums, ((zenum){tag, rn, 0, 0, -1, -1, 0, 0, S_UINT, ++t->seq, 1}));
+    PUSH(p, t->enums, ((zenum){tag, rn, 0, 0, -1, -1, 0, 0, fixed >= 0 ? fixed : S_UINT,
+                               ++t->seq, 1, fixed >= 0}));
     return enum_node(p, t->enums.n - 1);
   }
   if (p->no_define)
@@ -2918,7 +3058,20 @@ static int parse_enum(zp *p, zattrs *outer) {
   if (twin)
     t->enums.v[existing].dead = 0;
   t->enums.v[ei].packed = a.packed;
-  t->enums.v[ei].scalar = enum_scalar(lo, hi, a.packed);
+  t->enums.v[ei].fixed = fixed >= 0;
+  if (fixed >= 0) {
+    const zscalar *f = &scalars[fixed];
+    int bits = f->size * 8;
+    int64_t fmin = f->is_signed ? (bits >= 64 ? INT64_MIN : -((int64_t)1 << (bits - 1))) : 0;
+    int64_t fmax = bits >= 64 ? INT64_MAX
+                   : f->is_signed ? ((int64_t)1 << (bits - 1)) - 1
+                                  : (int64_t)((UINT64_C(1) << bits) - 1);
+    if (lo < fmin || hi > fmax)
+      fail_at(p, tline, tcol, "an enumerator does not fit the enum's type, `%s`", f->name);
+    t->enums.v[ei].scalar = fixed;
+  } else {
+    t->enums.v[ei].scalar = enum_scalar(lo, hi, a.packed);
+  }
   t->enums.v[ei].seq = ++t->seq;
   if (twin) {
     char *x = enum_text(t, existing), *y = enum_text(t, ei);
@@ -3277,18 +3430,6 @@ static void pragma_directive(zp *p) {
   p->i++;
 }
 
-static void static_assert_decl(zp *p) {
-  expect(p, '(', "`(`");
-  int line = cur(p)->line, col = cur(p)->col;
-  int64_t v = int_expr(p, "a static assertion");
-  if (accept(p, ','))
-    while (cur(p)->kind == K_STR)
-      p->i++;
-  expect(p, ')', "`)`");
-  expect(p, ';', "`;`");
-  if (!v)
-    fail_at(p, line, col, "a static assertion failed");
-}
 
 static void translation_unit(zp *p) {
   while (cur(p)->kind != K_EOF) {
@@ -3379,6 +3520,145 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
   free(p->sfx);
   free(p->lit.s);
   free(p);
+  swap_tables(t, c);
+  zc_free(c);
+  return 0;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Constants probed from a header (design §4.3, ffi_include()) */
+
+/* How long each array of a table is, to undo what a failed line added:
+   tables only grow while a line is read, and nothing but a successful
+   `#define` changes an entry already there. */
+typedef struct {
+  size_t plen;
+  int seq, nodes, params, aggs, members, enums, enumerators, typedefs, funcs, consts, order;
+} zmark;
+
+static void table_mark(const zc_table *t, zmark *m) {
+  m->plen = t->plen;
+  m->seq = t->seq;
+  m->nodes = t->nodes.n;
+  m->params = t->params.n;
+  m->aggs = t->aggs.n;
+  m->members = t->members.n;
+  m->enums = t->enums.n;
+  m->enumerators = t->enumerators.n;
+  m->typedefs = t->typedefs.n;
+  m->funcs = t->funcs.n;
+  m->consts = t->consts.n;
+  m->order = t->order.n;
+}
+
+static void table_rollback(zc_table *t, const zmark *m) {
+  t->plen = m->plen;
+  t->seq = m->seq;
+  t->nodes.n = m->nodes;
+  t->params.n = m->params;
+  t->aggs.n = m->aggs;
+  t->members.n = m->members;
+  t->enums.n = m->enums;
+  t->enumerators.n = m->enumerators;
+  t->typedefs.n = m->typedefs;
+  t->funcs.n = m->funcs;
+  t->consts.n = m->consts;
+  t->order.n = m->order;
+}
+
+/* One line, `#define NAME expansion`, read on its own: 0 when it was
+   read, 1 when it was not (err says why), 2 when out of memory. */
+static int probe_line(zp *p, const char *line, size_t n) {
+  zmark m;
+  table_mark(p->t, &m);
+  p->src = line;
+  p->len = n;
+  p->ntok = 0;
+  p->i = 0;
+  p->depth = 0;
+  p->noeval = 0;
+  p->in_assert = 0;
+  p->unknown = 0;
+  p->no_define = 0;
+  p->nsfx = 0;
+  memset(p->err, 0, sizeof *p->err);
+  if (setjmp(p->jb)) {
+    table_rollback(p->t, &m);
+    if (p->err->line == 0 && strcmp(p->err->msg, "out of memory") == 0)
+      return 2;
+    return 1;
+  }
+  lex(p);
+  if (cur(p)->kind == K_EOF)
+    return 0;
+  if (cur(p)->kind != K_DEFINE)
+    fail(p, "expected `#define`");
+  define_directive(p);
+  if (cur(p)->kind != K_EOF)
+    fail(p, "one `#define` per line");
+  return 0;
+}
+
+int zc_parse_constants(zc_table *t, const char *text, size_t len, zc_error *err,
+                       char **skipped) {
+  memset(err, 0, sizeof *err);
+  *skipped = NULL;
+  zc_table *c = zc_clone(t);
+  zp *p = c ? calloc(1, sizeof(zp)) : NULL;
+  sbuf *sk = p ? calloc(1, sizeof(sbuf)) : NULL;
+  zc_error *e = sk ? calloc(1, sizeof(zc_error)) : NULL;
+  if (!e) {
+    free(sk);
+    free(p);
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  clear_dirty(c);
+  p->t = c;
+  p->err = e;
+  int status = 0;
+  for (size_t at = 0; at < len && status != 2;) {
+    size_t end = at;
+    while (end < len && text[end] != '\n')
+      end++;
+    status = probe_line(p, text + at, end - at);
+    if (status == 1) {
+      /* the name: the word after `#define` */
+      size_t i = at, wl = 0;
+      while (i < end && text[i] != '#')
+        i++;
+      i++;
+      while (i < end && (text[i] == ' ' || text[i] == '\t'))
+        i++;
+      i += 6; /* define */
+      while (i < end && (text[i] == ' ' || text[i] == '\t'))
+        i++;
+      while (i + wl < end && is_ident_char((unsigned char)text[i + wl]))
+        wl++;
+      sb_printf(sk, "%.*s\t%s\n", (int)(i < end ? wl : 0), i < end ? text + i : "", e->msg);
+    }
+    at = end + 1;
+  }
+  free(p->tok);
+  free(p->sfx);
+  free(p->lit.s);
+  free(p);
+  free(e);
+  if (status == 2 || sk->oom) {
+    free(sk->s);
+    free(sk);
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  *skipped = sk->s ? sk->s : calloc(1, 1);
+  free(sk);
+  if (!*skipped) {
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
   swap_tables(t, c);
   zc_free(c);
   return 0;
@@ -3690,36 +3970,51 @@ static void print_base(const zc_table *t, sbuf *b, int ty, int verbose, int inde
   }
 }
 
+/* A pointer, or a block (`^`), to a declaration of `inner`. */
+static void print_ptr_decl(const zc_table *t, sbuf *b, const znode *k, const char *inner,
+                           int verbose, int indent) {
+  sbuf s = {0};
+  const znode *to = &t->nodes.v[k->ref];
+  int paren = to->kind == T_ARRAY || to->kind == T_FUNC || k->kind == T_BAD;
+  if (paren)
+    sb_puts(&s, "(");
+  sb_puts(&s, k->kind == T_BAD ? "^" : "*");
+  if (k->quals & Q_CONST)
+    sb_puts(&s, " const");
+  if (k->quals & Q_VOLATILE)
+    sb_puts(&s, " volatile");
+  if (k->quals & Q_RESTRICT)
+    sb_puts(&s, " restrict");
+  if ((k->quals & (Q_CONST | Q_VOLATILE | Q_RESTRICT)) && inner[0])
+    sb_puts(&s, " ");
+  sb_puts(&s, inner);
+  if (paren)
+    sb_puts(&s, ")");
+  if (s.oom)
+    b->oom = 1;
+  print_decl(t, b, k->ref, sb_str(&s), verbose, indent);
+  free(s.s);
+}
+
 /* A declaration of `inner` (a name or an abstract declarator) of type ty,
    written inside out as C wants it. */
 static void print_decl(const zc_table *t, sbuf *b, int ty, const char *inner, int verbose,
                        int indent) {
   const znode *k = &t->nodes.v[ty];
   switch (k->kind) {
-  case T_PTR: {
-    sbuf s = {0};
-    const znode *to = &t->nodes.v[k->ref];
-    int paren = to->kind == T_ARRAY || to->kind == T_FUNC;
-    if (paren)
-      sb_puts(&s, "(");
-    sb_puts(&s, "*");
-    if (k->quals & Q_CONST)
-      sb_puts(&s, " const");
-    if (k->quals & Q_VOLATILE)
-      sb_puts(&s, " volatile");
-    if (k->quals & Q_RESTRICT)
-      sb_puts(&s, " restrict");
-    if ((k->quals & (Q_CONST | Q_VOLATILE | Q_RESTRICT)) && inner[0])
-      sb_puts(&s, " ");
-    sb_puts(&s, inner);
-    if (paren)
-      sb_puts(&s, ")");
-    if (s.oom)
-      b->oom = 1;
-    print_decl(t, b, k->ref, sb_str(&s), verbose, indent);
-    free(s.s);
+  case T_BAD:
+    if (k->c == BAD_SUFFIX) {
+      print_decl(t, b, k->ref, inner, verbose, indent);
+      sb_printf(b, " __attribute__((%s))", STR(t, k->b));
+      return;
+    }
+    if (k->c != BAD_BLOCK)
+      break;
+    print_ptr_decl(t, b, k, inner, verbose, indent); /* a block, with `^` */
     return;
-  }
+  case T_PTR:
+    print_ptr_decl(t, b, k, inner, verbose, indent);
+    return;
   case T_ARRAY: {
     sbuf s = {0};
     sb_puts(&s, inner);
@@ -3755,13 +4050,6 @@ static void print_decl(const zc_table *t, sbuf *b, int ty, const char *inner, in
     free(s.s);
     return;
   }
-  case T_BAD:
-    if (k->c == BAD_SUFFIX) {
-      print_decl(t, b, k->ref, inner, verbose, indent);
-      sb_printf(b, " __attribute__((%s))", STR(t, k->b));
-      return;
-    }
-    break;
   default:
     break;
   }
@@ -3816,6 +4104,8 @@ static void print_enum_body(const zc_table *t, sbuf *b, int ei, int verbose, int
     sb_puts(b, " __attribute__((packed))");
   if (e->tag != NOSTR)
     sb_printf(b, " %s", STR(t, e->tag));
+  if (e->fixed)
+    sb_printf(b, " : %s", scalars[e->scalar].name);
   if (!e->defined)
     return;
   sb_puts(b, " {\n");
@@ -3921,8 +4211,12 @@ char *zc_print(const zc_table *t, int verbose) {
   }
   for (int i = 0; i < t->enums.n; i++) {
     const zenum *e = &t->enums.v[i];
-    if (!e->dead && e->tag != NOSTR && !e->defined)
-      sb_printf(&b, "enum %s;\n", STR(t, e->tag));
+    if (!e->dead && e->tag != NOSTR && !e->defined) {
+      sb_printf(&b, "enum %s", STR(t, e->tag));
+      if (e->fixed)
+        sb_printf(&b, " : %s", scalars[e->scalar].name);
+      sb_puts(&b, ";\n");
+    }
   }
   for (int o = 0; o < t->order.n; o++) {
     const zorder *z = &t->order.v[o];
@@ -4096,6 +4390,19 @@ static int cmp_seq(const void *x, const void *y) {
   return (a->seq > b->seq) - (a->seq < b->seq);
 }
 
+/* Does a double hold the integer exactly (D5)? Exactly when its bits,
+   without the trailing zeros, fit the 53 of a double's significand, as the
+   call path decides for a 64-bit result (src/zuffi_call.c). */
+static int u64_exact(uint64_t u) {
+  while (u && !(u & 1))
+    u >>= 1;
+  return u <= (UINT64_C(1) << 53);
+}
+
+static int i64_exact(int64_t v) {
+  return u64_exact(v < 0 ? (uint64_t)(-(v + 1)) + 1 : (uint64_t)v);
+}
+
 zc_export *zc_export_changes(const zc_table *t) {
   zc_export *x = calloc(1, sizeof *x);
   zarena *a = calloc(1, sizeof *a);
@@ -4236,7 +4543,7 @@ zc_export *zc_export_changes(const zc_table *t) {
       e->name = ar_str(a, STR(t, z->name), strlen(STR(t, z->name)));
       e->ctype = ZC_C_INT;
       e->num = (double)z->value;
-      e->exact = z->value >= -9007199254740992LL && z->value <= 9007199254740992LL;
+      e->exact = i64_exact(z->value);
     }
   }
   for (int o = 0; o < t->order.n; o++) {
@@ -4259,11 +4566,11 @@ zc_export *zc_export_changes(const zc_table *t) {
       e->ctype = ZC_C_INT;
       if (c->is_unsigned) {
         e->num = (double)c->u;
-        e->exact = c->u <= UINT64_C(9007199254740992);
+        e->exact = u64_exact(c->u);
       } else {
         int64_t v = sval((zval){0, 0, c->bits, c->u, 0});
         e->num = (double)v;
-        e->exact = v >= -9007199254740992LL && v <= 9007199254740992LL;
+        e->exact = i64_exact(v);
       }
     }
   }

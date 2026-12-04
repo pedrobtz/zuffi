@@ -31,3 +31,21 @@ the public domain.
 The generated headers in src/vendor/libffi-config are derived from libffi's
 include/ffi.h.in and its configure output, under the same licence.
 Local changes are listed in src/vendor/PROVENANCE.
+
+Test fixture headers (tests/testthat/headers)
+=============================================
+
+Upstream public headers, unchanged, which the tests of ffi_include() read
+and nothing in the package is built from. Versions and checksums are in
+tests/testthat/headers/PROVENANCE.
+
+zstd 1.6.0 (zstd.h, zstd_errors.h): Copyright (c) Meta Platforms, Inc.
+and affiliates. Dual-licensed BSD and GPLv2; taken under the BSD licence,
+whose text is in tests/testthat/headers/zstd/LICENSE.
+
+SQLite 3.54.1 (sqlite3.h): public domain; the author disclaims copyright.
+
+libuv 1.52.1 (uv.h, uv/*.h): Copyright libuv project contributors, and
+Joyent, Inc. and other Node contributors. MIT licence, the text in
+tests/testthat/headers/libuv/LICENSE and LICENSE-extra. uv/tree.h:
+Copyright 2002 Niels Provos, 2-clause BSD licence, the text in the file.

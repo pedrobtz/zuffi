@@ -9,7 +9,15 @@ Authors@R: c(
     person("Red Hat, Inc.", role = "cph",
            comment = "libffi, in src/vendor/libffi"),
     person("libffi contributors", role = "cph",
-           comment = "libffi, in src/vendor/libffi; see inst/COPYRIGHTS")
+           comment = "libffi, in src/vendor/libffi; see inst/COPYRIGHTS"),
+    person("Meta Platforms, Inc. and affiliates", role = "cph",
+           comment = "zstd's headers, a test fixture in tests/testthat/headers"),
+    person("libuv project contributors", role = "cph",
+           comment = "libuv's headers, a test fixture in tests/testthat/headers"),
+    person("Joyent, Inc. and other Node contributors", role = "cph",
+           comment = "libuv's headers, a test fixture in tests/testthat/headers"),
+    person("Niels Provos", role = "cph",
+           comment = "libuv's uv/tree.h, a test fixture in tests/testthat/headers")
   )
 Description: Calls functions in shared libraries that were never built for
     'R', with no wrapper code and no compiler on the user's machine.

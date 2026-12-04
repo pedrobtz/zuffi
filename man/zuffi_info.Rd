@@ -13,8 +13,10 @@ are \code{NA} where libffi has no target, and every call then raises a
 \code{zuffi_target_error} (design §4.8); \code{uniffi}, the UniFFI contract
 versions the runtime reads (33, UniFFI 0.33; design D9); \code{closures},
 whether this process can make callbacks now (\code{\link[=ffi_callback]{ffi_callback()}}), which
-needs executable memory the system may refuse (design §4.9). Later
-versions add fields.
+needs executable memory the system may refuse (design §4.9);
+\code{preprocessors}, the preprocessors \code{\link[=ffi_include]{ffi_include()}} can use here, a
+named character vector (\code{cc}: the C compiler's command), empty when
+there is none. Later versions add fields.
 }
 \description{
 What this build of zuffi has

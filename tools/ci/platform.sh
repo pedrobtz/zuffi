@@ -10,7 +10,8 @@
 # UniFFI fixture crate (tools/uniffi-fixture), built with cargo before the
 # tests, which then require it; Stage 6 uniffi-bindgen-r, installed at the
 # commit tools/uniffi-bindgen.sh pins; Stage 7 libffi's closure programs
-# (roadmap).
+# (roadmap); Stage 8 requires libzstd on Linux for ffi_include()'s round
+# trip.
 set -euo pipefail
 os=${1:?usage: tools/ci/platform.sh <macos|windows|ubuntu>}
 profile=${R_ACTIONS_PROFILE:-quick}
@@ -101,6 +102,10 @@ export ZUFFI_UNIFFI_BINDGEN=$(native "$bindgen")
 # The 2^31 - 1 straddle of a RustBuffer needs about 6 GB: the Linux runners
 # have 16.
 [ "$os" = ubuntu ] && export ZUFFI_TEST_BIG_MEMORY=1
+# libzstd for test-include.R's round trip through ZSTD_compress (Stage 8):
+# every Ubuntu runner has libzstd.so.1 (apt needs it), so there the test
+# fails rather than skips without it.
+[ "$os" = ubuntu ] && export ZUFFI_REQUIRE_LIBZSTD=1
 echo "::endgroup::"
 
 echo "::group::Tests on the installed package"

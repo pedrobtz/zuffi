@@ -122,7 +122,10 @@
   own, such as glibc’s `<stdc-predef.h>`, are not the header’s and are
   left out. Preprocessed headers are cached for the session. Without a
   compiler, or with a header missing, the error says what is missing.
-  `zuffi_info()$preprocessors` lists the preprocessors found.
+  `zuffi_info()$preprocessors` lists the preprocessors found. Each
+  type’s text is read once a session, so `ffi_include("sqlite3.h")`
+  takes about 390 ms the first time, down from 650
+  ([\#37](https://github.com/pedrobtz/zuffi/issues/37)).
 
 - [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
   reads Apple’s block pointers (making what holds them incomplete),

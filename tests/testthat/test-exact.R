@@ -213,6 +213,7 @@ test_that("bool, double and string arguments refuse NA and the wrong type", {
 })
 
 test_that("a string in the session's encoding reaches C as R's iconv() makes it UTF-8", {
+  skip_if_no_target()
   # #41. A string marked neither UTF-8 nor Latin-1 is the session's own
   # text, converted with Riconv from it. Oracle: R's iconv() from the
   # session's encoding, its bytes hashed by the fixture's own function
@@ -235,6 +236,7 @@ test_that("a string in the session's encoding reaches C as R's iconv() makes it 
 })
 
 test_that("in a Latin-1 session a native string is converted, and one that does not convert is refused", {
+  skip_if_no_target()
   # #41, in child R processes whose locale is not UTF-8. Oracle as above:
   # iconv() from the session's encoding, hashed by the fixture. Latin-1
   # converts every byte (63 61 66 e9 is "caf" and e-acute); EUC-JP has bytes that

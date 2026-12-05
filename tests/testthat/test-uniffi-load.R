@@ -23,6 +23,7 @@ test_that("the bindings beside the library are found, evaluated and returned", {
 })
 
 test_that("bindings are found beside a library whose path has spaces and non-ASCII", {
+  skip_if_no_target()
   skip_if_not(l10n_info()[["UTF-8"]] || .Platform$OS.type == "windows", "a locale that can name the file")
   dir <- file.path(withr::local_tempdir(), "d\u00e9j\u00e0 vu.x")
   dir.create(dir)

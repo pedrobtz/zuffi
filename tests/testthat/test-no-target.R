@@ -1,8 +1,9 @@
 # Where libffi has no target (another CPU, or a build with
 # ZUFFI_NO_LIBFFI=1), the package still installs and loads; declarations
 # succeed and every call raises a zuffi_target_error (design §4.8, D12).
-# CI's Linux leg builds once with ZUFFI_NO_LIBFFI=1 and runs this file with
-# ZUFFI_EXPECT_NO_LIBFFI=1 (tools/ci/platform.sh).
+# CI's Linux leg runs R CMD check of a ZUFFI_NO_LIBFFI=1 build with
+# ZUFFI_EXPECT_NO_LIBFFI=1 (tools/ci/check-no-libffi.sh): this file checks
+# the refusals, and the tests that need a call skip (skip_if_no_target()).
 
 test_that("the libffi target is the one this machine should have", {
   info <- zuffi_info()

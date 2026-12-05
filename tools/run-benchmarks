@@ -112,9 +112,11 @@ row(
 ratio <- t_scalar / t_call
 ratio_wrap <- t_scalar / t_call_wrap
 row(
-  "the same against `.Call` to compiled C", "within 3×",
-  sprintf("%.1f× (`.Call` %s)", ratio, fmt_time(t_call)), yes_no(ratio <= 3),
-  sprintf("against an R wrapper `function(x) .Call(sym, x)`, %s: %.1f×", fmt_time(t_call_wrap), ratio_wrap)
+  # design section 9 (#38): the reference is an R function around .Call,
+  # as `lib$f` is one; a bare .Call is printed beside it
+  "the same against `function(x) .Call(sym, x)` to compiled C", "within 3×",
+  sprintf("%.1f× (the wrapper %s)", ratio_wrap, fmt_time(t_call_wrap)), yes_no(ratio_wrap <= 3),
+  sprintf("a bare `.Call`, %s: %.1f×", fmt_time(t_call), ratio)
 )
 
 # ---------------------------------------------------------------------------

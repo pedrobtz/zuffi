@@ -1405,8 +1405,8 @@ item names what its result is compared with.
 
 Measured by `tools/run-benchmarks`, recorded in
 [benchmarks.md](benchmarks.md). First measured 2026-12-04 (Stage 9):
-one row missed, `ffi_include("sqlite3.h")` (#37), to be fixed before
-0.1.0.
+one row missed, `ffi_include("sqlite3.h")` (#37), fixed in Stage 10;
+every row met on 2026-12-05.
 
 *Decided 2026-12-04 (#38): the `.Call` row compares like with like.
 `lib$f` is an R function around a `.Call`, as a hand-written binding

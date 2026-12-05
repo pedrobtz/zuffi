@@ -58,52 +58,54 @@
 #' ffi_close(lib)
 ffi_dlopen <- function(name, version = NULL, path = NULL,
                        int64 = c("double", "zuint")) {
-  if (!is_string(name) || !nzchar(name)) {
-    zuffi_abort("`name` must be one non-empty string.", "type")
-  }
-  if (!is.null(version)) {
-    if (is.numeric(version) && length(version) == 1 && !is.na(version) &&
-      version >= 0 && version == trunc(version) && version < 1e9) {
-      version <- sprintf("%d", as.integer(version))
+  regex_oom_guard({
+    if (!is_string(name) || !nzchar(name)) {
+      zuffi_abort("`name` must be one non-empty string.", "type")
     }
-    if (!is_string(version) || !grepl("^[0-9]+([.][0-9]+)*$", version)) {
-      zuffi_abort("`version` must be a version such as \"6\" or \"1.2\".", "type")
+    if (!is.null(version)) {
+      if (is.numeric(version) && length(version) == 1 && !is.na(version) &&
+        version >= 0 && version == trunc(version) && version < 1e9) {
+        version <- sprintf("%d", as.integer(version))
+      }
+      if (!is_string(version) || !grepl("^[0-9]+([.][0-9]+)*$", version)) {
+        zuffi_abort("`version` must be a version such as \"6\" or \"1.2\".", "type")
+      }
     }
-  }
-  if (!is.null(path) && (!is.character(path) || anyNA(path))) {
-    zuffi_abort("`path` must be a character vector of directories.", "type")
-  }
-  if (identical(int64, c("double", "zuint"))) {
-    int64 <- "double"
-  }
-  if (!is_string(int64) || !int64 %in% c("double", "zuint")) {
-    zuffi_abort("`int64` must be \"double\" or \"zuint\".", "type")
-  }
-  if (int64 == "zuint" && !requireNamespace("zuint", quietly = TRUE)) {
-    zuffi_abort("`int64 = \"zuint\"` needs the zuint package.", "type")
-  }
+    if (!is.null(path) && (!is.character(path) || anyNA(path))) {
+      zuffi_abort("`path` must be a character vector of directories.", "type")
+    }
+    if (identical(int64, c("double", "zuint"))) {
+      int64 <- "double"
+    }
+    if (!is_string(int64) || !int64 %in% c("double", "zuint")) {
+      zuffi_abort("`int64` must be \"double\" or \"zuint\".", "type")
+    }
+    if (int64 == "zuint" && !requireNamespace("zuint", quietly = TRUE)) {
+      zuffi_abort("`int64 = \"zuint\"` needs the zuint package.", "type")
+    }
 
-  plan <- lookup_plan(name, version, path, os_name())
-  errors <- character()
-  for (i in seq_len(nrow(plan))) {
-    res <- .Call(zuffi_dlopen, plan$candidate[[i]], plan$as_path[[i]])
-    if (!is.null(res$handle)) {
-      lib <- new.env(parent = emptyenv())
-      attr(lib, "handle") <- res$handle
-      attr(lib, "path") <- res$path
-      attr(lib, "int64") <- int64
-      attr(lib, "types") <- new_type_table()
-      class(lib) <- "zuffi_lib"
-      return(lib)
+    plan <- lookup_plan(name, version, path, os_name())
+    errors <- character()
+    for (i in seq_len(nrow(plan))) {
+      res <- .Call(zuffi_dlopen, plan$candidate[[i]], plan$as_path[[i]])
+      if (!is.null(res$handle)) {
+        lib <- new.env(parent = emptyenv())
+        attr(lib, "handle") <- res$handle
+        attr(lib, "path") <- res$path
+        attr(lib, "int64") <- int64
+        attr(lib, "types") <- new_type_table()
+        class(lib) <- "zuffi_lib"
+        return(lib)
+      }
+      errors <- c(errors, sprintf("%s: %s", plan$candidate[[i]], res$error))
     }
-    errors <- c(errors, sprintf("%s: %s", plan$candidate[[i]], res$error))
-  }
-  tried <- if (length(errors)) {
-    paste0("\n", paste0("* ", utils_head(errors, 10), collapse = "\n"))
-  } else {
-    " (no candidate file exists)"
-  }
-  zuffi_abort(sprintf("Cannot open library `%s`.%s", name, tried), "load")
+    tried <- if (length(errors)) {
+      paste0("\n", paste0("* ", utils_head(errors, 10), collapse = "\n"))
+    } else {
+      " (no candidate file exists)"
+    }
+    zuffi_abort(sprintf("Cannot open library `%s`.%s", name, tried), "load")
+  })
 }
 
 #' @rdname ffi_dlopen
@@ -199,65 +201,67 @@ lookup_plan <- function(name, version, path, os,
                         dirs = loader_dirs(os),
                         exists = file.exists,
                         list = function(d) list.files(d)) {
-  path <- if (length(path)) absolute_path(path, os)
-  out <- function(candidate, as_path) {
-    data.frame(candidate = candidate, as_path = rep(as_path, length(candidate)),
-      stringsAsFactors = FALSE)
-  }
-  if (grepl("[/\\\\]", name)) {
-    return(out(absolute_path(name, os), TRUE))
-  }
-  has_ext <- grepl("[.](so([.][0-9]+)*|dylib|dll)$", name)
-  if (os == "windows") {
-    names <- if (has_ext) {
-      name
-    } else if (is.null(version)) {
-      paste0(c("", "lib"), name, ".dll")
-    } else {
-      paste0(c("", "lib"), name, "-", version, ".dll")
+  regex_oom_guard({
+    path <- if (length(path)) absolute_path(path, os)
+    out <- function(candidate, as_path) {
+      data.frame(candidate = candidate, as_path = rep(as_path, length(candidate)),
+        stringsAsFactors = FALSE)
     }
-    rows <- lapply(names, function(n) {
-      files <- file.path(path, n)
-      rbind(out(files[exists(files)], TRUE), out(n, FALSE))
-    })
-    return(do.call(rbind, rows))
-  }
-  search <- unique(c(path, dirs))
-  if (os == "macos") {
+    if (grepl("/", name, fixed = TRUE) || grepl("\\", name, fixed = TRUE)) {
+      return(out(absolute_path(name, os), TRUE))
+    }
+    has_ext <- grepl("[.](so([.][0-9]+)*|dylib|dll)$", name)
+    if (os == "windows") {
+      names <- if (has_ext) {
+        name
+      } else if (is.null(version)) {
+        paste0(c("", "lib"), name, ".dll")
+      } else {
+        paste0(c("", "lib"), name, "-", version, ".dll")
+      }
+      rows <- lapply(names, function(n) {
+        files <- file.path(path, n)
+        rbind(out(files[exists(files)], TRUE), out(n, FALSE))
+      })
+      return(do.call(rbind, rows))
+    }
+    search <- unique(c(path, dirs))
+    if (os == "macos") {
+      file <- if (has_ext) {
+        name
+      } else if (is.null(version)) {
+        paste0("lib", name, ".dylib")
+      } else {
+        paste0("lib", name, ".", version, ".dylib")
+      }
+      # No existence check: system libraries are in the shared cache.
+      return(out(file.path(search, file), TRUE))
+    }
+    # Linux and other Unix systems
     file <- if (has_ext) {
       name
     } else if (is.null(version)) {
-      paste0("lib", name, ".dylib")
+      paste0("lib", name, ".so")
     } else {
-      paste0("lib", name, ".", version, ".dylib")
+      paste0("lib", name, ".so.", version)
     }
-    # No existence check: system libraries are in the shared cache.
-    return(out(file.path(search, file), TRUE))
-  }
-  # Linux and other Unix systems
-  file <- if (has_ext) {
-    name
-  } else if (is.null(version)) {
-    paste0("lib", name, ".so")
-  } else {
-    paste0("lib", name, ".so.", version)
-  }
-  plan <- out(Filter(exists, file.path(search, file)), TRUE)
-  if (!has_ext && is.null(version)) {
-    pattern <- paste0("^lib", gsub("([][.+*?^$(){}|\\\\])", "\\\\\\1", name, perl = TRUE),
-      "[.]so[.]([0-9]+([.][0-9]+)*)$")
-    found <- unlist(lapply(search, function(d) {
-      f <- grep(pattern, list(d), value = TRUE)
-      if (length(f)) file.path(d, f)
-    }))
-    if (length(found)) {
-      v <- numeric_version(sub(pattern, "\\1", basename(found)))
-      # highest version first; between equal versions, the earlier directory
-      found <- found[order(-xtfrm(v), seq_along(found))]
-      plan <- rbind(plan, out(found, TRUE))
+    plan <- out(Filter(exists, file.path(search, file)), TRUE)
+    if (!has_ext && is.null(version)) {
+      pattern <- paste0("^lib", gsub("([][.+*?^$(){}|\\\\])", "\\\\\\1", name, perl = TRUE),
+        "[.]so[.]([0-9]+([.][0-9]+)*)$")
+      found <- unlist(lapply(search, function(d) {
+        f <- grep(pattern, list(d), value = TRUE)
+        if (length(f)) file.path(d, f)
+      }))
+      if (length(found)) {
+        v <- numeric_version(sub(pattern, "\\1", basename(found)))
+        # highest version first; between equal versions, the earlier directory
+        found <- found[order(-xtfrm(v), seq_along(found))]
+        plan <- rbind(plan, out(found, TRUE))
+      }
     }
-  }
-  plan
+    plan
+  })
 }
 
 # The directories the system loader searches, absolute ones only: the
@@ -286,20 +290,22 @@ loader_dirs <- function(os) {
 
 # The directories /etc/ld.so.conf lists, following its `include` lines.
 ld_so_conf <- function(file, depth = 0) {
-  if (depth > 4 || !file.exists(file)) {
-    return(character())
-  }
-  lines <- trimws(sub("#.*", "", readLines(file, warn = FALSE)))
-  lines <- lines[nzchar(lines)]
-  out <- character()
-  for (l in lines) {
-    if (grepl("^include[[:space:]]", l)) {
-      for (f in Sys.glob(trimws(sub("^include", "", l)))) {
-        out <- c(out, ld_so_conf(f, depth + 1))
-      }
-    } else if (substr(l, 1, 1) == "/") {
-      out <- c(out, l)
+  regex_oom_guard({
+    if (depth > 4 || !file.exists(file)) {
+      return(character())
     }
-  }
-  out
+    lines <- trimws(sub("#.*", "", readLines(file, warn = FALSE)))
+    lines <- lines[nzchar(lines)]
+    out <- character()
+    for (l in lines) {
+      if (grepl("^include[[:space:]]", l)) {
+        for (f in Sys.glob(trimws(sub("^include", "", l)))) {
+          out <- c(out, ld_so_conf(f, depth + 1))
+        }
+      } else if (substr(l, 1, 1) == "/") {
+        out <- c(out, l)
+      }
+    }
+    out
+  })
 }

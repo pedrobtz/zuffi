@@ -214,6 +214,13 @@ Fixed by the design before any code exists:
 - The UniFFI wire format is handled only in the C runtime, never in
   generated R files (D10).
 
+Since #49: R code that reads text with a regular expression (or with
+`trimws()`, `numeric_version()`, `requireNamespace()` and the like) runs
+inside `regex_oom_guard()` (`R/conditions.R`), around the whole function
+and never on the call path; code outside one matches fixed strings.
+R 4.6 only warns when such a match runs out of memory, and goes on with
+a wrong value. `tools/alloc-exercise.R` fails if that warning reaches it.
+
 ## Testing
 
 Conformance suite: libffi's `libffi.call` programs
@@ -251,7 +258,9 @@ the mock), `fixture_crate()`, `udl_crate()` (the UDL fixture crate,
 `tools/uniffi-udl-fixture`), `load_bindings()` (through
 `uniffi_load()`), `mock_crate_dir()` (the mock copied as a crate `zmock`
 with its bindings beside it), `mock_handle()`, `lib_mapped()` (whether
-the system loader has a library loaded, asked without loading it). Define helpers in
+the system loader has a library loaded, asked without loading it).
+`helper-oom.R`: `regex_oom_warnings`, `local_regex_oom()` (a zuffi
+function mocked to give R's regex out-of-memory warning first). Define helpers in
 `helper-*.R`, never at a test file's top level: `tools/ci-run-tests.R`
 shuffles top-level expressions. The fixture crate's tests need
 `ZUFFI_UNIFFI_FIXTURE` and `ZUFFI_UNIFFI_FIXTURE_ALTERED` (paths to the

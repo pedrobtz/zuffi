@@ -4,6 +4,11 @@
 # evaluates as constants where it can. The preprocessor is the system C
 # compiler, `R CMD config CC` with `-E`; the c2mir route through zumir waits
 # for a zumir release that offers it (roadmap, After 0.1.0).
+#
+# The readers of the preprocessor's output below use regular expressions
+# throughout, and run only under ffi_include(), which runs under
+# regex_oom_guard() (#49); cc_found(), which zuffi_info() also reaches, has
+# its own.
 
 #' Declare a C library from its header
 #'
@@ -72,54 +77,56 @@
 #' }
 ffi_include <- function(header, lib, include = character(), defines = character(),
                         annotate = list(), preprocessor = c("auto", "cc")) {
-  if (!is_string(header) || !nzchar(header)) {
-    zuffi_abort("`header` must be one non-empty string: a header file or name.", "type")
-  }
-  if (!is.character(include) || anyNA(include)) {
-    zuffi_abort("`include` must be a character vector of directories, with no NA.", "type")
-  }
-  missing_dir <- include[!dir.exists(include)]
-  if (length(missing_dir)) {
-    zuffi_abort(sprintf("The include directory `%s` does not exist.", missing_dir[[1]]), "preprocess")
-  }
-  check_defines(defines)
-  check_annotate(annotate)
-  if (!is.character(preprocessor) || anyNA(preprocessor) || !length(preprocessor) ||
-    !all(preprocessor %in% c("auto", "cc"))) {
-    zuffi_abort("`preprocessor` must be \"auto\" or \"cc\".", "type")
-  }
-  preprocessor <- preprocessor[[1]]
-  if (!inherits(lib, "zuffi_lib")) {
-    if (!is_string(lib) || !nzchar(lib)) {
-      zuffi_abort("`lib` must be a handle from ffi_dlopen(), or a library name or path for it to open.", "type")
+  regex_oom_guard({
+    if (!is_string(header) || !nzchar(header)) {
+      zuffi_abort("`header` must be one non-empty string: a header file or name.", "type")
     }
-    lib <- ffi_dlopen(lib)
-  }
-  lib_handle(lib)
+    if (!is.character(include) || anyNA(include)) {
+      zuffi_abort("`include` must be a character vector of directories, with no NA.", "type")
+    }
+    missing_dir <- include[!dir.exists(include)]
+    if (length(missing_dir)) {
+      zuffi_abort(sprintf("The include directory `%s` does not exist.", missing_dir[[1]]), "preprocess")
+    }
+    check_defines(defines)
+    check_annotate(annotate)
+    if (!is.character(preprocessor) || anyNA(preprocessor) || !length(preprocessor) ||
+      !all(preprocessor %in% c("auto", "cc"))) {
+      zuffi_abort("`preprocessor` must be \"auto\" or \"cc\".", "type")
+    }
+    preprocessor <- preprocessor[[1]]
+    if (!inherits(lib, "zuffi_lib")) {
+      if (!is_string(lib) || !nzchar(lib)) {
+        zuffi_abort("`lib` must be a handle from ffi_dlopen(), or a library name or path for it to open.", "type")
+      }
+      lib <- ffi_dlopen(lib)
+    }
+    lib_handle(lib)
 
-  pp <- preprocess(header, include, defines, preprocessor)
-  res <- .Call(zuffi_cdef_parse, cdef_table(lib), pp$decls)
-  if (!is.null(res$error)) {
-    include_abort(res, pp$decls, header)
-  }
-  # a macro with the name of a function the handle declares stays the
-  # function (a C library may define one to itself, as glibc does)
-  funs <- c(
-    ls(lib_types(lib)$functions),
-    vapply(res$changes, function(e) if (e$kind == "function") e$name else "", "")
-  )
-  keep <- !pp$constants$name %in% funs
-  # sprintf(), not paste0(), so that no constants is no lines (paste0()
-  # would make one `#define` with no name)
-  text <- paste(sprintf("#define %s %s", pp$constants$name[keep], pp$constants$value[keep]), collapse = "\n")
-  con <- .Call(zuffi_cdef_constants, res$table, enc2utf8(text))
-  cdef_bind(lib, c(res$changes, con$changes), con$table, FALSE, annotate)
-  refused <- pp$refused[!pp$refused %in% funs]
-  record_skipped(lib, rbind(skipped_frame(res$skipped), skipped_frame(con$skipped), data.frame(
-    name = refused, reason = rep("the preprocessor refused its expansion", length(refused)),
-    stringsAsFactors = FALSE
-  )))
-  invisible(lib)
+    pp <- preprocess(header, include, defines, preprocessor)
+    res <- .Call(zuffi_cdef_parse, cdef_table(lib), pp$decls)
+    if (!is.null(res$error)) {
+      include_abort(res, pp$decls, header)
+    }
+    # a macro with the name of a function the handle declares stays the
+    # function (a C library may define one to itself, as glibc does)
+    funs <- c(
+      ls(lib_types(lib)$functions),
+      vapply(res$changes, function(e) if (e$kind == "function") e$name else "", "")
+    )
+    keep <- !pp$constants$name %in% funs
+    # sprintf(), not paste0(), so that no constants is no lines (paste0()
+    # would make one `#define` with no name)
+    text <- paste(sprintf("#define %s %s", pp$constants$name[keep], pp$constants$value[keep]), collapse = "\n")
+    con <- .Call(zuffi_cdef_constants, res$table, enc2utf8(text))
+    cdef_bind(lib, c(res$changes, con$changes), con$table, FALSE, annotate)
+    refused <- pp$refused[!pp$refused %in% funs]
+    record_skipped(lib, rbind(skipped_frame(res$skipped), skipped_frame(con$skipped), data.frame(
+      name = refused, reason = rep("the preprocessor refused its expansion", length(refused)),
+      stringsAsFactors = FALSE
+    )))
+    invisible(lib)
+  })
 }
 
 check_defines <- function(defines) {
@@ -464,22 +471,30 @@ cc_command <- local({
   function() {
     if (is.null(found)) {
       r <- file.path(R.home("bin"), "R")
-      cmd <- tryCatch(
+      out <- tryCatch(
         suppressWarnings(system2(r, c("CMD", "config", "CC"), stdout = TRUE, stderr = FALSE)),
         error = function(e) character()
       )
-      cmd <- trimws(paste(cmd, collapse = " "))
-      words <- strsplit(cmd, "[[:space:]]+")[[1]]
-      program <- if (length(words) && nzchar(words[[1]])) Sys.which(words[[1]]) else ""
-      found <<- if (nzchar(program)) {
-        list(name = "cc", command = cmd, program = unname(program), args = words[-1])
-      } else {
-        list()
-      }
+      found <<- cc_found(out)
     }
     if (length(found)) found else NULL
   }
 })
+
+# The compiler `R CMD config CC` printed (`out`), as list(name, command,
+# program, args), or list() when `which` finds no such program.
+cc_found <- function(out, which = Sys.which) {
+  regex_oom_guard({
+    cmd <- trimws(paste(out, collapse = " "))
+    words <- strsplit(cmd, "[[:space:]]+")[[1]]
+    program <- if (length(words) && nzchar(words[[1]])) which(words[[1]]) else ""
+    if (nzchar(program)) {
+      list(name = "cc", command = cmd, program = unname(program), args = words[-1])
+    } else {
+      list()
+    }
+  })
+}
 
 # The preprocessors ffi_include() can use here, for zuffi_info().
 preprocessors_found <- function() {

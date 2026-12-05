@@ -116,42 +116,44 @@ parse_type <- function(x) {
 parsed_types <- new.env(parent = emptyenv())
 
 parse_type_text <- function(x) {
-  if (!is_string(x) || !nzchar(trimws(x))) {
-    zuffi_abort("A C type must be one non-empty string.", "declare")
-  }
-  y <- gsub("[[:space:]]+", " ", trimws(x))
-  dims <- numeric()
-  while (grepl("\\[ ?[0-9]+ ?\\]$", y)) {
-    dims <- c(as.numeric(sub("^.*\\[ ?([0-9]+) ?\\]$", "\\1", y)), dims)
-    y <- trimws(sub("\\[ ?[0-9]+ ?\\]$", "", y))
-  }
-  if (grepl("[][()]", y)) {
-    zuffi_abort(sprintf("Cannot read the C type `%s`.", x), "declare")
-  }
-  star <- regexpr("*", y, fixed = TRUE)
-  ptr <- 0L
-  if (star > 0) {
-    rest <- substring(y, star)
-    ptr <- nchar(gsub("[^*]", "", rest))
-    quals <- strsplit(trimws(gsub("*", " ", rest, fixed = TRUE)), " ")[[1]]
-    if (!all(quals %in% c("", "const", "volatile", "restrict", "__restrict"))) {
+  regex_oom_guard({
+    if (!is_string(x) || !nzchar(trimws(x))) {
+      zuffi_abort("A C type must be one non-empty string.", "declare")
+    }
+    y <- gsub("[[:space:]]+", " ", trimws(x))
+    dims <- numeric()
+    while (grepl("\\[ ?[0-9]+ ?\\]$", y)) {
+      dims <- c(as.numeric(sub("^.*\\[ ?([0-9]+) ?\\]$", "\\1", y)), dims)
+      y <- trimws(sub("\\[ ?[0-9]+ ?\\]$", "", y))
+    }
+    if (grepl("[][()]", y)) {
       zuffi_abort(sprintf("Cannot read the C type `%s`.", x), "declare")
     }
-    y <- trimws(substring(y, 1, star - 1))
-  }
-  words <- strsplit(y, " ", fixed = TRUE)[[1]]
-  quals <- c("const", "volatile", "restrict", "__restrict")
-  is_const <- "const" %in% words
-  words <- words[!words %in% quals]
-  base <- paste(words, collapse = " ")
-  if (!nzchar(base)) {
-    zuffi_abort(sprintf("Cannot read the C type `%s`.", x), "declare")
-  }
-  if (base %in% names(type_aliases)) base <- type_aliases[[base]]
-  if (any(dims < 1)) {
-    zuffi_abort(sprintf("The array in `%s` has no elements.", x), "declare")
-  }
-  list(base = base, const = is_const, ptr = ptr, dims = dims)
+    star <- regexpr("*", y, fixed = TRUE)
+    ptr <- 0L
+    if (star > 0) {
+      rest <- substring(y, star)
+      ptr <- nchar(gsub("[^*]", "", rest))
+      quals <- strsplit(trimws(gsub("*", " ", rest, fixed = TRUE)), " ")[[1]]
+      if (!all(quals %in% c("", "const", "volatile", "restrict", "__restrict"))) {
+        zuffi_abort(sprintf("Cannot read the C type `%s`.", x), "declare")
+      }
+      y <- trimws(substring(y, 1, star - 1))
+    }
+    words <- strsplit(y, " ", fixed = TRUE)[[1]]
+    quals <- c("const", "volatile", "restrict", "__restrict")
+    is_const <- "const" %in% words
+    words <- words[!words %in% quals]
+    base <- paste(words, collapse = " ")
+    if (!nzchar(base)) {
+      zuffi_abort(sprintf("Cannot read the C type `%s`.", x), "declare")
+    }
+    if (base %in% names(type_aliases)) base <- type_aliases[[base]]
+    if (any(dims < 1)) {
+      zuffi_abort(sprintf("The array in `%s` has no elements.", x), "declare")
+    }
+    list(base = base, const = is_const, ptr = ptr, dims = dims)
+  })
 }
 
 format_type <- function(p) {
@@ -164,11 +166,14 @@ format_type <- function(p) {
 
 # Canonical text (or its parts) checked against the table: a base that is
 # not a scalar must be a struct, union or enum the table holds, or one
-# named by its tag (which is then incomplete, D12).
+# named by its tag (which is then incomplete, D12). Here and in
+# type_info(), which run outside regex_oom_guard(), fixed matching rather
+# than regular expressions (#49).
 canonical_parts <- function(lib, x) {
   p <- if (is.list(x)) x else parse_type(x)
   b <- p$base
-  if (b == "void" || b %in% scalar_bases() || grepl("^(struct|union|enum) ", b) ||
+  if (b == "void" || b %in% scalar_bases() ||
+    startsWith(b, "struct ") || startsWith(b, "union ") || startsWith(b, "enum ") ||
     exists(b, envir = types_of(lib)$structs, inherits = FALSE)) {
     return(p)
   }
@@ -223,7 +228,8 @@ type_info <- function(lib, x) {
   # struct, union or enum
   s <- get0(p$base, envir = types_of(lib)$structs, inherits = FALSE)
   if (is.null(s)) {
-    kind <- sub(" .*", "", p$base)
+    space <- regexpr(" ", p$base, fixed = TRUE)
+    kind <- if (space > 0L) substr(p$base, 1L, space - 1L) else p$base
     if (kind == "enum") kind <- "scalar"
     return(list(text = p$base, kind = kind, size = NA_real_, align = NA_real_,
       incomplete = sprintf("`%s` is not declared", p$base)))
@@ -391,43 +397,45 @@ complete_or_abort <- function(info) {
 
 # The type and offset of a member path ("p.d", "a[2]", "pts[1].y").
 member_path <- function(info, member) {
-  parts <- regmatches(member, gregexpr("[A-Za-z_][A-Za-z0-9_]*|\\[[0-9]+\\]", member))[[1]]
-  if (!length(parts) || paste(parts, collapse = "") != gsub("[.[:space:]]", "", member)) {
-    zuffi_abort(sprintf("Cannot read the member `%s`.", member), "type")
-  }
-  t <- info
-  off <- 0
-  for (p in parts) {
-    if (startsWith(p, "[")) {
-      k <- as.numeric(substr(p, 2, nchar(p) - 1))
-      if (t$kind != "array") {
-        zuffi_abort(sprintf("`%s` is not an array in `%s`.", member, info$text), "type")
-      }
-      # one index per dimension: `m[1][2]` of a `short[2][3]`
-      d <- t$dims %||% t$n
-      if (k >= d[[1]]) {
-        zuffi_abort(sprintf("Index %s is past the %s elements of `%s`.", k, d[[1]], t$text), "bounds")
-      }
-      stride <- t$size / d[[1]]
-      off <- off + k * stride
-      t <- if (length(d) > 1L) {
-        rest <- d[-1]
-        list(
-          text = paste0(t$elem$text, paste0("[", rest, "]", collapse = "")), kind = "array",
-          elem = t$elem, n = prod(rest), dims = rest, size = stride, align = t$align
-        )
-      } else {
-        t$elem
-      }
-    } else {
-      if (!t$kind %in% c("struct", "union") || is.null(t$fields[[p]])) {
-        zuffi_abort(sprintf("C `%s` has no member `%s`.", t$text, p), "type")
-      }
-      off <- off + t$fields[[p]]$offset
-      t <- t$fields[[p]]$type
+  regex_oom_guard({
+    parts <- regmatches(member, gregexpr("[A-Za-z_][A-Za-z0-9_]*|\\[[0-9]+\\]", member))[[1]]
+    if (!length(parts) || paste(parts, collapse = "") != gsub("[.[:space:]]", "", member)) {
+      zuffi_abort(sprintf("Cannot read the member `%s`.", member), "type")
     }
-  }
-  list(type = t, offset = off)
+    t <- info
+    off <- 0
+    for (p in parts) {
+      if (startsWith(p, "[")) {
+        k <- as.numeric(substr(p, 2, nchar(p) - 1))
+        if (t$kind != "array") {
+          zuffi_abort(sprintf("`%s` is not an array in `%s`.", member, info$text), "type")
+        }
+        # one index per dimension: `m[1][2]` of a `short[2][3]`
+        d <- t$dims %||% t$n
+        if (k >= d[[1]]) {
+          zuffi_abort(sprintf("Index %s is past the %s elements of `%s`.", k, d[[1]], t$text), "bounds")
+        }
+        stride <- t$size / d[[1]]
+        off <- off + k * stride
+        t <- if (length(d) > 1L) {
+          rest <- d[-1]
+          list(
+            text = paste0(t$elem$text, paste0("[", rest, "]", collapse = "")), kind = "array",
+            elem = t$elem, n = prod(rest), dims = rest, size = stride, align = t$align
+          )
+        } else {
+          t$elem
+        }
+      } else {
+        if (!t$kind %in% c("struct", "union") || is.null(t$fields[[p]])) {
+          zuffi_abort(sprintf("C `%s` has no member `%s`.", t$text, p), "type")
+        }
+        off <- off + t$fields[[p]]$offset
+        t <- t$fields[[p]]$type
+      }
+    }
+    list(type = t, offset = off)
+  })
 }
 
 `%||%` <- function(a, b) if (is.null(a)) b else a

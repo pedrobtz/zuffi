@@ -152,20 +152,22 @@ global_types <- local({
 # its meaning. A typedef's own alignment comes as the "align" attribute
 # (R/types.R).
 user_type <- function(lib, text) {
-  if (!is_string(text) || !nzchar(trimws(text))) {
-    zuffi_abort("A C type must be one non-empty string.", "declare")
-  }
-  types <- if (is.null(lib)) global_types() else lib_types(lib)
-  hit <- get0(text, envir = types$cache, inherits = FALSE)
-  if (!is.null(hit)) {
-    return(hit)
-  }
-  out <- .Call(zuffi_cdef_typename, cdef_table(lib), enc2utf8(text))
-  if (is.list(out)) {
-    zuffi_abort(sprintf("Cannot read the C type `%s`: %s.", text, out$error), "declare")
-  }
-  assign(text, out, envir = types$cache)
-  out
+  regex_oom_guard({
+    if (!is_string(text) || !nzchar(trimws(text))) {
+      zuffi_abort("A C type must be one non-empty string.", "declare")
+    }
+    types <- if (is.null(lib)) global_types() else lib_types(lib)
+    hit <- get0(text, envir = types$cache, inherits = FALSE)
+    if (!is.null(hit)) {
+      return(hit)
+    }
+    out <- .Call(zuffi_cdef_typename, cdef_table(lib), enc2utf8(text))
+    if (is.list(out)) {
+      zuffi_abort(sprintf("Cannot read the C type `%s`: %s.", text, out$error), "declare")
+    }
+    assign(text, out, envir = types$cache)
+    out
+  })
 }
 
 # Undo for what ffi_cdef() binds: the first old value of each name.

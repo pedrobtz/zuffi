@@ -1023,6 +1023,8 @@ static int64_t type_align(const zc_table *t, int ty) {
 /* ---------------------------------------------------------------------- */
 /* Constant expressions */
 
+/* A floating value is a `float` (bits 32) or a `double` (bits 64), held
+   as a double either way. */
 typedef struct {
   int is_float, is_unsigned, bits;
   uint64_t u; /* the value's bits, sign-extended to 64 when signed */
@@ -1042,6 +1044,20 @@ static double as_double(zval v) {
   if (v.is_float)
     return v.d;
   return v.is_unsigned ? (double)v.u : (double)sval(v);
+}
+
+/* An integer converts to float directly, rounded once (C11 6.3.1.4). */
+static float as_float(zval v) {
+  if (v.is_float)
+    return (float)v.d;
+  return v.is_unsigned ? (float)v.u : (float)sval(v);
+}
+
+/* The usual arithmetic conversions with a floating operand (C11 6.3.1.8):
+   float when neither operand is a double, which the supported targets
+   evaluate in float (FLT_EVAL_METHOD 0). */
+static int single_of(zval a, zval b) {
+  return (!a.is_float || a.bits == 32) && (!b.is_float || b.bits == 32);
 }
 
 static int long_bits(void) { return (int)(sizeof(long) * 8); }
@@ -1080,6 +1096,28 @@ static void common(zval a, zval b, int *bits, int *uns) {
 }
 
 static zval binop(zp *p, int op, zval a, zval b) {
+  if ((a.is_float || b.is_float) && single_of(a, b)) {
+    float x = as_float(a), y = as_float(b), f;
+    zval r = {1, 0, 32, 0, 0};
+    switch (op) {
+    case '+': f = x + y; break;
+    case '-': f = x - y; break;
+    case '*': f = x * y; break;
+    case '/': f = x / y; break;
+    case '<': return ival(x < y);
+    case '>': return ival(x > y);
+    case P_LE: return ival(x <= y);
+    case P_GE: return ival(x >= y);
+    case P_EQ: return ival(x == y);
+    case P_NE: return ival(x != y);
+    default:
+      if (!p->noeval)
+        fail(p, "this operator needs integers, not floating values");
+      return ival(0);
+    }
+    r.d = (double)f;
+    return r;
+  }
   if (a.is_float || b.is_float) {
     double x = as_double(a), y = as_double(b);
     zval r = {1, 0, 64, 0, 0};
@@ -1429,7 +1467,7 @@ static zval parse_number(zp *p, const ztok *k) {
       fail(p, "`%.*s` is out of range for `float`", (int)n, s);
     d = (double)(float)d;
   }
-  return (zval){1, 0, 64, 0, d};
+  return (zval){1, 0, is_f ? 32 : 64, 0, d};
 }
 
 /* Decode one escape or character of a literal at s[*i]. */
@@ -1521,35 +1559,36 @@ static zval cast_to(zp *p, int ty, zval v) {
     fail(p, "a constant expression can only cast to a number type");
   const zscalar *sc = &scalars[s];
   if (!sc->is_int) {
-    double d = as_double(v);
-    if (s == S_FLOAT) {
-      if (d >= FLT_LIMIT || d <= -FLT_LIMIT)
-        fail(p, "the value is out of range for `float`");
-      d = (double)(float)d;
-    }
-    return (zval){1, 0, 64, 0, d};
+    if (s != S_FLOAT)
+      return (zval){1, 0, 64, 0, as_double(v)};
+    /* C11 6.3.1.5: a finite value past float's range (one that rounds
+       beyond FLT_MAX) is undefined; an infinity is a float's too */
+    if (v.is_float &&
+        ((v.d >= FLT_LIMIT && v.d <= DBL_MAX) || (v.d <= -FLT_LIMIT && v.d >= -DBL_MAX)))
+      fail(p, "the value is out of range for `float`");
+    return (zval){1, 0, 32, 0, (double)as_float(v)};
   }
   if (sc->size > 8)
     fail(p, "a constant expression cannot hold a 128-bit integer");
   if (s == S_BOOL)
     return ival(truthy(v));
+  int bits = sc->size * 8;
   uint64_t u;
   if (v.is_float) {
+    /* C11 6.3.1.4: the value truncated toward zero, which must fit the
+       type (else undefined); doubles from 2^52 up are whole already */
     double d = v.d;
-    if (!(d > -9223372036854775808.0 - 1 && d < 18446744073709551616.0))
-      fail(p, "the value does not fit the integer type");
-    if (d < 0) {
-      if (d <= -9223372036854775808.0)
-        u = (uint64_t)INT64_MIN;
-      else
-        u = (uint64_t)(int64_t)d;
-    } else {
-      u = (uint64_t)d;
-    }
+    double w = d > -4503599627370496.0 && d < 4503599627370496.0 ? (double)(int64_t)d : d;
+    double hi = sc->is_signed ? (double)(UINT64_C(1) << (bits - 1))
+                : bits == 64  ? 18446744073709551616.0
+                              : (double)(UINT64_C(1) << bits);
+    double lo = sc->is_signed ? -hi : 0.0;
+    if (!(w >= lo && w < hi))
+      fail(p, "the value does not fit `%s`", sc->name);
+    u = w < 0 ? (uint64_t)(int64_t)w : (uint64_t)w;
   } else {
     u = v.u;
   }
-  int bits = sc->size * 8;
   if (bits < 64) {
     uint64_t mask = (UINT64_C(1) << bits) - 1;
     u &= mask;
@@ -1613,7 +1652,7 @@ static zval primary(zp *p) {
       p->i++;
       const zconst *x = &p->t->consts.v[c];
       if (x->kind == C_FLOAT)
-        return (zval){1, 0, 64, 0, x->d};
+        return (zval){1, 0, x->bits == 32 ? 32 : 64, 0, x->d};
       return (zval){0, x->is_unsigned, x->bits, x->u, 0};
     }
     fail(p, "`%.*s` is not a constant zuffi knows", (int)k->len, p->src + k->pos);
@@ -1724,6 +1763,8 @@ static zval cond_expr(zp *p) {
   zval b = cond_expr(p);
   p->noeval -= t;
   if (a.is_float || b.is_float) {
+    if (single_of(a, b))
+      return (zval){1, 0, 32, 0, (double)(t ? as_float(a) : as_float(b))};
     zval r = {1, 0, 64, 0, t ? as_double(a) : as_double(b)};
     return r;
   }
@@ -4193,7 +4234,12 @@ static void print_const(const zc_table *t, sbuf *b, const zconst *c) {
   if (c->kind == C_STRING) {
     print_string(b, STR(t, c->str), c->slen);
   } else if (c->kind == C_FLOAT) {
+    /* a float constant reads back as a float */
+    if (c->bits == 32)
+      sb_puts(b, "((float)");
     print_double(b, c->d);
+    if (c->bits == 32)
+      sb_puts(b, ")");
   } else if (c->is_unsigned) {
     sb_printf(b, "%" PRIu64 "%s", c->u, c->bits == 64 ? "ULL" : "U");
   } else {

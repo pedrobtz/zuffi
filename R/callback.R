@@ -59,7 +59,7 @@
 #'   call takes for a function-pointer argument. [ffi_cast()] to its type
 #'   makes an R function that calls it through C.
 #' @export
-#' @examples
+#' @examplesIf !is.na(zuffi::zuffi_info()$target)
 #' lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
 #' ffi_cdef(lib, "void qsort(void *base, size_t n, size_t size,
 #'                           int (*cmp)(const void *, const void *));")

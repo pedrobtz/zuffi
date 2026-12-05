@@ -54,7 +54,7 @@
 #' @return The handle, invisibly.
 #' @seealso [zuffi_info()] lists the preprocessors found.
 #' @export
-#' @examples
+#' @examplesIf !is.na(zuffi::zuffi_info()$target)
 #' if ("cc" %in% names(zuffi_info()$preprocessors)) {
 #'   h <- tempfile(fileext = ".h")
 #'   writeLines(c(

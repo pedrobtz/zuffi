@@ -132,12 +132,15 @@ fi
 
 if [ "$os" = ubuntu ]; then
   echo "::group::Without libffi (ZUFFI_NO_LIBFFI=1)"
-  # The build on a CPU libffi has no target for: installs, loads, declares,
-  # and refuses every call with a zuffi_target_error.
-  nolib=$(native "$tmp/nolib")
-  mkdir -p "$tmp/nolib"
-  ZUFFI_NO_LIBFFI=1 "$R" CMD INSTALL --preclean --no-multiarch -l "$nolib" .
-  ZUFFI_EXPECT_NO_LIBFFI=1 "$Rscript" -e ".libPaths(c('$nolib', .libPaths())); testthat::test_dir('tests/testthat', filter = 'no-target', package = 'zuffi', load_package = 'installed', stop_on_failure = TRUE)"
+  # The build on a CPU libffi has no target for (r-universe's Windows on
+  # ARM and WebAssembly): installs, loads, declares, and refuses every call
+  # with a zuffi_target_error. R CMD check of that build, examples,
+  # vignette and the whole suite, must pass: tests and examples that call
+  # foreign code skip, the rest run, and test-no-target.R checks the
+  # refusals. The environment reaches the install check does.
+  nocheck="$tmp/nocheck"
+  mkdir -p "$nocheck"
+  tools/ci/check-no-libffi.sh "$nocheck"
   echo "::endgroup::"
 fi
 

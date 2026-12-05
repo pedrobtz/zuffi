@@ -19,9 +19,11 @@ jobs:
       # workload does before its first call, so the sweep starts at zuffi
       baseline-run: R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R baseline
       run: R_ENABLE_JIT=0 Rscript tools/alloc-exercise.R
-      # an injected failure must end in an R error: the parser's own, R's,
-      # or libffi refusing a callback's closure
-      expect-pattern: "out of memory|cannot allocate|memory exhausted|executable memory"
+      # an injected failure must end in an R error: the parser's own, R's
+      # (its regex engines say "Out of memory", R_Calloc and R_Realloc "could
+      # not allocate", PCRE2 only "pattern compilation error"), or libffi
+      # refusing a callback's closure
+      expect-pattern: "[Oo]ut of memory|cannot allocate|could not (re-)?allocate|memory exhausted|executable memory|PCRE pattern compilation error"
       # the declaration parser's out-of-memory error, from its own malloc()
       target-pattern: "out of memory"
       min-target-hits: 1

@@ -93,6 +93,7 @@ test_that("an enum or unsupported type declared again is accepted or refused as 
     c("typedef int zr8 __attribute__((mode(DI)));", "typedef int zr8 __attribute__((mode(DI)));"),
     c("typedef int zr9 __attribute__((mode(DI)));", "typedef int zr9 __attribute__((mode(SI)));"),
     c("typedef __builtin_va_list zr10;", "typedef __builtin_va_list zr10;"),
+    c("typedef __builtin_va_list zr15;", "typedef _Float16 zr15;"),
     c("typedef _Complex double zr11;", "typedef _Complex double zr11;"),
     c("typedef _Complex double zr12;", "typedef _Complex float zr12;"),
     c("typedef _Atomic double zr13;", "typedef _Complex double zr13;"),
@@ -136,6 +137,14 @@ test_that("an anonymous enum declared again with the same enumerators is the sam
   again <- fixture_lib()
   ffi_cdef(again, c(text, text))
   expect_identical(cdef_print(again, verbose = TRUE), before)
+  # and with no typedef: a list of constants, kept once
+  bare <- "enum { ZS_C, ZS_D = 9 };"
+  ffi_cdef(again, bare)
+  before <- cdef_print(again, verbose = TRUE)
+  ffi_cdef(again, bare)
+  expect_identical(cdef_print(again, verbose = TRUE), before)
+  expect_identical(lib$ZS_B, 5L)
+  expect_identical(again$ZS_D, 9L)
 })
 
 test_that("bytes that are not C text are refused", {

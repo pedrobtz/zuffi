@@ -101,6 +101,7 @@ test_that("ffi_out() buffers come back filled, as the fixture fills them", {
 })
 
 test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by element", {
+  skip_if_no_target()
   # #41. Oracle: the bytes the fixture writes, called directly
   # (zuffi_test_fill), read by zuint itself (zu_from_storage(): the low
   # word in the real part, the high in the imaginary), and the first
@@ -141,6 +142,7 @@ test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by 
 })
 
 test_that("ffi_inout() given NULL passes a null pointer and gives NULL back", {
+  skip_if_no_target()
   # #41. Oracle: the address the fixture received (fx_addr()).
   lib <- fixture_lib()
   fx_declare(lib, "fx_addr", "uintptr_t", c(p = "double *"), annotate = list(p = ffi_inout()))
@@ -157,6 +159,7 @@ test_that("ffi_inout() given NULL passes a null pointer and gives NULL back", {
 })
 
 test_that("ffi_inout() converts a vector of another R type into the C buffer and back", {
+  skip_if_no_target()
   # #41. A vector whose R type is not the C element's is converted element
   # by element into a buffer zuffi allocates; C writes it, and it comes
   # back converted. Oracle: what the fixture writes, called directly

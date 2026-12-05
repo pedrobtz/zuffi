@@ -17,6 +17,7 @@ test_that("the three headers lay out as the compiler lays them out", {
 })
 
 test_that("a header's functions, types and constants are bound", {
+  skip_if_no_target()
   skip_on_cran()
   skip_if_no_cc()
   lib <- include_lib()

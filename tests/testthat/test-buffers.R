@@ -5,6 +5,7 @@
 # and the fixture's functions called directly.
 
 test_that("const double *, const int * and bytes arrive at the vector's own data", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_addr", "uintptr_t", c(p = "const double *"))
   x <- c(1.5, -2, 1e300, NA, NaN)
@@ -22,6 +23,7 @@ test_that("const double *, const int * and bytes arrive at the vector's own data
 })
 
 test_that("C reads the buffer's values", {
+  skip_if_no_target()
   withr::local_seed(20261206)
   lib <- fixture_lib()
   fx_declare(lib, "fx_sum_double", "double", c(x = "const double *", n = "size_t"))
@@ -54,6 +56,7 @@ test_that("NA in an integer or logical buffer is refused, at any position (Q6)",
 })
 
 test_that("vectors whose layout differs are converted into a copy, exactly", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_sum_int64", "int64_t", c(x = "const int64_t *", n = "size_t"),
     annotate = list(x = ffi_in(len = "n")))
@@ -73,6 +76,7 @@ test_that("vectors whose layout differs are converted into a copy, exactly", {
 })
 
 test_that("ffi_out() buffers come back filled, as the fixture fills them", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_fill_int", "void", c(out = "int *", n = "int"),
     annotate = list(out = ffi_out(len = "n")))
@@ -108,6 +112,7 @@ test_that("out lengths are whole, non-negative and given", {
 })
 
 test_that("ffi_inout() returns the buffer and leaves the vector alone", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_scale", "void", c(x = "double *", n = "size_t", k = "double"),
     annotate = list(x = ffi_inout(len = "n")))
@@ -126,6 +131,7 @@ test_that("ffi_inout() returns the buffer and leaves the vector alone", {
 })
 
 test_that("ffi_in() on a non-const pointer passes a copy C may scribble on", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_scale", "void", c(x = "double *", n = "size_t", k = "double"),
     annotate = list(x = ffi_in(len = "n")))

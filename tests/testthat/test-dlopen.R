@@ -93,6 +93,7 @@ test_that("ld.so.conf is read with its include lines", {
 })
 
 test_that("a stem opens from `path`, and never from the working directory", {
+  skip_if_no_target()
   dir <- withr::local_tempdir()
   stem <- paste0("zfx", Sys.getpid())
   where <- fixture_copy(dir, stem)
@@ -118,6 +119,7 @@ test_that("a pinned version opens that file", {
 })
 
 test_that("the system C math library computes what R's own cos() does", {
+  skip_if_no_target()
   # Oracle: base R's cos(), which calls the same C library function, except
   # on Windows (see below).
   lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
@@ -144,6 +146,7 @@ test_that("ffi_dlsym() finds symbols, and refuses missing ones", {
 })
 
 test_that("after ffi_close(), every use of the handle is a closed error", {
+  skip_if_no_target()
   lib <- ffi_dlopen(fixture_path())
   fx_declare(lib, "fx_sum3", "int", c("int", "int", "int"))
   expect_identical(lib$fx_sum3(1L, 1L, 1L), 3L)

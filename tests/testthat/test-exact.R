@@ -4,6 +4,7 @@
 # is never called; each lossy result raises one and returns nothing.
 
 test_that("each integer type takes its limits and refuses one past them", {
+  skip_if_no_target()
   lib <- fixture_lib()
   for (k in seq_len(nrow(types <- fixture_int_types()))) {
     t <- types[k, ]
@@ -75,6 +76,7 @@ test_that("each integer type takes its limits and refuses one past them", {
 })
 
 test_that("results R cannot hold exactly are refused, under int64 = \"double\"", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_int_xor", "int", c("int", "int"))
   fx_declare(lib, "fx_int64_t_xor", "int64_t", c("int64_t", "int64_t"))
@@ -98,6 +100,7 @@ test_that("results R cannot hold exactly are refused, under int64 = \"double\"",
 })
 
 test_that("int64 = \"zuint\" returns whole values, and refuses only zuint's NA", {
+  skip_if_no_target()
   skip_if_not_installed("zuint")
   lib <- fixture_lib(int64 = "zuint")
   fx_declare(lib, "fx_int64_t_xor", "int64_t", c("int64_t", "int64_t"))
@@ -136,6 +139,7 @@ test_that("int64 = \"zuint\" returns whole values, and refuses only zuint's NA",
 })
 
 test_that("128-bit integers take zuint values only, at their limits", {
+  skip_if_no_target()
   skip_on_os("windows") # refused there: test-scalars.R
   skip_if_not_installed("zuint")
   lib <- fixture_lib()
@@ -160,6 +164,7 @@ test_that("128-bit integers take zuint values only, at their limits", {
 })
 
 test_that("float rounds, and a finite value that overflows it is refused", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_float_mix", "float", c("float", "float"))
   # FLT_MAX by arithmetic, exact in a double: parsing its decimal form goes
@@ -208,6 +213,7 @@ test_that("bool, double and string arguments refuse NA and the wrong type", {
 })
 
 test_that("results that are not valid UTF-8 are refused", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_string", "const char *", c(which = "int"))
   expect_error(lib$fx_string(3L), class = "zuffi_encoding_error")
@@ -218,6 +224,7 @@ test_that("results that are not valid UTF-8 are refused", {
 })
 
 test_that("arguments are checked before the call, all of them", {
+  skip_if_no_target()
   # A bad last argument stops the call though the first ones convert.
   lib <- fixture_lib()
   fx_declare(lib, "fx_sum3", "int", c(a = "int", b = "int", c = "int"))

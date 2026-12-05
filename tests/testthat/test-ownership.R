@@ -5,6 +5,7 @@
 # frees, each counted in C.
 
 test_that("an owned pointer is freed once, by ffi_free(), and is then unusable", {
+  skip_if_no_target()
   lib <- owning_lib()
   live <- lib$fx_live()
   freed <- lib$fx_freed()
@@ -34,6 +35,7 @@ test_that("an owned pointer is freed once, by ffi_free(), and is then unusable",
 })
 
 test_that("pointers derived from a freed one are unusable too", {
+  skip_if_no_target()
   lib <- owning_lib()
   n <- ffi_new(lib, "fx_nested", p = list(s = 3L))
   inner <- n$p
@@ -52,6 +54,7 @@ test_that("pointers derived from a freed one are unusable too", {
 })
 
 test_that("only owned and r_owned pointers are freed, by the right function", {
+  skip_if_no_target()
   lib <- owning_lib()
   p <- lib$fx_alloc(8)
   expect_error(ffi_free(p), class = "zuffi_type_error")
@@ -104,6 +107,7 @@ test_that("reads and writes stop at the known size: limit - 1, limit, limit + 1"
 })
 
 test_that("an owned pointer collected is freed by its finaliser", {
+  skip_if_no_target()
   lib <- owning_lib()
   live <- lib$fx_live()
   freed <- lib$fx_freed()
@@ -114,6 +118,7 @@ test_that("an owned pointer collected is freed by its finaliser", {
 })
 
 test_that("ffi_owned() results are owned before anything can fail", {
+  skip_if_no_target()
   lib <- owning_lib()
   fx_declare(lib, "fx_obj_new", "fx_obj *", c(v = "int"),
     annotate = list(.return = ffi_owned("fx_obj_free")))
@@ -135,6 +140,7 @@ test_that("ffi_owned() results are owned before anything can fail", {
 })
 
 test_that("an error after the call leaves the owned result to its finaliser", {
+  skip_if_no_target()
   # fx_obj_new_fill() allocates, and writes INT_MIN into the out buffer,
   # which R cannot hold: the call raises an error after the object exists.
   lib <- owning_lib()
@@ -147,6 +153,7 @@ test_that("an error after the call leaves the owned result to its finaliser", {
 })
 
 test_that("ffi_close() refuses while an owned pointer needs the library (D11)", {
+  skip_if_no_target()
   lib <- owning_lib()
   p <- ffi_own(lib$fx_alloc(8), lib$fx_free)
   expect_error(ffi_close(lib), class = "zuffi_busy_error")
@@ -158,6 +165,7 @@ test_that("ffi_close() refuses while an owned pointer needs the library (D11)", 
 })
 
 test_that("ffi_close() frees owned pointers nothing refers to, then closes", {
+  skip_if_no_target()
   lib <- owning_lib()
   probe <- owning_lib()
   freed <- probe$fx_freed()
@@ -173,6 +181,7 @@ test_that("ffi_close() frees owned pointers nothing refers to, then closes", {
 })
 
 test_that("the library outlives its handle while a pointer needs it", {
+  skip_if_no_target()
   # the collector's order: the handle goes first, the pointer after, and
   # the free function still runs in a loaded library
   probe <- owning_lib()
@@ -192,6 +201,7 @@ test_that("the library outlives its handle while a pointer needs it", {
 })
 
 test_that("allocate, own and drop 10^5 times: every block freed, memory flat", {
+  skip_if_no_target()
   lib <- owning_lib()
   n <- heavy(1e5, 1e3)
   live <- lib$fx_live()
@@ -235,6 +245,7 @@ test_that("allocate, own and drop 10^5 times: every block freed, memory flat", {
 })
 
 test_that("a forked child frees nothing; the parent frees once", {
+  skip_if_no_target()
   skip_on_os("windows") # no fork
   skip_if_not_installed("parallel")
   lib <- owning_lib()
@@ -252,6 +263,7 @@ test_that("a forked child frees nothing; the parent frees once", {
 })
 
 test_that("finalisers do not run at exit", {
+  skip_if_no_target()
   lib <- installed_lib()
   skip_if(is.null(lib), "zuffi is not installed: run under R CMD check")
   marker <- withr::local_tempfile()
@@ -277,6 +289,7 @@ test_that("finalisers do not run at exit", {
 })
 
 test_that("zuffi's shared object stays loaded while an owned pointer is alive", {
+  skip_if_no_target()
   lib <- installed_lib()
   skip_if(is.null(lib), "zuffi is not installed: run under R CMD check")
   res <- run_child(lib, c(

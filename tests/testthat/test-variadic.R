@@ -5,6 +5,7 @@
 # them all on the stack) prints as a different value.
 
 test_that("typed variadic arguments reach C as the C library reads them", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_format", "const char *", c(fmt = "const char *"), variadic = TRUE)
   expect_identical(lib$fx_format("plain"), "plain")
@@ -21,6 +22,7 @@ test_that("typed variadic arguments reach C as the C library reads them", {
 })
 
 test_that("more variadic arguments than registers still arrive in order", {
+  skip_if_no_target()
   # Sixteen doubles and sixteen ints overflow every ABI's argument
   # registers, so the later ones travel on the stack.
   lib <- fixture_lib()
@@ -38,6 +40,7 @@ test_that("more variadic arguments than registers still arrive in order", {
 })
 
 test_that("each call's types make their own interface, cached by type", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_format", "const char *", c(fmt = "const char *"), variadic = TRUE)
   for (k in 1:3) {

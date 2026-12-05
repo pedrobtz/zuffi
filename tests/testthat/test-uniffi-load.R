@@ -4,6 +4,7 @@
 # fixture crate and the generator where tools/ci/platform.sh builds them.
 
 test_that("the bindings beside the library are found, evaluated and returned", {
+  skip_if_no_target()
   lib <- mock_crate_dir(zmock_bindings('marker <- "beside"'))
   m <- uniffi_load(lib)
   expect_true(is.environment(m))
@@ -33,6 +34,7 @@ test_that("bindings are found beside a library whose path has spaces and non-ASC
 })
 
 test_that("`bindings` names another file, which wins over the one beside", {
+  skip_if_no_target()
   lib <- mock_crate_dir(zmock_bindings('marker <- "beside"'))
   other <- withr::local_tempfile(fileext = ".R")
   writeLines(zmock_bindings('marker <- "given"'), other)
@@ -57,6 +59,7 @@ test_that("a missing bindings file is a load error naming the path expected", {
 })
 
 test_that("bindings that fail to load raise their error, and leave no module", {
+  skip_if_no_target()
   lib <- mock_crate_dir(zmock_bindings())
   bad <- withr::local_tempfile(fileext = ".R")
   writeLines(sub("func_take = 4242L", "func_take = 4243L", zmock_bindings()), bad)
@@ -69,6 +72,7 @@ test_that("bindings that fail to load raise their error, and leave no module", {
 })
 
 test_that("a failed uniffi_load() closes the library it opened (#30)", {
+  skip_if_no_target()
   # Oracle: the system loader's own view of the copy, which nothing else
   # in the process opened (lib_mapped(), a no-load open in C).
   lib <- mock_crate_dir(zmock_bindings())
@@ -120,6 +124,7 @@ test_that("the default file is the crate's name, from the library's file name", 
 # The fixture crate (tools/uniffi-fixture) and its generated bindings.
 
 test_that("the fixture crate loads with its generated bindings beside it", {
+  skip_if_no_target()
   path <- fixture_crate_path()
   dir <- withr::local_tempdir()
   file.copy(path, dir)
@@ -132,6 +137,7 @@ test_that("the fixture crate loads with its generated bindings beside it", {
 })
 
 test_that("bindings from one build refuse a library from another, naming the function", {
+  skip_if_no_target()
   path <- fixture_crate_path("ZUFFI_UNIFFI_FIXTURE_ALTERED")
   bindings <- testthat::test_path("bindings", "zuffi_uniffi_fixture.R")
   e <- expect_error(uniffi_load(path, bindings = bindings), class = "zuffi_contract_error")

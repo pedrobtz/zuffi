@@ -36,6 +36,7 @@ close_quietly <- function(lib) {
 mock_lib <- local({
   shared <- NULL
   function(env = parent.frame(), fresh = FALSE) {
+    skip_if_no_target()
     if (fresh || is.null(shared) || !.Call(zuffi_lib_is_open, attr(shared, "handle"))) {
       lib <- ffi_dlopen(fixture_path())
       ffi_cdef(lib, "
@@ -240,6 +241,8 @@ udl_crate <- local({
 
 # Bindings from tests/testthat/bindings/, loaded with uniffi_load().
 load_bindings <- function(path, file = "zuffi_uniffi_fixture.R", int64 = "double") {
+  # uniffi_load() calls the crate's scaffolding to check it
+  skip_if_no_target()
   uniffi_load(path, bindings = testthat::test_path("bindings", file), int64 = int64)
 }
 

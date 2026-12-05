@@ -2,6 +2,7 @@
 # v in the library's frame; the oracle is that value.
 
 test_that("errno is saved right after a declared call, and cleared before it", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_set_errno", "int", c(v = "int"), errno = TRUE)
   fx_declare(lib, "fx_sum3", "int", c("int", "int", "int"), errno = TRUE)
@@ -23,6 +24,7 @@ test_that("errno is saved right after a declared call, and cleared before it", {
 })
 
 test_that("a function declared without errno leaves the saved value alone", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_set_errno", "int", c(v = "int"), errno = TRUE)
   lib$fx_set_errno(12L)
@@ -33,6 +35,7 @@ test_that("a function declared without errno leaves the saved value alone", {
 })
 
 test_that("a refused call saves nothing", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_set_errno", "int", c(v = "int"), errno = TRUE)
   lib$fx_set_errno(5L)

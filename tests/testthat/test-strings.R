@@ -4,6 +4,7 @@
 # read back as raw.
 
 test_that("strings from C arrive with their bytes unchanged", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_bytes", "char *", c(which = "int"))
   fx_declare(lib, "fx_hash", "uint32_t", c(s = "const char *"))
@@ -25,6 +26,7 @@ test_that("strings from C arrive with their bytes unchanged", {
 })
 
 test_that("bytes that are not UTF-8 are refused unless an encoding says what they are", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_bytes", "char *", c(which = "int"))
   expect_error(ffi_string(lib$fx_bytes(3L)), class = "zuffi_encoding_error")
@@ -113,6 +115,7 @@ test_that("the read stays within the memory the pointer is known to point to", {
 })
 
 test_that("ffi_string() checks its arguments and the pointer's state", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_bytes", "char *", c(which = "int"))
   fx_declare(lib, "fx_alloc", "char *", c(n = "size_t"))

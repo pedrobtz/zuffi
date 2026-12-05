@@ -4,6 +4,7 @@
 # lists too.
 
 test_that("each construct zuffi cannot lay out is declared, and refused at the use", {
+  skip_if_no_target()
   lib <- fixture_lib()
   cases <- list(
     `bit-field` = "struct inc_bits { int a : 3; };",
@@ -27,6 +28,7 @@ test_that("each construct zuffi cannot lay out is declared, and refused at the u
 })
 
 test_that("each function zuffi cannot call is declared, listed, and refused at the call", {
+  skip_if_no_target()
   lib <- fixture_lib()
   ffi_cdef(lib, "
     double fx_twice(double x);

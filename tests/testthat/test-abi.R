@@ -5,6 +5,7 @@
 # leg's compiler, on the same literal values (src/fixture/zuffi_abi_oracle.c).
 
 test_that("every generated signature gives the compiler's checksum", {
+  skip_if_no_target()
   lib <- typed_fixture()
   for (k in seq_along(abi_signatures)) {
     s <- abi_signatures[[k]]
@@ -23,6 +24,7 @@ test_that("every generated signature gives the compiler's checksum", {
 })
 
 test_that("every struct class comes back by value as the compiler returns it", {
+  skip_if_no_target()
   lib <- typed_fixture()
   classes <- names(abi_structs)
   for (j in seq_along(classes)) {

@@ -6,6 +6,7 @@
 # `types = TRUE` declares the fixture's types as well, and the functions
 # that use them (fx_pt, enum fx_color).
 callback_lib <- function(types = FALSE, env = parent.frame()) {
+  skip_if_no_target()
   lib <- if (types) typed_fixture(env = env) else fixture_lib(env = env)
   h <- strsplit(fixture_header("zuffi_fixture_cdef.h"), "\n", fixed = TRUE)[[1]]
   want <- "[ *](fx_cb_[a-z0-9_]+|fx_qsort|fx_alloc|fx_free|fx_free_calling|fx_live|fx_twice|fx_call_count|fx_format)\\("

@@ -10,8 +10,8 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Get started with zuffi">
-<meta name="description" content="Declare a C function, call it, see what refuses to convert, lay out a struct, and load a Rust crate.">
-<meta property="og:description" content="Declare a C function, call it, see what refuses to convert, lay out a struct, and load a Rust crate.">
+<meta name="description" content="Open a library, declare its functions, see what refuses to convert, lay out a struct, pass an R function as a callback, read a header, and load a Rust crate.">
+<meta property="og:description" content="Open a library, declare its functions, see what refuses to convert, lay out a struct, pass an R function as a callback, read a header, and load a Rust crate.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -64,73 +64,142 @@
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pedrobtz.github.io/zuffi/">zuffi</a></span><span class="op">)</span></span></code></pre></div>
 <p>Calling a C library from R usually means writing and compiling a
-wrapper for every function. zuffi skips that: you declare a function’s C
-signature as text and call it. This page uses the C maths library, which
-every system has.</p>
+wrapper for every function. zuffi skips that: you give it a function’s C
+declaration as text and call the function from R. On this page we use
+the C library every system has, the maths library, and take one handle
+to it from a first call to structs, callbacks and a header. At the end,
+the same handle idea loads a Rust crate.</p>
+<div class="section level2">
+<h2 id="open-a-library-and-declare-a-function">Open a library and declare a function<a class="anchor" aria-label="anchor" href="#open-a-library-and-declare-a-function"></a>
+</h2>
+<p><code><a href="../reference/ffi_dlopen.html">ffi_dlopen()</a></code> opens a shared library by path or by name
+and returns a <strong>handle</strong>. On Windows the C runtime is
+<code>ucrtbase</code>; elsewhere it is <code>m</code>.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">lib</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ffi_dlopen.html">ffi_dlopen</a></span><span class="op">(</span><span class="kw">if</span> <span class="op">(</span><span class="va">.Platform</span><span class="op">$</span><span class="va">OS.type</span> <span class="op">==</span> <span class="st">"windows"</span><span class="op">)</span> <span class="st">"ucrtbase"</span> <span class="kw">else</span> <span class="st">"m"</span><span class="op">)</span></span>
 <span><span class="va">lib</span></span>
 <span><span class="co">#&gt; &lt;zuffi_lib&gt; /usr/lib/x86_64-linux-gnu/libm.so.6</span></span>
 <span><span class="co">#&gt; int64: double</span></span>
 <span><span class="co">#&gt; 0 functions</span></span></code></pre></div>
-<div class="section level2">
-<h2 id="declare-then-call">Declare, then call<a class="anchor" aria-label="anchor" href="#declare-then-call"></a>
-</h2>
-<p>Declarations are C text, the same text you would read in a header, so
-you can paste them. Each declared function becomes an R function in the
-library handle.</p>
+<p>Declarations are C text, the same text a header holds, so you can
+paste them. Each function <code><a href="../reference/ffi_cdef.html">ffi_cdef()</a></code> declares becomes an R
+function in the handle, and <code><a href="../reference/ffi_functions.html">ffi_functions()</a></code> lists them.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"double cos(double);"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"double cos(double); double ldexp(double x, int exp);"</span><span class="op">)</span></span>
 <span><span class="va">lib</span><span class="op">$</span><span class="fu">cos</span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 1</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">ldexp</span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">4L</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 24</span></span>
 <span><span class="fu"><a href="../reference/ffi_functions.html">ffi_functions</a></span><span class="op">(</span><span class="va">lib</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   name          signature callable reason</span></span>
-<span><span class="co">#&gt; 1  cos double cos(double)     TRUE   &lt;NA&gt;</span></span></code></pre></div>
+<span><span class="co">#&gt;    name                       signature callable reason</span></span>
+<span><span class="co">#&gt; 1   cos              double cos(double)     TRUE   &lt;NA&gt;</span></span>
+<span><span class="co">#&gt; 2 ldexp double ldexp(double x, int exp)     TRUE   &lt;NA&gt;</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="exact-or-an-error">Exact or an error<a class="anchor" aria-label="anchor" href="#exact-or-an-error"></a>
 </h2>
-<p>A value that C cannot hold exactly is refused before the call, never
-rounded or wrapped. <code>NA</code> is an error wherever the C type has
-no <code>NA</code>, and 64-bit results come back as doubles only when
-they are exact.</p>
+<p>A value the C type cannot hold exactly is refused before the call,
+never rounded or wrapped. The most common surprise is that R’s numbers
+are doubles: <code>4</code> is not an <code>int</code>, <code>4L</code>
+is.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"int abs(int); long labs(long);"</span><span class="op">)</span></span>
-<span><span class="va">lib</span><span class="op">$</span><span class="fu">abs</span><span class="op">(</span><span class="op">-</span><span class="fl">3L</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 3</span></span>
-<span><span class="va">lib</span><span class="op">$</span><span class="fu">abs</span><span class="op">(</span><span class="cn">NA_integer_</span><span class="op">)</span> <span class="co"># int has no NA</span></span>
+<code class="sourceCode R"><span><span class="va">lib</span><span class="op">$</span><span class="fu">ldexp</span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">4</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> argument 1 (`a1`) of `abs()` is NA, which C `int` cannot represent</span></span>
-<span><span class="va">lib</span><span class="op">$</span><span class="fu">labs</span><span class="op">(</span><span class="fl">1.5</span><span class="op">)</span>        <span class="co"># not a whole number</span></span>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> argument 2 (`exp`) of `ldexp()` must be an integer for C `int`, not double</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">ldexp</span><span class="op">(</span><span class="fl">1.5</span>, <span class="cn">NA_integer_</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #BBBB00; font-weight: bold;">Error</span><span style="font-weight: bold;">:</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> argument 1 (`a1`) of `labs()` is 1.5, not a whole number in the range of C `long`</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BBBB00;">!</span> argument 2 (`exp`) of `ldexp()` is NA, which C `int` cannot represent</span></span></code></pre></div>
+<p>The errors have the class <code>zuffi_error</code>, so code can catch
+them, and nothing reached C. A double passed to a C <code>float</code>
+rounds, the one conversion that may.</p>
 </div>
 <div class="section level2">
 <h2 id="structs-and-memory">Structs and memory<a class="anchor" aria-label="anchor" href="#structs-and-memory"></a>
 </h2>
-<p>zuffi computes struct layouts for the host ABI, and memory it
-allocates is freed by R’s garbage collector.</p>
+<p>Types are declared the same way. zuffi lays a struct out as the C
+compiler for this platform would, and <code><a href="../reference/ffi_new.html">ffi_new()</a></code> allocates
+one in memory that R’s garbage collector frees. Its fields read and
+write with <code>$</code>.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"typedef struct { int x, y; } pt;"</span><span class="op">)</span></span>
 <span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ffi_new.html">ffi_new</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, x <span class="op">=</span> <span class="fl">1L</span>, y <span class="op">=</span> <span class="fl">2L</span><span class="op">)</span></span>
-<span><span class="va">p</span><span class="op">$</span><span class="va">x</span></span>
-<span><span class="co">#&gt; [1] 1</span></span>
+<span><span class="va">p</span><span class="op">$</span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fl">5L</span></span>
+<span><span class="va">p</span><span class="op">$</span><span class="va">y</span></span>
+<span><span class="co">#&gt; [1] 5</span></span>
 <span><span class="fu"><a href="../reference/ffi_sizeof.html">ffi_sizeof</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 8</span></span>
 <span><span class="fu"><a href="../reference/ffi_sizeof.html">ffi_offsetof</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"pt"</span>, <span class="st">"y"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 4</span></span></code></pre></div>
+<p>A pointer such as <code>p</code> is a <code>zuffi_ptr</code>: it
+knows its C type, its size and who frees it, so reading past its end is
+an error, not a crash. Memory a C function allocates can be given an
+owner with <code><a href="../reference/zuffi_ptr.html">ffi_own()</a></code>.</p>
+</div>
+<div class="section level2">
+<h2 id="callbacks">Callbacks<a class="anchor" aria-label="anchor" href="#callbacks"></a>
+</h2>
+<p>Some C functions take a function pointer. <code><a href="../reference/ffi_callback.html">ffi_callback()</a></code>
+turns an R function into one, given its C type. The C library’s
+<code>qsort()</code> takes a comparator of two
+<code>const void *</code>, which the R function reads by casting them to
+<code>double *</code>.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"void qsort(void *base, size_t n, size_t size,</span></span>
+<span><span class="st">                          int (*cmp)(const void *, const void *));"</span><span class="op">)</span></span>
+<span><span class="va">cmp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ffi_callback.html">ffi_callback</a></span><span class="op">(</span><span class="kw">function</span><span class="op">(</span><span class="va">a</span>, <span class="va">b</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/zuffi_ptr.html">ffi_cast</a></span><span class="op">(</span><span class="va">a</span>, <span class="st">"double *"</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
+<span>  <span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/zuffi_ptr.html">ffi_cast</a></span><span class="op">(</span><span class="va">b</span>, <span class="st">"double *"</span><span class="op">)</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sign.html" class="external-link">sign</a></span><span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="va">y</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span>, <span class="st">"int (*)(const void *, const void *)"</span><span class="op">)</span></span>
+<span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ffi_new.html">ffi_new</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"double[5]"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">1</span>, <span class="fl">4</span>, <span class="fl">1</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">qsort</span><span class="op">(</span><span class="va">v</span>, <span class="fl">5</span>, <span class="fl">8</span>, <span class="va">cmp</span><span class="op">)</span></span>
+<span><span class="va">v</span><span class="op">[</span><span class="op">]</span></span>
+<span><span class="co">#&gt; [1] 1 1 3 4 5</span></span></code></pre></div>
+<p>An error inside the callback does not jump through
+<code>qsort()</code>’s frames: the callback returns its default to C,
+<code>qsort()</code> finishes, and the error is raised in R once the
+call has returned.</p>
+</div>
+<div class="section level2">
+<h2 id="headers">Headers<a class="anchor" aria-label="anchor" href="#headers"></a>
+</h2>
+<p>Rather than pasting declarations, <code><a href="../reference/ffi_include.html">ffi_include()</a></code> reads a
+header through the C preprocessor R was built with, and declares every
+function, type and constant it finds. Here a small header of our own
+stands in for a library’s.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">h</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".h"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  <span class="st">"#define ANSWER (6 * 7)"</span>,</span>
+<span>  <span class="st">"typedef struct { double re, im; } cplx;"</span>,</span>
+<span>  <span class="st">"double hypot(double, double);"</span></span>
+<span><span class="op">)</span>, <span class="va">h</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/ffi_include.html">ffi_include</a></span><span class="op">(</span><span class="va">h</span>, <span class="va">lib</span><span class="op">)</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">hypot</span><span class="op">(</span><span class="fl">3</span>, <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 5</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="va">ANSWER</span></span>
+<span><span class="co">#&gt; [1] 42</span></span>
+<span><span class="fu"><a href="../reference/ffi_sizeof.html">ffi_sizeof</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"cplx"</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 16</span></span></code></pre></div>
+<p>A declaration zuffi cannot call, or a macro that is not a constant,
+is listed with its reason by <code><a href="../reference/ffi_functions.html">ffi_functions()</a></code> and
+<code><a href="../reference/ffi_constants.html">ffi_constants()</a></code> rather than stopping the rest.</p>
 </div>
 <div class="section level2">
 <h2 id="rust-crates-through-uniffi">Rust crates through UniFFI<a class="anchor" aria-label="anchor" href="#rust-crates-through-uniffi"></a>
 </h2>
-<p>A Rust crate annotated for UniFFI loads with the R bindings that <a href="https://github.com/pedrobtz/uniffi-bindgen-r" class="external-link">uniffi-bindgen-r</a>
-writes beside the library once the crate is built, so R compiles
-nothing:</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="ex">cargo</span> build <span class="at">--release</span></span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a><span class="ex">uniffi-bindgen-r</span> target/release/libregex_ffi.so  <span class="co"># writes regex_ffi.R</span></span></code></pre></div>
-<p>Its functions, objects, records and errors arrive as R values. This
-chunk needs that crate, so it is not run here:</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<p>A Rust crate annotated for <a href="https://mozilla.github.io/uniffi-rs/" class="external-link">UniFFI</a> loads with the R
+bindings that <a href="https://github.com/pedrobtz/uniffi-bindgen-r" class="external-link">uniffi-bindgen-r</a>
+writes from the built library, so R compiles nothing. The generator is
+not on crates.io yet; its repository says how to build it. For a crate
+<code>regex_ffi</code> that exports a <code>Regex</code> object:</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="ex">cargo</span> build <span class="at">--release</span></span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a><span class="ex">uniffi-bindgen-r</span> target/release/libregex_ffi.so  <span class="co"># writes regex_ffi.R beside it</span></span></code></pre></div>
+<p><code><a href="../reference/uniffi_load.html">uniffi_load()</a></code> opens the library, finds the bindings
+beside it, and checks that they match the library. The crate’s
+functions, objects, records and errors arrive as R values. This chunk
+needs that crate, so it is not run here:</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">re</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/uniffi_load.html">uniffi_load</a></span><span class="op">(</span><span class="st">"target/release/libregex_ffi.so"</span><span class="op">)</span></span>
 <span><span class="va">m</span> <span class="op">&lt;-</span> <span class="va">re</span><span class="op">$</span><span class="fu">Regex_new</span><span class="op">(</span><span class="st">"[0-9]+"</span><span class="op">)</span></span>
 <span><span class="va">m</span><span class="op">$</span><span class="fu">find_all</span><span class="op">(</span><span class="st">"a1b22c333"</span><span class="op">)</span> <span class="co"># c("1", "22", "333")</span></span></code></pre></div>
@@ -138,7 +207,21 @@ chunk needs that crate, so it is not run here:</p>
 <div class="section level2">
 <h2 id="where-next">Where next<a class="anchor" aria-label="anchor" href="#where-next"></a>
 </h2>
-<p>Every function is listed in the <a href="https://pedrobtz.github.io/zuffi/reference/index.html">reference</a>.</p>
+<ul>
+<li>
+<code><a href="../reference/ffi_cdef.html">?ffi_cdef</a></code>: what a declaration may contain, and the
+annotations that make a pointer argument a buffer.</li>
+<li>
+<code><a href="../reference/ffi_include.html">?ffi_include</a></code>: include directories, defines, and which
+preprocessor runs.</li>
+<li>
+<code><a href="../reference/ffi_callback.html">?ffi_callback</a></code>: what happens when a callback fails, or
+is called from another thread.</li>
+<li>
+<code><a href="../reference/uniffi_load.html">?uniffi_load</a></code>: the Rust types the bindings support.</li>
+<li>The <a href="https://pedrobtz.github.io/zuffi/reference/index.html">reference</a>
+lists every function.</li>
+</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

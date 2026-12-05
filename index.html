@@ -51,22 +51,48 @@
 </h1></div>
 <!-- badges: start -->
 
-<p>The goal of zuffi is to …</p>
+<p>zuffi is a foreign function interface that lets R call functions in a shared library from their C declarations, with no wrapper code to write or compile.</p>
+<ul>
+<li>Calls go through a copy of <a href="https://sourceware.org/libffi/" class="external-link">libffi</a> built into the package, on x86-64 and arm64 Linux and macOS and on x86-64 Windows; it needs no system library.</li>
+<li>A function is declared by pasting its C declaration, or by reading the library’s header with <code><a href="reference/ffi_include.html">ffi_include()</a></code>, which runs the C preprocessor R was built with.</li>
+<li>Conversions are checked: a value the C type cannot hold, such as <code>NA</code> or <code>2^31</code> for a C <code>int</code>, raises an error instead of being wrapped or rounded.</li>
+<li>Rust crates annotated for <a href="https://mozilla.github.io/uniffi-rs/" class="external-link">UniFFI</a> load with R bindings generated when the crate is built.</li>
+</ul>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<p>You can install the development version of zuffi from <a href="https://github.com/" class="external-link">GitHub</a> with:</p>
+<p>zuffi is not on CRAN yet. Install the development version from GitHub:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
 <span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"pedrobtz/zuffi"</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="example">Example<a class="anchor" aria-label="anchor" href="#example"></a>
+<h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
-<p>This is a basic example which shows you how to solve a common problem:</p>
+<p>Open a library, declare the functions you need as C text, and call them from the handle. Here, the C maths library:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pedrobtz.github.io/zuffi/">zuffi</a></span><span class="op">)</span></span>
-<span><span class="co">## basic example code</span></span></code></pre></div>
+<span><span class="va">lib</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/ffi_dlopen.html">ffi_dlopen</a></span><span class="op">(</span><span class="kw">if</span> <span class="op">(</span><span class="va">.Platform</span><span class="op">$</span><span class="va">OS.type</span> <span class="op">==</span> <span class="st">"windows"</span><span class="op">)</span> <span class="st">"ucrtbase"</span> <span class="kw">else</span> <span class="st">"m"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"double cos(double); double ldexp(double x, int exp);"</span><span class="op">)</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">cos</span><span class="op">(</span><span class="fl">0</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 1</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">ldexp</span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">4L</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 24</span></span>
+<span><span class="va">lib</span><span class="op">$</span><span class="fu">ldexp</span><span class="op">(</span><span class="fl">1.5</span>, <span class="fl">4.5</span><span class="op">)</span></span>
+<span><span class="co">#&gt; Error:</span></span>
+<span><span class="co">#&gt; ! argument 2 (`exp`) of `ldexp()` must be an integer for C `int`, not double</span></span></code></pre></div>
+<p>The last call is refused before it reaches C, because <code>4.5</code> is not an <code>int</code>. zuffi also handles pointers, structs, callbacks and headers; the Get started article shows them.</p>
+</div>
+<div class="section level2">
+<h2 id="learn-more">Learn more<a class="anchor" aria-label="anchor" href="#learn-more"></a>
+</h2>
+<ul>
+<li>
+<a href="https://pedrobtz.github.io/zuffi/articles/zuffi.html">Get started</a>: declarations, exact conversions, structs and memory, callbacks, and Rust crates.</li>
+<li>
+<a href="https://pedrobtz.github.io/zuffi/reference/index.html">Reference</a>: every function, with the C types it accepts.</li>
+</ul>
+<p>To write new compiled code for R, use <a href="https://www.rcpp.org/" class="external-link">Rcpp</a> or <code><a href="https://rdrr.io/r/base/CallExternal.html" class="external-link">.Call()</a></code>; zuffi is for libraries that already exist.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">

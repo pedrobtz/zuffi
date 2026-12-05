@@ -99,6 +99,6 @@ lib
 #> int64: double
 #> 0 functions
 ffi_dlsym(lib, "cos")
-#> <zuffi_ptr void * 0x7e7fa35543a0>
+#> <zuffi_ptr void * 0x7365e5b8c3a0>
 ffi_close(lib)
 ```

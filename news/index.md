@@ -143,4 +143,8 @@
   alignment is refused, as gcc and clang refuse it
   ([\#33](https://github.com/pedrobtz/zuffi/issues/33)).
 
+- A README for a first-time reader, and a Get started vignette that
+  runs: declarations, refused conversions, structs, a `qsort()` callback
+  and a header, with the Rust crate shown but not run.
+
 - Initial CRAN submission.

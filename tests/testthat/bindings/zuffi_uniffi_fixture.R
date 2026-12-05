@@ -67,6 +67,7 @@ ffi_cdef(.lib, "
   RustBuffer uniffi_zuffi_uniffi_fixture_fn_func_vec_text(RustBuffer x, RustCallStatus *out_status);
   double uniffi_zuffi_uniffi_fixture_fn_func_warmer(double t, double by, RustCallStatus *out_status);
   int64_t uniffi_zuffi_uniffi_fixture_fn_method_counter_add_from(uint64_t uniffi_self, uint64_t other, RustCallStatus *out_status);
+  int64_t uniffi_zuffi_uniffi_fixture_fn_method_counter_add_len(uint64_t uniffi_self, RustBuffer s, RustCallStatus *out_status);
   int64_t uniffi_zuffi_uniffi_fixture_fn_method_counter_get(uint64_t uniffi_self, RustCallStatus *out_status);
   int64_t uniffi_zuffi_uniffi_fixture_fn_method_counter_increment(uint64_t uniffi_self, int64_t by, RustCallStatus *out_status);
   uint64_t uniffi_zuffi_uniffi_fixture_fn_method_counter_split(uint64_t uniffi_self, RustCallStatus *out_status);
@@ -137,6 +138,7 @@ ffi_cdef(.lib, "
   func_vec_text = 3955L,
   func_warmer = 28792L,
   method_counter_add_from = 65284L,
+  method_counter_add_len = 14998L,
   method_counter_get = 38141L,
   method_counter_increment = 63388L,
   method_counter_split = 21031L,
@@ -481,6 +483,13 @@ Counter_parse <- uniffi_fn(
 uniffi_method(
   .crate, "Counter", "add_from", "uniffi_zuffi_uniffi_fixture_fn_method_counter_add_from",
   args = c(other = "Counter"), ret = "i64"
+)
+
+# Adds the UTF-8 byte length of `s`: a method with a string
+# argument, the benchmark's UniFFI row (design section 9).
+uniffi_method(
+  .crate, "Counter", "add_len", "uniffi_zuffi_uniffi_fixture_fn_method_counter_add_len",
+  args = c(s = "string"), ret = "i64"
 )
 
 uniffi_method(

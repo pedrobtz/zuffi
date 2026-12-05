@@ -159,6 +159,13 @@ test_that("Counter objects: Rust sees one reference from R, whatever was called"
   expect_s3_class(c1, c("zuffi_uniffi_fixture_Counter", "uniffi_object"), exact = TRUE)
   expect_identical(c1$increment(2), 7)
   expect_identical(c1$get(), 7)
+  # a method with a string argument: Rust adds the UTF-8 byte count
+  # (the benchmark's UniFFI row, design section 9)
+  expect_identical(c1$add_len("a\u00e9"), 10)
+  expect_identical(c1$add_len(""), 10)
+  expect_error(c1$add_len(NA_character_), class = "zuffi_error")
+  expect_identical(c1$get(), 10)
+  c1$increment(-3)
   # R's reference and the clone the call consumed
   expect_identical(c1$strong_count(), 2)
   for (i in seq_len(heavy(1e5, 1e3))) c1$get()

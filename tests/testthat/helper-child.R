@@ -51,8 +51,11 @@ hash_in_locale <- function(lib, locales, codeset, strings) {
     sprintf("want_set <- %s", deparse1(codeset)),
     "norm <- function(x) tolower(gsub('[^A-Za-z0-9]', '', x))",
     "ok <- FALSE",
+    # Windows' l10n_info() has a code page and no codeset: no locale here
+    # is taken as the one asked for, and the test skips
+    "codeset <- function() { cs <- l10n_info()$codeset; if (is.null(cs)) '' else cs }",
     "for (l in locs) {",
-    "  if (nzchar(suppressWarnings(Sys.setlocale('LC_ALL', l))) && norm(l10n_info()$codeset) == norm(want_set)) { ok <- TRUE; break }",
+    "  if (nzchar(suppressWarnings(Sys.setlocale('LC_ALL', l))) && norm(codeset()) == norm(want_set)) { ok <- TRUE; break }",
     "}",
     "if (!ok) { cat('NOLOCALE\\n'); quit(save = 'no') }",
     sprintf("fx <- ffi_dlopen(%s)", deparse1(fixture_path())),

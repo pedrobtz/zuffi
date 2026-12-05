@@ -25,6 +25,8 @@
 #   callback     a callback that could not run R code where it was called
 #   preprocess   ffi_include() found no preprocessor, or the preprocessor
 #                failed (a header it could not find, an #error)
+#   memory       one of R's regular expressions ran out of memory while
+#                reading text (regex_oom_guard())
 #
 # A Rust error a UniFFI function returns has class c("<namespace>_<Error>",
 # "uniffi_error", "zuffi_error", "error", "condition") (uniffi_signal()).
@@ -38,4 +40,26 @@ zuffi_abort <- function(message, kind, call = NULL) {
 # Called from C (src/zuffi_info.c).
 zuffi_abort_c <- function(message, kind) {
   zuffi_abort(message, kind)
+}
+
+# `expr`, with R's warning that a regular expression ran out of memory
+# while matching raised as a zuffi_memory_error (#49). R 4.6 and older only
+# warn there ("Out-of-memory error in regexp matching for element N" from
+# TRE, "PCRE error ..." from PCRE, so trimws() too) and go on with a wrong
+# value: grepl() FALSE, sub() its input, gsub() half substituted. R 4.7
+# raises an error instead (R's PR#19355), and this can go once zuffi
+# requires it.
+#
+# It is installed around whole functions that read text, so it also covers
+# the regular expressions base R runs inside them (numeric_version(),
+# trimws()), and the error leaves before the function caches anything.
+# Never on the call path. startsWith(), not a regular expression, so that
+# the handler cannot fail the same way. Any other warning passes.
+regex_oom_guard <- function(expr) {
+  withCallingHandlers(expr, warning = function(w) {
+    msg <- conditionMessage(w)
+    if (startsWith(msg, "Out-of-memory error in regexp") || startsWith(msg, "PCRE error")) {
+      zuffi_abort(paste0("Out of memory in R regular expression matching: ", msg), "memory")
+    }
+  })
 }

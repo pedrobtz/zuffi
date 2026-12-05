@@ -21,98 +21,103 @@
 # `target`, a zuffi_ptr, makes a declaration of the function at that address
 # instead of a library symbol (ffi_cast() to a function-pointer type); `lib`
 # may then be NULL, for a callback that belongs to no library.
+#
+# Under regex_oom_guard() (#49): requireNamespace("zuint") can load zuint,
+# and loadNamespace() reads version numbers with regular expressions.
 ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
                         errno = FALSE, annotate = list(), symbol = name, target = NULL) {
-  handle <- if (is.null(lib) && !is.null(target)) NULL else lib_handle(lib)
-  if (!is_string(name) || !nzchar(name)) {
-    zuffi_abort("`name` must be one non-empty string.", "declare")
-  }
-  if (!is_string(ret)) {
-    zuffi_abort("`ret` must be one C type name.", "declare")
-  }
-  if (!is.character(args) || anyNA(args)) {
-    zuffi_abort("`args` must be a character vector of C type names.", "declare")
-  }
-  if (!isTRUE(variadic) && !isFALSE(variadic)) {
-    zuffi_abort("`variadic` must be TRUE or FALSE.", "declare")
-  }
-  if (!isTRUE(errno) && !isFALSE(errno)) {
-    zuffi_abort("`errno` must be TRUE or FALSE.", "declare")
-  }
-  if (!is.list(annotate) || (length(annotate) && (is.null(names(annotate)) ||
-    !all(nzchar(names(annotate))) || anyDuplicated(names(annotate))))) {
-    zuffi_abort(sprintf("`annotate` for `%s` must be a list named by argument, and `.return`.", name), "declare")
-  }
-  argnames <- argument_names(names(args), length(args))
-  bad <- setdiff(names(annotate), c(argnames, ".return"))
-  if (length(bad)) {
-    zuffi_abort(sprintf("`annotate` for `%s` names `%s`, which is not an argument.", name, bad[[1]]), "declare")
-  }
-  for (a in annotate) {
-    if (!inherits(a, "zuffi_annotation")) {
-      zuffi_abort("Each annotation must come from ffi_in(), ffi_out(), ffi_inout() or ffi_owned().", "declare")
+  regex_oom_guard({
+    handle <- if (is.null(lib) && !is.null(target)) NULL else lib_handle(lib)
+    if (!is_string(name) || !nzchar(name)) {
+      zuffi_abort("`name` must be one non-empty string.", "declare")
     }
-  }
-  types <- c(unname(args), ret)
-  infos <- lapply(types, function(t) type_info(lib, t))
-  n <- length(args)
-  specs <- vector("list", n + 1L)
-  for (i in seq_len(n + 1L)) {
-    an <- if (i <= n) annotate[[argnames[[i]]]] else annotate[[".return"]]
-    specs[[i]] <- spec_of(lib, infos[[i]], an, if (i <= n) argnames[[i]] else ".return", i > n)
-  }
-  typenames <- vapply(infos, function(x) x$text, "")
-  owner <- annotate[[".return"]]$free
-  zuint64 <- identical(attr(lib, "int64"), "zuint")
-  decl <- .Call(
-    zuffi_declare, handle, symbol, specs, typenames, argnames, variadic, errno,
-    zuint64, lib, owner, target
-  )
-  if (is.null(decl[[4]]) && infos[[n + 1L]]$kind == "scalar") {
-    kind <- c_types()$kind[[infos[[n + 1L]]$code + 1L]]
-    if ((kind == "int128" || (zuint64 && kind == "wide")) &&
-      !requireNamespace("zuint", quietly = TRUE)) {
-      decl[[4]] <- sprintf("its result, C `%s`, arrives as a zuint type, and the zuint package is not installed", ret)
+    if (!is_string(ret)) {
+      zuffi_abort("`ret` must be one C type name.", "declare")
     }
-  }
+    if (!is.character(args) || anyNA(args)) {
+      zuffi_abort("`args` must be a character vector of C type names.", "declare")
+    }
+    if (!isTRUE(variadic) && !isFALSE(variadic)) {
+      zuffi_abort("`variadic` must be TRUE or FALSE.", "declare")
+    }
+    if (!isTRUE(errno) && !isFALSE(errno)) {
+      zuffi_abort("`errno` must be TRUE or FALSE.", "declare")
+    }
+    if (!is.list(annotate) || (length(annotate) && (is.null(names(annotate)) ||
+      !all(nzchar(names(annotate))) || anyDuplicated(names(annotate))))) {
+      zuffi_abort(sprintf("`annotate` for `%s` must be a list named by argument, and `.return`.", name), "declare")
+    }
+    argnames <- argument_names(names(args), length(args))
+    bad <- setdiff(names(annotate), c(argnames, ".return"))
+    if (length(bad)) {
+      zuffi_abort(sprintf("`annotate` for `%s` names `%s`, which is not an argument.", name, bad[[1]]), "declare")
+    }
+    for (a in annotate) {
+      if (!inherits(a, "zuffi_annotation")) {
+        zuffi_abort("Each annotation must come from ffi_in(), ffi_out(), ffi_inout() or ffi_owned().", "declare")
+      }
+    }
+    types <- c(unname(args), ret)
+    infos <- lapply(types, function(t) type_info(lib, t))
+    n <- length(args)
+    specs <- vector("list", n + 1L)
+    for (i in seq_len(n + 1L)) {
+      an <- if (i <= n) annotate[[argnames[[i]]]] else annotate[[".return"]]
+      specs[[i]] <- spec_of(lib, infos[[i]], an, if (i <= n) argnames[[i]] else ".return", i > n)
+    }
+    typenames <- vapply(infos, function(x) x$text, "")
+    owner <- annotate[[".return"]]$free
+    zuint64 <- identical(attr(lib, "int64"), "zuint")
+    decl <- .Call(
+      zuffi_declare, handle, symbol, specs, typenames, argnames, variadic, errno,
+      zuint64, lib, owner, target
+    )
+    if (is.null(decl[[4]]) && infos[[n + 1L]]$kind == "scalar") {
+      kind <- c_types()$kind[[infos[[n + 1L]]$code + 1L]]
+      if ((kind == "int128" || (zuint64 && kind == "wide")) &&
+        !requireNamespace("zuint", quietly = TRUE)) {
+        decl[[4]] <- sprintf("its result, C `%s`, arrives as a zuint type, and the zuint package is not installed", ret)
+      }
+    }
 
-  plan <- call_plan(lib, argnames, infos[seq_len(n)], annotate)
-  given <- argnames[plan$given]
-  fixed <- lapply(given, as.name)
-  values <- as.call(c(as.name("list"), fixed))
-  var <- if (variadic) quote(list(...))
-  body <- if (plan$simple) {
+    plan <- call_plan(lib, argnames, infos[seq_len(n)], annotate)
+    given <- argnames[plan$given]
+    fixed <- lapply(given, as.name)
+    values <- as.call(c(as.name("list"), fixed))
+    var <- if (variadic) quote(list(...))
+    body <- if (plan$simple) {
+      if (variadic) {
+        call(".Call", as.name("zuffi_call_var"), as.name(".zuffi_decl"), values, var)
+      } else {
+        call(".Call", as.name("zuffi_call"), as.name(".zuffi_decl"), values)
+      }
+    } else {
+      as.call(c(as.name("zuffi_invoke"), as.name(".zuffi_decl"), as.name(".zuffi_plan"), values, var))
+    }
+    enum <- infos[[n + 1L]]$enum
+    if (!is.null(enum)) {
+      body <- if (plan$has_out) {
+        call("enum_result", body, as.name(".zuffi_enum"))
+      } else {
+        call("new_enum", body, as.name(".zuffi_enum"))
+      }
+    }
+    if (infos[[n + 1L]]$kind == "void" && !plan$has_out) {
+      body <- call("invisible", body)
+    }
+    formals <- rep(list(quote(expr = )), length(given))
+    names(formals) <- given
     if (variadic) {
-      call(".Call", as.name("zuffi_call_var"), as.name(".zuffi_decl"), values, var)
-    } else {
-      call(".Call", as.name("zuffi_call"), as.name(".zuffi_decl"), values)
+      formals <- c(formals, alist(... = ))
     }
-  } else {
-    as.call(c(as.name("zuffi_invoke"), as.name(".zuffi_decl"), as.name(".zuffi_plan"), values, var))
-  }
-  enum <- infos[[n + 1L]]$enum
-  if (!is.null(enum)) {
-    body <- if (plan$has_out) {
-      call("enum_result", body, as.name(".zuffi_enum"))
-    } else {
-      call("new_enum", body, as.name(".zuffi_enum"))
-    }
-  }
-  if (infos[[n + 1L]]$kind == "void" && !plan$has_out) {
-    body <- call("invisible", body)
-  }
-  formals <- rep(list(quote(expr = )), length(given))
-  names(formals) <- given
-  if (variadic) {
-    formals <- c(formals, alist(... = ))
-  }
-  # The declaration lives in the function's environment, a child of the
-  # namespace, so the function prints as the call it makes.
-  env <- new.env(parent = environment(ffi_declare), size = 3L)
-  env$.zuffi_decl <- decl
-  if (!plan$simple) env$.zuffi_plan <- plan
-  if (!is.null(enum)) env$.zuffi_enum <- enum
-  as.function(c(formals, body), envir = env)
+    # The declaration lives in the function's environment, a child of the
+    # namespace, so the function prints as the call it makes.
+    env <- new.env(parent = environment(ffi_declare), size = 3L)
+    env$.zuffi_decl <- decl
+    if (!plan$simple) env$.zuffi_plan <- plan
+    if (!is.null(enum)) env$.zuffi_enum <- enum
+    as.function(c(formals, body), envir = env)
+  })
 }
 
 # A result with out-buffers is list(value, ...): the enum is its value.

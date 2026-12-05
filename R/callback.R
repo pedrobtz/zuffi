@@ -73,53 +73,57 @@
 #' x[]
 #' ffi_close(lib)
 ffi_callback <- function(fun, type, lib = NULL, default = NULL) {
-  name <- callback_name(substitute(fun))
-  if (!is.function(fun)) {
-    zuffi_abort("`fun` must be an R function.", "type")
-  }
-  if (!is.null(lib)) {
-    handle <- lib_handle(lib)
-    if (!.Call(zuffi_lib_is_open, handle)) {
-      zuffi_abort("The library is closed.", "closed")
+  # requireNamespace("zuint") below can load zuint, and loadNamespace()
+  # reads version numbers with regular expressions (#49)
+  regex_oom_guard({
+    name <- callback_name(substitute(fun))
+    if (!is.function(fun)) {
+      zuffi_abort("`fun` must be an R function.", "type")
     }
-  }
-  if (!is_string(type) || !nzchar(type)) {
-    zuffi_abort("`type` must be one C type, such as \"int (*)(const void *, const void *)\".", "declare")
-  }
-  sig <- fn_type(lib, type)
-  if (!is.null(sig$error)) {
-    zuffi_abort(sprintf("Cannot read the callback type `%s`: %s.", type, sig$error), "declare")
-  }
-  if (isTRUE(sig$variadic)) {
-    zuffi_abort(sprintf("Callback `%s`: `%s` is variadic, and a callback cannot be.", name, sig$text), "unsupported")
-  }
-  if (!is.null(sig$reason)) {
-    zuffi_abort(sprintf("Callback `%s` cannot have type `%s`: %s.", name, sig$text, sig$reason), "unsupported")
-  }
-  n <- length(sig$args)
-  infos <- lapply(c(sig$args, sig$ret), function(t) type_info(lib, t))
-  specs <- lapply(seq_along(infos), function(i) {
-    spec_of(lib, infos[[i]], NULL, sprintf("a%d", i), i > n)
+    if (!is.null(lib)) {
+      handle <- lib_handle(lib)
+      if (!.Call(zuffi_lib_is_open, handle)) {
+        zuffi_abort("The library is closed.", "closed")
+      }
+    }
+    if (!is_string(type) || !nzchar(type)) {
+      zuffi_abort("`type` must be one C type, such as \"int (*)(const void *, const void *)\".", "declare")
+    }
+    sig <- fn_type(lib, type)
+    if (!is.null(sig$error)) {
+      zuffi_abort(sprintf("Cannot read the callback type `%s`: %s.", type, sig$error), "declare")
+    }
+    if (isTRUE(sig$variadic)) {
+      zuffi_abort(sprintf("Callback `%s`: `%s` is variadic, and a callback cannot be.", name, sig$text), "unsupported")
+    }
+    if (!is.null(sig$reason)) {
+      zuffi_abort(sprintf("Callback `%s` cannot have type `%s`: %s.", name, sig$text, sig$reason), "unsupported")
+    }
+    n <- length(sig$args)
+    infos <- lapply(c(sig$args, sig$ret), function(t) type_info(lib, t))
+    specs <- lapply(seq_along(infos), function(i) {
+      spec_of(lib, infos[[i]], NULL, sprintf("a%d", i), i > n)
+    })
+    zuint64 <- !is.null(lib) && identical(attr(lib, "int64"), "zuint")
+    kinds <- vapply(infos, function(x) {
+      if (x$kind == "scalar") c_types()$kind[[x$code + 1L]] else x$kind
+    }, "")
+    if ((any(kinds == "int128") || (zuint64 && any(kinds[seq_len(n)] == "wide"))) &&
+      !requireNamespace("zuint", quietly = TRUE)) {
+      zuffi_abort(sprintf("Callback `%s`: its arguments arrive as zuint types, and the zuint package is not installed.", name), "unsupported")
+    }
+    default <- callback_default(default, infos[[n + 1L]], lib)
+    cb <- .Call(
+      zuffi_callback_new, callback_adapter(fun, infos, lib), specs,
+      vapply(infos, function(x) x$text, ""), default, zuint64, lib, name, sig$text
+    )
+    if (!is.null(lib)) {
+      .Call(zuffi_callback_tie, cb, TRUE)
+      types <- lib_types(lib)
+      types$callbacks <- c(types$callbacks, list(cb))
+    }
+    cb
   })
-  zuint64 <- !is.null(lib) && identical(attr(lib, "int64"), "zuint")
-  kinds <- vapply(infos, function(x) {
-    if (x$kind == "scalar") c_types()$kind[[x$code + 1L]] else x$kind
-  }, "")
-  if ((any(kinds == "int128") || (zuint64 && any(kinds[seq_len(n)] == "wide"))) &&
-    !requireNamespace("zuint", quietly = TRUE)) {
-    zuffi_abort(sprintf("Callback `%s`: its arguments arrive as zuint types, and the zuint package is not installed.", name), "unsupported")
-  }
-  default <- callback_default(default, infos[[n + 1L]], lib)
-  cb <- .Call(
-    zuffi_callback_new, callback_adapter(fun, infos, lib), specs,
-    vapply(infos, function(x) x$text, ""), default, zuint64, lib, name, sig$text
-  )
-  if (!is.null(lib)) {
-    .Call(zuffi_callback_tie, cb, TRUE)
-    types <- lib_types(lib)
-    types$callbacks <- c(types$callbacks, list(cb))
-  }
-  cb
 }
 
 # A pointer-to-function type read against the handle's declarations:

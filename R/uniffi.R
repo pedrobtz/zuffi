@@ -51,98 +51,100 @@ uniffi_contracts <- function() .Call(zuffi_uniffi_contracts)
 # `uniffi_<namespace>_checksum_`: func_<f>, method_<object>_<m>,
 # constructor_<object>_<c>.
 uniffi_crate <- function(lib, namespace, contract, checksums = integer()) {
-  lib_handle(lib)
-  if (!is_string(namespace) || !grepl("^[A-Za-z_][A-Za-z0-9_]*$", namespace)) {
-    zuffi_abort("`namespace` must be a UniFFI namespace, such as \"my_crate\".", "type")
-  }
-  readable <- uniffi_contracts()
-  if (!is.numeric(contract) || length(contract) != 1L || is.na(contract)) {
-    zuffi_abort("`contract` must be one contract version.", "type")
-  }
-  if (!contract %in% readable) {
-    zuffi_abort(sprintf(
-      "These bindings are for UniFFI contract version %s, and zuffi reads version %s (UniFFI 0.%s).",
-      format(contract), paste(readable, collapse = ", "), paste(readable, collapse = ", 0.")
-    ), "contract")
-  }
-  if (!is.numeric(checksums) || anyNA(checksums) || (length(checksums) &&
-    (is.null(names(checksums)) || !all(grepl("^(func|method|constructor)_[A-Za-z0-9_]+$", names(checksums)))))) {
-    zuffi_abort("`checksums` must be numbers named func_<f>, method_<object>_<m> or constructor_<object>_<c>.", "type")
-  }
-
-  # the scaffolding's own structs; declared again differently, ffi_cdef()
-  # refuses them, so their layout is checked once, here
-  ffi_cdef(lib, uniffi_core_types)
-  for (t in c("RustBuffer", "RustCallStatus", "ForeignBytes")) {
-    size <- ffi_sizeof(lib, t)
-    if (size != c(RustBuffer = 24, RustCallStatus = 32, ForeignBytes = 16)[[t]]) {
-      zuffi_abort(sprintf("`%s` is declared with another layout than UniFFI's.", t), "declare")
+  regex_oom_guard({
+    lib_handle(lib)
+    if (!is_string(namespace) || !grepl("^[A-Za-z_][A-Za-z0-9_]*$", namespace)) {
+      zuffi_abort("`namespace` must be a UniFFI namespace, such as \"my_crate\".", "type")
     }
-  }
-  version <- paste0("ffi_", namespace, "_uniffi_contract_version")
-  ffi_cdef(lib, sprintf(
-    "uint32_t %s(void);
-     RustBuffer ffi_%s_rustbuffer_alloc(uint64_t size, RustCallStatus *out_status);
-     void ffi_%s_rustbuffer_free(RustBuffer buf, RustCallStatus *out_status);",
-    version, namespace, namespace
-  ))
-  got <- tryCatch(lib[[version]](), zuffi_symbol_error = function(e) NULL)
-  if (is.null(got)) {
-    zuffi_abort(sprintf(
-      "The library has no `%s`: it is not a UniFFI library with namespace `%s`.",
-      version, namespace
-    ), "contract")
-  }
-  if (!got %in% readable) {
-    zuffi_abort(sprintf(
-      "The library reports UniFFI contract version %s, and zuffi reads version %s (UniFFI 0.%s): build the crate with that UniFFI version.",
-      format(got), paste(readable, collapse = ", "), paste(readable, collapse = ", 0.")
-    ), "contract")
-  }
-  if (got != contract) {
-    zuffi_abort(sprintf(
-      "The library reports UniFFI contract version %s, and these bindings are for version %s.",
-      format(got), format(contract)
-    ), "contract")
-  }
-
-  if (length(checksums)) {
-    syms <- paste0("uniffi_", namespace, "_checksum_", names(checksums))
-    ffi_cdef(lib, paste0("uint16_t ", syms, "(void);", collapse = "\n"))
-    bad <- character()
-    for (i in seq_along(syms)) {
-      have <- tryCatch(lib[[syms[[i]]]](), zuffi_symbol_error = function(e) NULL)
-      if (is.null(have)) {
-        bad <- c(bad, sprintf("`%s` has no checksum function in the library", names(checksums)[[i]]))
-      } else if (have != checksums[[i]]) {
-        bad <- c(bad, sprintf(
-          "`%s` has checksum %d in the library and %s in the bindings",
-          names(checksums)[[i]], as.integer(have), format(checksums[[i]])
-        ))
-      }
+    readable <- uniffi_contracts()
+    if (!is.numeric(contract) || length(contract) != 1L || is.na(contract)) {
+      zuffi_abort("`contract` must be one contract version.", "type")
     }
-    if (length(bad)) {
-      more <- if (length(bad) > 5L) sprintf("\n* and %d more", length(bad) - 5L)
-      zuffi_abort(paste0(
-        "The library and these bindings come from different builds of the crate:\n",
-        paste0("* ", utils_head(bad, 5L), collapse = "\n"), more %||% ""
+    if (!contract %in% readable) {
+      zuffi_abort(sprintf(
+        "These bindings are for UniFFI contract version %s, and zuffi reads version %s (UniFFI 0.%s).",
+        format(contract), paste(readable, collapse = ", "), paste(readable, collapse = ", 0.")
       ), "contract")
     }
-  }
+    if (!is.numeric(checksums) || anyNA(checksums) || (length(checksums) &&
+      (is.null(names(checksums)) || !all(grepl("^(func|method|constructor)_[A-Za-z0-9_]+$", names(checksums)))))) {
+      zuffi_abort("`checksums` must be numbers named func_<f>, method_<object>_<m> or constructor_<object>_<c>.", "type")
+    }
 
-  crate <- new.env(parent = emptyenv())
-  crate$lib <- lib
-  crate$namespace <- namespace
-  crate$types <- new.env(parent = emptyenv())
-  crate$nodes <- new.env(parent = emptyenv())
-  crate$rt <- list(
-    decl_of(lib[[paste0("ffi_", namespace, "_rustbuffer_alloc")]]),
-    decl_of(lib[[paste0("ffi_", namespace, "_rustbuffer_free")]]),
-    namespace,
-    identical(attr(lib, "int64"), "zuint")
-  )
-  class(crate) <- "zuffi_uniffi_crate"
-  crate
+    # the scaffolding's own structs; declared again differently, ffi_cdef()
+    # refuses them, so their layout is checked once, here
+    ffi_cdef(lib, uniffi_core_types)
+    for (t in c("RustBuffer", "RustCallStatus", "ForeignBytes")) {
+      size <- ffi_sizeof(lib, t)
+      if (size != c(RustBuffer = 24, RustCallStatus = 32, ForeignBytes = 16)[[t]]) {
+        zuffi_abort(sprintf("`%s` is declared with another layout than UniFFI's.", t), "declare")
+      }
+    }
+    version <- paste0("ffi_", namespace, "_uniffi_contract_version")
+    ffi_cdef(lib, sprintf(
+      "uint32_t %s(void);
+       RustBuffer ffi_%s_rustbuffer_alloc(uint64_t size, RustCallStatus *out_status);
+       void ffi_%s_rustbuffer_free(RustBuffer buf, RustCallStatus *out_status);",
+      version, namespace, namespace
+    ))
+    got <- tryCatch(lib[[version]](), zuffi_symbol_error = function(e) NULL)
+    if (is.null(got)) {
+      zuffi_abort(sprintf(
+        "The library has no `%s`: it is not a UniFFI library with namespace `%s`.",
+        version, namespace
+      ), "contract")
+    }
+    if (!got %in% readable) {
+      zuffi_abort(sprintf(
+        "The library reports UniFFI contract version %s, and zuffi reads version %s (UniFFI 0.%s): build the crate with that UniFFI version.",
+        format(got), paste(readable, collapse = ", "), paste(readable, collapse = ", 0.")
+      ), "contract")
+    }
+    if (got != contract) {
+      zuffi_abort(sprintf(
+        "The library reports UniFFI contract version %s, and these bindings are for version %s.",
+        format(got), format(contract)
+      ), "contract")
+    }
+
+    if (length(checksums)) {
+      syms <- paste0("uniffi_", namespace, "_checksum_", names(checksums))
+      ffi_cdef(lib, paste0("uint16_t ", syms, "(void);", collapse = "\n"))
+      bad <- character()
+      for (i in seq_along(syms)) {
+        have <- tryCatch(lib[[syms[[i]]]](), zuffi_symbol_error = function(e) NULL)
+        if (is.null(have)) {
+          bad <- c(bad, sprintf("`%s` has no checksum function in the library", names(checksums)[[i]]))
+        } else if (have != checksums[[i]]) {
+          bad <- c(bad, sprintf(
+            "`%s` has checksum %d in the library and %s in the bindings",
+            names(checksums)[[i]], as.integer(have), format(checksums[[i]])
+          ))
+        }
+      }
+      if (length(bad)) {
+        more <- if (length(bad) > 5L) sprintf("\n* and %d more", length(bad) - 5L)
+        zuffi_abort(paste0(
+          "The library and these bindings come from different builds of the crate:\n",
+          paste0("* ", utils_head(bad, 5L), collapse = "\n"), more %||% ""
+        ), "contract")
+      }
+    }
+
+    crate <- new.env(parent = emptyenv())
+    crate$lib <- lib
+    crate$namespace <- namespace
+    crate$types <- new.env(parent = emptyenv())
+    crate$nodes <- new.env(parent = emptyenv())
+    crate$rt <- list(
+      decl_of(lib[[paste0("ffi_", namespace, "_rustbuffer_alloc")]]),
+      decl_of(lib[[paste0("ffi_", namespace, "_rustbuffer_free")]]),
+      namespace,
+      identical(attr(lib, "int64"), "zuint")
+    )
+    class(crate) <- "zuffi_uniffi_crate"
+    crate
+  })
 }
 
 decl_of <- function(f) {
@@ -162,18 +164,20 @@ check_crate <- function(crate) {
 }
 
 new_type <- function(crate, name, value) {
-  check_crate(crate)
-  if (!is_string(name) || !grepl("^[A-Za-z_][A-Za-z0-9_]*$", name)) {
-    zuffi_abort("A UniFFI type name must be an identifier.", "declare")
-  }
-  if (name %in% c(names(uniffi_kinds), "option", "sequence", "map")) {
-    zuffi_abort(sprintf("`%s` is a built-in UniFFI type.", name), "declare")
-  }
-  if (exists(name, envir = crate$types, inherits = FALSE)) {
-    zuffi_abort(sprintf("The UniFFI type `%s` is described twice.", name), "declare")
-  }
-  assign(name, value, envir = crate$types)
-  invisible(crate)
+  regex_oom_guard({
+    check_crate(crate)
+    if (!is_string(name) || !grepl("^[A-Za-z_][A-Za-z0-9_]*$", name)) {
+      zuffi_abort("A UniFFI type name must be an identifier.", "declare")
+    }
+    if (name %in% c(names(uniffi_kinds), "option", "sequence", "map")) {
+      zuffi_abort(sprintf("`%s` is a built-in UniFFI type.", name), "declare")
+    }
+    if (exists(name, envir = crate$types, inherits = FALSE)) {
+      zuffi_abort(sprintf("The UniFFI type `%s` is described twice.", name), "declare")
+    }
+    assign(name, value, envir = crate$types)
+    invisible(crate)
+  })
 }
 
 type_list <- function(x, what) {
@@ -362,31 +366,36 @@ want_ctype <- function(node) {
   if (k %in% names(uniffi_ctypes)) uniffi_ctypes[[k]] else "RustBuffer"
 }
 
+# Under regex_oom_guard() (#49): type_node() reads type text and keeps
+# each node it reads, check_signature() compares C type names, and `name`,
+# whose default in uniffi_fn() is a regular expression, is forced here.
 make_plan <- function(crate, symbol, args, ret, error, name, self = NULL) {
-  check_crate(crate)
-  if (!is_string(symbol)) {
-    zuffi_abort("`symbol` must be one scaffolding function's name.", "declare")
-  }
-  if (!exists(symbol, envir = crate$lib, inherits = FALSE)) {
-    zuffi_abort(sprintf("`%s` is not declared: give its C declaration to ffi_cdef() first.", symbol), "declare")
-  }
-  decl <- decl_of(crate$lib[[symbol]])
-  args <- type_list(args, "`args`")
-  argnodes <- lapply(unname(args), function(t) type_node(crate, t))
-  retnode <- if (!is.null(ret)) type_node(crate, ret)
-  if (!is.null(retnode) && node_kind(retnode) == "borrowed_bytes") {
-    zuffi_abort("Borrowed bytes are an argument only.", "declare")
-  }
-  errnode <- if (!is.null(error)) {
-    e <- type_node(crate, error)
-    if (node_kind(e) != "enum") {
-      zuffi_abort(sprintf("`%s` is not an error type.", error), "declare")
+  regex_oom_guard({
+    check_crate(crate)
+    if (!is_string(symbol)) {
+      zuffi_abort("`symbol` must be one scaffolding function's name.", "declare")
     }
-    e
-  }
-  selfnode <- if (!is.null(self)) type_node(crate, self)
-  check_signature(crate, decl, symbol, argnodes, retnode, !is.null(self))
-  list(decl, argnodes, retnode, errnode, crate$rt, name, names(args) %||% character(), selfnode)
+    if (!exists(symbol, envir = crate$lib, inherits = FALSE)) {
+      zuffi_abort(sprintf("`%s` is not declared: give its C declaration to ffi_cdef() first.", symbol), "declare")
+    }
+    decl <- decl_of(crate$lib[[symbol]])
+    args <- type_list(args, "`args`")
+    argnodes <- lapply(unname(args), function(t) type_node(crate, t))
+    retnode <- if (!is.null(ret)) type_node(crate, ret)
+    if (!is.null(retnode) && node_kind(retnode) == "borrowed_bytes") {
+      zuffi_abort("Borrowed bytes are an argument only.", "declare")
+    }
+    errnode <- if (!is.null(error)) {
+      e <- type_node(crate, error)
+      if (node_kind(e) != "enum") {
+        zuffi_abort(sprintf("`%s` is not an error type.", error), "declare")
+      }
+      e
+    }
+    selfnode <- if (!is.null(self)) type_node(crate, self)
+    check_signature(crate, decl, symbol, argnodes, retnode, !is.null(self))
+    list(decl, argnodes, retnode, errnode, crate$rt, name, names(args) %||% character(), selfnode)
+  })
 }
 
 # A function of the crate: an R function with one argument per entry of

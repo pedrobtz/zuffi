@@ -49,47 +49,50 @@
 #' m$add(1L, 2L)
 #' }
 uniffi_load <- function(path, bindings = NULL, int64 = c("double", "zuint")) {
-  if (!is_string(path) || !nzchar(path)) {
-    zuffi_abort("`path` must be one library path.", "type")
-  }
-  if (!is.null(bindings) && (!is_string(bindings) || !nzchar(bindings))) {
-    zuffi_abort("`bindings` must be one file path, or NULL for the file beside the library.", "type")
-  }
-  if (identical(int64, c("double", "zuint"))) {
-    int64 <- "double"
-  }
-  if (!is_string(int64) || !int64 %in% c("double", "zuint")) {
-    zuffi_abort("`int64` must be \"double\" or \"zuint\".", "type")
-  }
-
-  lib <- ffi_dlopen(path, int64 = int64)
-  loaded <- FALSE
-  # nothing the bindings made can outlive a failed load: close the library
-  on.exit(if (!loaded) try(ffi_close(lib), silent = TRUE), add = TRUE)
-
-  if (is.null(bindings)) {
-    bindings <- uniffi_bindings_beside(attr(lib, "path"))
-    if (!file.exists(bindings) || dir.exists(bindings)) {
-      zuffi_abort(sprintf(
-        "No bindings beside the library: expected `%s`. Write them with `uniffi-bindgen-r %s`, or give `bindings`.",
-        bindings, attr(lib, "path")
-      ), "load")
+  regex_oom_guard({
+    if (!is_string(path) || !nzchar(path)) {
+      zuffi_abort("`path` must be one library path.", "type")
     }
-  } else if (!file.exists(bindings) || dir.exists(bindings)) {
-    zuffi_abort(sprintf("The bindings file `%s` does not exist.", bindings), "load")
-  }
+    if (!is.null(bindings) && (!is_string(bindings) || !nzchar(bindings))) {
+      zuffi_abort("`bindings` must be one file path, or NULL for the file beside the library.", "type")
+    }
+    if (identical(int64, c("double", "zuint"))) {
+      int64 <- "double"
+    }
+    if (!is_string(int64) || !int64 %in% c("double", "zuint")) {
+      zuffi_abort("`int64` must be \"double\" or \"zuint\".", "type")
+    }
 
-  m <- new.env(parent = asNamespace("zuffi"))
-  m$.lib <- lib
-  sys.source(bindings, envir = m, keep.source = FALSE, toplevel.env = asNamespace("zuffi"))
-  lockEnvironment(m, bindings = TRUE)
-  loaded <- TRUE
-  m
+    lib <- ffi_dlopen(path, int64 = int64)
+    loaded <- FALSE
+    # nothing the bindings made can outlive a failed load: close the library
+    on.exit(if (!loaded) try(ffi_close(lib), silent = TRUE), add = TRUE)
+
+    if (is.null(bindings)) {
+      bindings <- uniffi_bindings_beside(attr(lib, "path"))
+      if (!file.exists(bindings) || dir.exists(bindings)) {
+        zuffi_abort(sprintf(
+          "No bindings beside the library: expected `%s`. Write them with `uniffi-bindgen-r %s`, or give `bindings`.",
+          bindings, attr(lib, "path")
+        ), "load")
+      }
+    } else if (!file.exists(bindings) || dir.exists(bindings)) {
+      zuffi_abort(sprintf("The bindings file `%s` does not exist.", bindings), "load")
+    }
+
+    m <- new.env(parent = asNamespace("zuffi"))
+    m$.lib <- lib
+    sys.source(bindings, envir = m, keep.source = FALSE, toplevel.env = asNamespace("zuffi"))
+    lockEnvironment(m, bindings = TRUE)
+    loaded <- TRUE
+    m
+  })
 }
 
 # The file uniffi-bindgen-r writes beside a library: the crate's name, which
 # is the library's file name without its extension (and version), and on
-# Unix without the `lib` cargo puts before a cdylib's name.
+# Unix without the `lib` cargo puts before a cdylib's name. Its regular
+# expressions run under uniffi_load()'s regex_oom_guard() (#49).
 uniffi_bindings_beside <- function(path) {
   file <- basename(path)
   windows <- grepl("[.]dll$", file, ignore.case = TRUE)

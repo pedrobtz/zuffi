@@ -98,5 +98,13 @@
 * zuffi passes `R CMD check` on platforms without a libffi target
   (Windows on ARM, WebAssembly): the examples, vignette chunks and tests
   that call C are skipped there, and the rest run.
+* On R 4.6 and older, a regular expression that runs out of memory while
+  matching only warns, and returns a wrong value. Wherever zuffi reads
+  text with one (type text, member paths, library names, headers, UniFFI
+  bindings, and the version checks of loading zuint) that warning is now
+  a `zuffi_memory_error`. Before, `int[3]` could read with two
+  dimensions, or a pointer type with the wrong depth, and stay so for
+  the session, and `ffi_dlopen("./libm.so.6")` could open a library of
+  that name in another directory (#49).
 
 * Initial CRAN submission.

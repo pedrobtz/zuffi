@@ -847,7 +847,8 @@ new features.
   or an issue (Stage 10's deviation).
 - Added 2026-12-04: [#41](https://github.com/pedrobtz/zuffi/issues/41)
   and [#42](https://github.com/pedrobtz/zuffi/issues/42), Stage 10's
-  gaps, closed before this stage merges (their own pull request).
+  gaps, closed before this stage merges, by
+  [#45](https://github.com/pedrobtz/zuffi/pull/45) (with #44).
 
 **Tests.**
 

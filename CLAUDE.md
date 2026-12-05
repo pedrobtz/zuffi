@@ -218,7 +218,10 @@ Fixed by the design before any code exists:
 Conformance suite: libffi's `libffi.call` programs
 (`tools/ci/libffi-tests.sh`, matched with `tools/ci/dg-output.R`). Design
 §8 names the other oracles. Helpers: `helper-child.R` (`installed_lib()`,
-`run_child()`); `helper-fixture.R` (`fixture_lib()`, `fx_declare()`,
+`run_child()`, `hash_in_locale()`: a string through the fixture in a
+child R of another locale, skipped where the locale is missing except
+where `ZUFFI_REQUIRE_LATIN1=1`, as on the Linux platform legs);
+`helper-fixture.R` (`fixture_lib()`, `fx_declare()`,
 `expect_refused()`, which also checks the fixture was not called,
 `oracle_xor()`, `int_limits()`); `helper-symbols.R`; `helper-callback.R` (`callback_lib()`, `cb_frames()`, `cb_log()`, `cb_sort()`, `live_finalisers()`, `local_closure_failure()`). The fixture's
 types and declarations are plain C headers
@@ -232,6 +235,7 @@ masks a helper of that name. `helper-include.R`: `header_path()` (the fixture he
 `PROVENANCE` and licences, and zuffi's own small ones), `cc_run()` (a
 program built and run by the leg's compiler, the oracle),
 `expect_layouts_match()`, `compiler_constants()`, `expect_constant()`,
+`expect_defines_match()` (`#define`s against the compiler),
 `zstd_lib()` (skips without libzstd, fails where
 `ZUFFI_REQUIRE_LIBZSTD=1`, as on the Linux platform legs),
 `fixture_headers()` (the small one only under `heavy()`'s instrumented

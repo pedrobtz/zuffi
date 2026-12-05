@@ -115,7 +115,7 @@ ffi_include <- function(header, lib, include = character(), defines = character(
   con <- .Call(zuffi_cdef_constants, res$table, enc2utf8(text))
   cdef_bind(lib, c(res$changes, con$changes), con$table, FALSE, annotate)
   refused <- pp$refused[!pp$refused %in% funs]
-  record_skipped(lib, rbind(skipped_frame(con$skipped), data.frame(
+  record_skipped(lib, rbind(skipped_frame(res$skipped), skipped_frame(con$skipped), data.frame(
     name = refused, reason = rep("the preprocessor refused its expansion", length(refused)),
     stringsAsFactors = FALSE
   )))

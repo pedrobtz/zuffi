@@ -1,0 +1,13 @@
+//C
+#define FD_SUB (1 - 0.75)
+#define FF_MUL (0.1f * 3)
+#define FF_LT (16777216.0f < 16777217)
+#define FC_IMIN ((int)-2147483648.9)
+#define FR_MOD (1.5 % 2)
+#define FR_SHL (1.5 << 2)
+#define FR_AND (0.5f & 1)
+#define FR_INT ((int)2147483648.0)
+#define FR_UNS ((unsigned)-1.0)
+#define FR_LL ((long long)9223372036854775808.0)
+#define FR_FLT ((float)0x1.ffffffp127)
+#define FR_NAN ((int)(0.0 / 0.0))

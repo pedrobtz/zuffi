@@ -62,6 +62,31 @@ test_that("each function zuffi cannot call is declared, listed, and refused at t
   expect_true(is.na(reason[["fx_pt_sum_ptr"]]))
 })
 
+test_that("a parameter with vector_size or mode is declared, and refused at the call", {
+  # #42. The attribute on the parameter's specifiers makes it a type zuffi
+  # cannot pass (D12): the function is listed with the reason, and the
+  # call is refused without calling the library. Oracle for the
+  # declarations: the compiler reads each as C.
+  lib <- fixture_lib()
+  decls <- c(
+    "int fx_sum3(int a __attribute__((vector_size(16))), int b, int c);",
+    "int fx_sum3(int a, int b __attribute__((mode(DI))), int c);"
+  )
+  reasons <- c("argument `a`: vector types are not supported", "argument `b`: a type with attribute `mode` is not supported")
+  for (k in seq_along(decls)) {
+    ffi_cdef(lib, decls[[k]])
+    fns <- ffi_functions(lib)
+    expect_false(fns$callable[fns$name == "fx_sum3"])
+    expect_match(fns$reason[fns$name == "fx_sum3"], reasons[[k]], fixed = TRUE)
+    expect_refused(lib, lib$fx_sum3(1L, 2L, 3L), "unsupported")
+  }
+  # the same function without the attribute is callable again
+  ffi_cdef(lib, "int fx_sum3(int a, int b, int c);")
+  expect_identical(lib$fx_sum3(1L, 2L, 3L), 6L)
+  skip_if_no_cc()
+  for (d in decls) expect_true(cc_run(d, run = FALSE), info = d)
+})
+
 test_that("a function too large to call is declared, and refused at the call", {
   lib <- fixture_lib()
   # libffi takes 255 arguments at most (test-exact.R)

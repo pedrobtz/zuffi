@@ -93,6 +93,10 @@ FX_API size_t fx_sum_bytes(const uint8_t *x, size_t n);
 FX_API void fx_fill_int(int *out, int n);
 FX_API void fx_fill_double(double *out, int n);
 FX_API size_t fx_fill_bytes(void *out, size_t n);
+#if defined(__SIZEOF_INT128__)
+FX_API void fx_fill_int128(fx_int128 *out, int n, int na_at);
+FX_API void fx_fill_uint128(fx_uint128 *out, int n, int na_at);
+#endif
 FX_API void fx_scale(double *x, size_t n, double k);
 FX_API int fx_pt_sum(fx_pt p);
 FX_API fx_pt fx_pt_make(int x, int y);

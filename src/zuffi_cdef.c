@@ -3228,7 +3228,9 @@ static int same_type(const zc_table *t, int a, int b) {
   }
 }
 
-static void add_typedef(zp *p, uint32_t name, int line, int col, int ty, int aligned) {
+/* Returns whether the name is now a typedef of the type: 0 for a name zuffi
+   knows (size_t), which stays its own. */
+static int add_typedef(zp *p, uint32_t name, int line, int col, int ty, int aligned) {
   zc_table *t = p->t;
   const char *nm = STR(t, name);
   size_t len = strlen(nm);
@@ -3242,7 +3244,7 @@ static void add_typedef(zp *p, uint32_t name, int line, int col, int ty, int ali
     if (s < 0 || !scalars[s].is_int || scalars[s].size != scalars[b].size ||
         scalars[s].is_signed != scalars[b].is_signed || aligned)
       fail_at(p, line, col, "`%s` is a type zuffi knows, and this is not the same type", nm);
-    return;
+    return 0;
   }
   if (find_func_n(t, nm, len) >= 0 || find_enumerator_n(t, nm, len) >= 0)
     fail_at(p, line, col, "`%s` is already declared as something else", nm);
@@ -3251,10 +3253,11 @@ static void add_typedef(zp *p, uint32_t name, int line, int col, int ty, int ali
     int same = same_type(t, t->typedefs.v[old].type, ty) && t->typedefs.v[old].aligned == aligned;
     if (!same)
       fail_at(p, line, col, "`%s` is already a typedef for another type", nm);
-    return;
+    return 1;
   }
   PUSH(p, t->typedefs, ((ztypedef){name, ty, aligned}));
   PUSH(p, t->order, ((zorder){O_TYPEDEF, t->typedefs.n - 1, p->pack, 0}));
+  return 1;
 }
 
 static void add_func(zp *p, uint32_t name, int line, int col, int ty, uint32_t label,
@@ -3329,9 +3332,34 @@ static int wrap_suffix_attrs(zp *p, int ty, const zattrs *a) {
 /* An anonymous enum that only a variable, or nothing, refers to is still
    a list of constants: it keeps a place of its own in the table. */
 static void keep_anon_enum(zp *p, int base, int new_enums) {
-  const znode *k = &p->t->nodes.v[base];
-  if (k->kind == T_ENUM && k->ref >= new_enums && p->t->enums.v[k->ref].tag == NOSTR)
-    PUSH(p, p->t->order, ((zorder){O_ENUM, k->ref, 0, 0}));
+  zc_table *t = p->t;
+  const znode *k = &t->nodes.v[base];
+  if (k->kind != T_ENUM || k->ref < new_enums || t->enums.v[k->ref].tag != NOSTR)
+    return;
+  int ei = k->ref;
+  /* the same list kept already is this one declared again, as a header
+     read twice declares it */
+  char *y = enum_text(t, ei);
+  if (!y)
+    oom(p);
+  for (int o = 0; o < t->order.n; o++) {
+    const zorder *z = &t->order.v[o];
+    if (z->dead || z->kind != O_ENUM || t->enums.v[z->idx].tag != NOSTR)
+      continue;
+    char *x = enum_text(t, z->idx);
+    if (!x) {
+      free(y);
+      oom(p);
+    }
+    int same = strcmp(x, y) == 0;
+    free(x);
+    if (same) {
+      free(y);
+      return;
+    }
+  }
+  free(y);
+  PUSH(p, t->order, ((zorder){O_ENUM, ei, 0, 0}));
 }
 
 static void declaration(zp *p) {
@@ -3358,9 +3386,9 @@ static void declaration(zp *p) {
     if (s.is_typedef) {
       if (a.aligned > INT_MAX)
         fail_at(p, line, col, "an alignment is too large");
-      int before = p->t->order.n;
-      add_typedef(p, name, line, col, ty, (int)a.aligned);
-      used |= p->t->order.n > before;
+      /* a typedef declared again, the same type, uses its anonymous enum
+         as the first one did: nothing new to keep */
+      used |= add_typedef(p, name, line, col, ty, (int)a.aligned);
     } else if (is_func) {
       used = 1;
       if (at(p, '{')) {

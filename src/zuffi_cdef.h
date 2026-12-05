@@ -37,6 +37,12 @@ zc_table *zc_clone(const zc_table *t); /* NULL when out of memory */
    `err` filled and t unchanged. A NUL byte in the text is an error. */
 int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err);
 
+/* zc_parse(), and `*skipped` (when not NULL; a malloc'd string the caller
+   frees, set only on success) gets a line `NAME\treason\n` for each
+   `#define` read and not bound: one with a `long double` operand (#44).
+   zc_parse() drops those lines. */
+int zc_parse_skips(zc_table *t, const char *text, size_t len, zc_error *err, char **skipped);
+
 /* Constants probed from a header (ffi_include(), design §4.3): `text` is
    lines of `#define NAME expansion`, each read on its own into t, with
    the declarations already there in scope. A line that does not read as

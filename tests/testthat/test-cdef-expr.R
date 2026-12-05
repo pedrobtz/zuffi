@@ -87,6 +87,52 @@ test_that("a cast of a floating value C leaves undefined is refused", {
   expect_identical(ffi_constants(lib)$name, character())
 })
 
+test_that("a constant with a long double operand is listed as skipped, never bound", {
+  # #44 (design §4.2). Oracle: C11 6.3.1.8, a long double operand makes
+  # the result long double, which the compiler's _Generic confirms; zuffi
+  # binds none of them on any platform, arm64 macOS (where long double is
+  # double) included. The double and float beside them stay bound.
+  ld <- c(
+    ZL_SUM = "(0.1L + 0.2L)", ZL_LIT = "1.0L", ZL_CAST = "((long double)1)",
+    ZL_MIX = "(1.0 + 1.0L)", ZL_MAX = "1.18973149535723176502e+4932L", ZL_HEX = "0x1p-3L"
+  )
+  ok <- c(ZL_D = "1.0", ZL_F = "1.0f")
+  lib <- fixture_lib()
+  ffi_cdef(lib, sprintf("#define %s %s", c(names(ld), names(ok)), c(ld, ok)))
+  cons <- ffi_constants(lib)
+  expect_setequal(cons$name, c(names(ld), names(ok)))
+  sk <- cons[match(names(ld), cons$name), ]
+  expect_true(all(is.na(sk$kind)))
+  expect_identical(sk$reason, rep("`long double` is not supported in v0.1.0", length(ld)))
+  for (n in names(ld)) expect_false(exists(n, envir = lib, inherits = FALSE), info = n)
+  expect_identical(lib$ZL_D, 1)
+  expect_identical(lib$ZL_F, 1)
+  # a later constant that names a skipped one is not a constant either
+  expect_error(ffi_cdef(lib, "#define ZL_REF (ZL_LIT + 1)"), class = "zuffi_declare_error")
+  # an integer constant expression with one is an error, with the reason
+  expect_error(ffi_cdef(lib, "enum { ZL_E = (int)2.0L };"), "long double", class = "zuffi_declare_error")
+  expect_error(ffi_cdef(lib, "struct zl_s { char c[(int)2.0L]; };"), "long double", class = "zuffi_declare_error")
+  # the table round-trips: no skipped constant in it
+  again <- fixture_lib()
+  ffi_cdef(again, cdef_print(lib))
+  expect_identical(cdef_print(again, verbose = TRUE), cdef_print(lib, verbose = TRUE))
+  # and through ffi_include(), the same
+  skip_if_no_cc()
+  h <- local_header(sprintf("#define %s %s", c(names(ld), names(ok)), c(ld, ok)), name = "zl.h")
+  inc <- include_lib()
+  ffi_include(h$header, inc, include = h$include)
+  icons <- ffi_constants(inc)
+  expect_identical(icons$reason[match(names(ld), icons$name)], rep("`long double` is not supported in v0.1.0", length(ld)))
+  expect_identical(inc$ZL_D, 1)
+  # the compiler's type for each: long double, and double and float for the controls
+  types <- cc_run(c(
+    sprintf("#define %s %s", c(names(ld), names(ok)), c(ld, ok)), "#include <stdio.h>",
+    "#define T(x) _Generic((x), long double: \"ld\", double: \"d\", float: \"f\", default: \"?\")",
+    "int main(void) {", sprintf("  puts(T(%s));", c(names(ld), names(ok))), "  return 0;", "}"
+  ))
+  expect_identical(types, c(rep("ld", length(ld)), "d", "f"))
+})
+
 test_that("an operator that needs integers is refused on a floating operand, as the compiler refuses it", {
   lib <- fixture_lib()
   ops <- c("(1.5 % 2)", "(7 % 2.0)", "(1.5 << 2)", "(2 >> 0.5)", "(1.5 & 2)", "(1.5 | 2)", "(1.5 ^ 2)", "(~1.5)", "(0.5f & 1)")

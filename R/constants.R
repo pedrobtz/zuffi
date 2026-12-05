@@ -34,8 +34,10 @@ record_skipped <- function(lib, skipped) {
 #' Lists the constants of a library handle: each enumerator and `#define`
 #' constant that [ffi_cdef()] or [ffi_include()] bound into it, and each
 #' macro that [ffi_include()] expanded and could not bind as a constant,
-#' with why. It is the counterpart of [ffi_functions()]; a bound
-#' constant's value is `lib$NAME`.
+#' with why. A `#define` with a `long double` operand is never bound, on
+#' any platform, and is listed as skipped by either function. It is the
+#' counterpart of [ffi_functions()]; a bound constant's value is
+#' `lib$NAME`.
 #'
 #' @param lib A handle from [ffi_dlopen()].
 #' @return A data frame with one row per constant, in the order bound

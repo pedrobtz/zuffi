@@ -382,7 +382,12 @@ typedef struct {
   struct zsfx *sfx; /* declarator suffixes being collected */
   int nsfx, csfx;
   sbuf lit; /* a string literal being read: freed on every exit, errors too */
+  int ldouble; /* the expression has a `long double` operand (#44) */
+  sbuf *skips; /* `NAME\treason` lines of the #defines skipped, or NULL */
 } zp;
+
+/* Why a constant with a `long double` operand is not bound (#44). */
+#define LDOUBLE_REASON "`long double` is not supported in v0.1.0"
 
 typedef struct zsfx {
   int is_func;
@@ -1432,10 +1437,13 @@ static zval parse_number(zp *p, const ztok *k) {
   }
   if (!is_float)
     return parse_int_literal(p, k);
-  double d;
+  int is_l = s[n - 1] == 'l' || s[n - 1] == 'L';
+  if (is_l)
+    p->ldouble = 1; /* its value is never bound (#44) */
+  double d = 0;
   int is_f = 0;
   if (is_hex) {
-    if (!parse_hex_float(s, n, &d))
+    if (!parse_hex_float(s, n, &d) && !is_l)
       fail(p, "`%.*s` is not a hexadecimal floating constant zuffi reads exactly", (int)n, s);
   } else {
     char buf[128];
@@ -1454,7 +1462,7 @@ static zval parse_number(zp *p, const ztok *k) {
     d = strtod(buf, &end);
     if (*end != '\0' || m == 0)
       fail(p, "`%.*s` is not a valid number", (int)n, s);
-    if (d != d || d > DBL_MAX || d < -DBL_MAX)
+    if (!is_l && (d != d || d > DBL_MAX || d < -DBL_MAX))
       fail(p, "`%.*s` is out of range for `double`", (int)n, s);
   }
   if (is_hex) {
@@ -1559,6 +1567,8 @@ static zval cast_to(zp *p, int ty, zval v) {
     fail(p, "a constant expression can only cast to a number type");
   const zscalar *sc = &scalars[s];
   if (!sc->is_int) {
+    if (s == S_LDOUBLE)
+      p->ldouble = 1;
     if (s != S_FLOAT)
       return (zval){1, 0, 64, 0, as_double(v)};
     /* C11 6.3.1.5: a finite value past float's range (one that rounds
@@ -1776,7 +1786,12 @@ static zval cond_expr(zp *p) {
 
 static int64_t int_expr(zp *p, const char *what) {
   int line = cur(p)->line, col = cur(p)->col;
+  int saved = p->ldouble;
+  p->ldouble = 0;
   zval v = cond_expr(p);
+  if (p->ldouble)
+    fail_at(p, line, col, "%s: " LDOUBLE_REASON, what);
+  p->ldouble = saved;
   if (v.is_float)
     fail_at(p, line, col, "%s must be an integer constant", what);
   if (v.is_unsigned && v.u > (uint64_t)INT64_MAX)
@@ -3466,7 +3481,21 @@ static void define_directive(zp *p) {
   if (starts_string(p)) {
     string_constant(p, name, line, col);
   } else {
+    p->ldouble = 0;
     zval v = cond_expr(p);
+    if (p->ldouble) {
+      /* C11 6.3.1.8 makes it long double, or computes it from one: not
+         bound on any platform, and listed as skipped (#44) */
+      if (cur(p)->kind != K_EOD) {
+        char d[64];
+        describe(p, cur(p), d, sizeof d);
+        fail(p, "`#define %s` is not a constant: unexpected %s", STR(p->t, name), d);
+      }
+      p->i++;
+      if (p->skips)
+        sb_printf(p->skips, "%s\t%s\n", STR(p->t, name), LDOUBLE_REASON);
+      return;
+    }
     zconst c = {name, NOSTR, v.is_float ? C_FLOAT : C_INT, v.is_unsigned, v.bits, 1, 0,
                 v.u, v.d, 0};
     PUSH(p, p->t->consts, c);
@@ -3581,7 +3610,13 @@ static void swap_tables(zc_table *a, zc_table *b) {
 }
 
 int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
+  return zc_parse_skips(t, text, len, err, NULL);
+}
+
+int zc_parse_skips(zc_table *t, const char *text, size_t len, zc_error *err, char **skipped) {
   memset(err, 0, sizeof *err);
+  if (skipped)
+    *skipped = NULL;
   zc_table *c = zc_clone(t);
   if (!c) {
     snprintf(err->msg, sizeof err->msg, "out of memory");
@@ -3594,15 +3629,18 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
     snprintf(err->msg, sizeof err->msg, "out of memory");
     return 1;
   }
+  sbuf sk = {0};
   p->t = c;
   p->src = text;
   p->len = len;
   p->err = err;
+  p->skips = &sk;
   if (setjmp(p->jb)) {
     free(p->tok);
     free(p->sfx);
     free(p->lit.s);
     free(p);
+    free(sk.s);
     zc_free(c);
     return 1;
   }
@@ -3613,6 +3651,17 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
   free(p->sfx);
   free(p->lit.s);
   free(p);
+  char *out = sk.oom ? NULL : sk.s ? sk.s : calloc(1, 1);
+  if (!out) {
+    free(sk.s);
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  if (skipped)
+    *skipped = out;
+  else
+    free(out);
   swap_tables(t, c);
   zc_free(c);
   return 0;
@@ -3710,6 +3759,7 @@ int zc_parse_constants(zc_table *t, const char *text, size_t len, zc_error *err,
   clear_dirty(c);
   p->t = c;
   p->err = e;
+  p->skips = sk;
   int status = 0;
   for (size_t at = 0; at < len && status != 2;) {
     size_t end = at;

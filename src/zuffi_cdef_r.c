@@ -191,9 +191,10 @@ static SEXP changes_of(const zc_table *c) {
   return changes;
 }
 
-/* Parse `text` into a copy of the table: list(table, changes), or
-   list(error, line, column). The handle keeps its table until R/cdef.R has
-   bound everything the copy adds. */
+/* Parse `text` into a copy of the table: list(table, changes, skipped),
+   `skipped` the raw bytes of lines `NAME\treason` for the #defines read
+   and not bound; or list(error, line, column). The handle keeps its table
+   until R/cdef.R has bound everything the copy adds. */
 SEXP zuffi_cdef_parse(SEXP xp, SEXP text) {
   zc_table *old = table_of(xp);
   const char *s;
@@ -205,16 +206,26 @@ SEXP zuffi_cdef_parse(SEXP xp, SEXP text) {
     zuffi_abort("declare", "out of memory");
   R_SetExternalPtrAddr(nxp, c);
   zc_error err;
-  if (zc_parse(c, s, n, &err)) {
+  char *skipped = NULL;
+  if (zc_parse_skips(c, s, n, &err, &skipped)) {
     UNPROTECT(1);
     return parse_error(&err);
   }
+  SEXP hold = PROTECT(owner(free_finalizer));
+  R_SetExternalPtrAddr(hold, skipped);
+  size_t ns = strlen(skipped);
+  SEXP sk = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)ns));
+  if (ns)
+    memcpy(RAW(sk), skipped, ns);
+  free(skipped);
+  R_ClearExternalPtr(hold);
   SEXP changes = PROTECT(changes_of(c));
-  const char *names[] = {"table", "changes", ""};
+  const char *names[] = {"table", "changes", "skipped", ""};
   SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
   SET_VECTOR_ELT(out, 0, nxp);
   SET_VECTOR_ELT(out, 1, changes);
-  UNPROTECT(3);
+  SET_VECTOR_ELT(out, 2, sk);
+  UNPROTECT(5);
   return out;
 }
 

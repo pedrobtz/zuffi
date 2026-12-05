@@ -382,7 +382,12 @@ typedef struct {
   struct zsfx *sfx; /* declarator suffixes being collected */
   int nsfx, csfx;
   sbuf lit; /* a string literal being read: freed on every exit, errors too */
+  int ldouble; /* the expression has a `long double` operand (#44) */
+  sbuf *skips; /* `NAME\treason` lines of the #defines skipped, or NULL */
 } zp;
+
+/* Why a constant with a `long double` operand is not bound (#44). */
+#define LDOUBLE_REASON "`long double` is not supported in v0.1.0"
 
 typedef struct zsfx {
   int is_func;
@@ -1023,6 +1028,8 @@ static int64_t type_align(const zc_table *t, int ty) {
 /* ---------------------------------------------------------------------- */
 /* Constant expressions */
 
+/* A floating value is a `float` (bits 32) or a `double` (bits 64), held
+   as a double either way. */
 typedef struct {
   int is_float, is_unsigned, bits;
   uint64_t u; /* the value's bits, sign-extended to 64 when signed */
@@ -1042,6 +1049,20 @@ static double as_double(zval v) {
   if (v.is_float)
     return v.d;
   return v.is_unsigned ? (double)v.u : (double)sval(v);
+}
+
+/* An integer converts to float directly, rounded once (C11 6.3.1.4). */
+static float as_float(zval v) {
+  if (v.is_float)
+    return (float)v.d;
+  return v.is_unsigned ? (float)v.u : (float)sval(v);
+}
+
+/* The usual arithmetic conversions with a floating operand (C11 6.3.1.8):
+   float when neither operand is a double, which the supported targets
+   evaluate in float (FLT_EVAL_METHOD 0). */
+static int single_of(zval a, zval b) {
+  return (!a.is_float || a.bits == 32) && (!b.is_float || b.bits == 32);
 }
 
 static int long_bits(void) { return (int)(sizeof(long) * 8); }
@@ -1080,6 +1101,28 @@ static void common(zval a, zval b, int *bits, int *uns) {
 }
 
 static zval binop(zp *p, int op, zval a, zval b) {
+  if ((a.is_float || b.is_float) && single_of(a, b)) {
+    float x = as_float(a), y = as_float(b), f;
+    zval r = {1, 0, 32, 0, 0};
+    switch (op) {
+    case '+': f = x + y; break;
+    case '-': f = x - y; break;
+    case '*': f = x * y; break;
+    case '/': f = x / y; break;
+    case '<': return ival(x < y);
+    case '>': return ival(x > y);
+    case P_LE: return ival(x <= y);
+    case P_GE: return ival(x >= y);
+    case P_EQ: return ival(x == y);
+    case P_NE: return ival(x != y);
+    default:
+      if (!p->noeval)
+        fail(p, "this operator needs integers, not floating values");
+      return ival(0);
+    }
+    r.d = (double)f;
+    return r;
+  }
   if (a.is_float || b.is_float) {
     double x = as_double(a), y = as_double(b);
     zval r = {1, 0, 64, 0, 0};
@@ -1394,10 +1437,13 @@ static zval parse_number(zp *p, const ztok *k) {
   }
   if (!is_float)
     return parse_int_literal(p, k);
-  double d;
+  int is_l = s[n - 1] == 'l' || s[n - 1] == 'L';
+  if (is_l)
+    p->ldouble = 1; /* its value is never bound (#44) */
+  double d = 0;
   int is_f = 0;
   if (is_hex) {
-    if (!parse_hex_float(s, n, &d))
+    if (!parse_hex_float(s, n, &d) && !is_l)
       fail(p, "`%.*s` is not a hexadecimal floating constant zuffi reads exactly", (int)n, s);
   } else {
     char buf[128];
@@ -1416,7 +1462,7 @@ static zval parse_number(zp *p, const ztok *k) {
     d = strtod(buf, &end);
     if (*end != '\0' || m == 0)
       fail(p, "`%.*s` is not a valid number", (int)n, s);
-    if (d != d || d > DBL_MAX || d < -DBL_MAX)
+    if (!is_l && (d != d || d > DBL_MAX || d < -DBL_MAX))
       fail(p, "`%.*s` is out of range for `double`", (int)n, s);
   }
   if (is_hex) {
@@ -1429,7 +1475,7 @@ static zval parse_number(zp *p, const ztok *k) {
       fail(p, "`%.*s` is out of range for `float`", (int)n, s);
     d = (double)(float)d;
   }
-  return (zval){1, 0, 64, 0, d};
+  return (zval){1, 0, is_f ? 32 : 64, 0, d};
 }
 
 /* Decode one escape or character of a literal at s[*i]. */
@@ -1521,35 +1567,38 @@ static zval cast_to(zp *p, int ty, zval v) {
     fail(p, "a constant expression can only cast to a number type");
   const zscalar *sc = &scalars[s];
   if (!sc->is_int) {
-    double d = as_double(v);
-    if (s == S_FLOAT) {
-      if (d >= FLT_LIMIT || d <= -FLT_LIMIT)
-        fail(p, "the value is out of range for `float`");
-      d = (double)(float)d;
-    }
-    return (zval){1, 0, 64, 0, d};
+    if (s == S_LDOUBLE)
+      p->ldouble = 1;
+    if (s != S_FLOAT)
+      return (zval){1, 0, 64, 0, as_double(v)};
+    /* C11 6.3.1.5: a finite value past float's range (one that rounds
+       beyond FLT_MAX) is undefined; an infinity is a float's too */
+    if (v.is_float &&
+        ((v.d >= FLT_LIMIT && v.d <= DBL_MAX) || (v.d <= -FLT_LIMIT && v.d >= -DBL_MAX)))
+      fail(p, "the value is out of range for `float`");
+    return (zval){1, 0, 32, 0, (double)as_float(v)};
   }
   if (sc->size > 8)
     fail(p, "a constant expression cannot hold a 128-bit integer");
   if (s == S_BOOL)
     return ival(truthy(v));
+  int bits = sc->size * 8;
   uint64_t u;
   if (v.is_float) {
+    /* C11 6.3.1.4: the value truncated toward zero, which must fit the
+       type (else undefined); doubles from 2^52 up are whole already */
     double d = v.d;
-    if (!(d > -9223372036854775808.0 - 1 && d < 18446744073709551616.0))
-      fail(p, "the value does not fit the integer type");
-    if (d < 0) {
-      if (d <= -9223372036854775808.0)
-        u = (uint64_t)INT64_MIN;
-      else
-        u = (uint64_t)(int64_t)d;
-    } else {
-      u = (uint64_t)d;
-    }
+    double w = d > -4503599627370496.0 && d < 4503599627370496.0 ? (double)(int64_t)d : d;
+    double hi = sc->is_signed ? (double)(UINT64_C(1) << (bits - 1))
+                : bits == 64  ? 18446744073709551616.0
+                              : (double)(UINT64_C(1) << bits);
+    double lo = sc->is_signed ? -hi : 0.0;
+    if (!(w >= lo && w < hi))
+      fail(p, "the value does not fit `%s`", sc->name);
+    u = w < 0 ? (uint64_t)(int64_t)w : (uint64_t)w;
   } else {
     u = v.u;
   }
-  int bits = sc->size * 8;
   if (bits < 64) {
     uint64_t mask = (UINT64_C(1) << bits) - 1;
     u &= mask;
@@ -1613,7 +1662,7 @@ static zval primary(zp *p) {
       p->i++;
       const zconst *x = &p->t->consts.v[c];
       if (x->kind == C_FLOAT)
-        return (zval){1, 0, 64, 0, x->d};
+        return (zval){1, 0, x->bits == 32 ? 32 : 64, 0, x->d};
       return (zval){0, x->is_unsigned, x->bits, x->u, 0};
     }
     fail(p, "`%.*s` is not a constant zuffi knows", (int)k->len, p->src + k->pos);
@@ -1724,6 +1773,8 @@ static zval cond_expr(zp *p) {
   zval b = cond_expr(p);
   p->noeval -= t;
   if (a.is_float || b.is_float) {
+    if (single_of(a, b))
+      return (zval){1, 0, 32, 0, (double)(t ? as_float(a) : as_float(b))};
     zval r = {1, 0, 64, 0, t ? as_double(a) : as_double(b)};
     return r;
   }
@@ -1735,7 +1786,12 @@ static zval cond_expr(zp *p) {
 
 static int64_t int_expr(zp *p, const char *what) {
   int line = cur(p)->line, col = cur(p)->col;
+  int saved = p->ldouble;
+  p->ldouble = 0;
   zval v = cond_expr(p);
+  if (p->ldouble)
+    fail_at(p, line, col, "%s: " LDOUBLE_REASON, what);
+  p->ldouble = saved;
   if (v.is_float)
     fail_at(p, line, col, "%s must be an integer constant", what);
   if (v.is_unsigned && v.u > (uint64_t)INT64_MAX)
@@ -3187,7 +3243,9 @@ static int same_type(const zc_table *t, int a, int b) {
   }
 }
 
-static void add_typedef(zp *p, uint32_t name, int line, int col, int ty, int aligned) {
+/* Returns whether the name is now a typedef of the type: 0 for a name zuffi
+   knows (size_t), which stays its own. */
+static int add_typedef(zp *p, uint32_t name, int line, int col, int ty, int aligned) {
   zc_table *t = p->t;
   const char *nm = STR(t, name);
   size_t len = strlen(nm);
@@ -3201,7 +3259,7 @@ static void add_typedef(zp *p, uint32_t name, int line, int col, int ty, int ali
     if (s < 0 || !scalars[s].is_int || scalars[s].size != scalars[b].size ||
         scalars[s].is_signed != scalars[b].is_signed || aligned)
       fail_at(p, line, col, "`%s` is a type zuffi knows, and this is not the same type", nm);
-    return;
+    return 0;
   }
   if (find_func_n(t, nm, len) >= 0 || find_enumerator_n(t, nm, len) >= 0)
     fail_at(p, line, col, "`%s` is already declared as something else", nm);
@@ -3210,10 +3268,11 @@ static void add_typedef(zp *p, uint32_t name, int line, int col, int ty, int ali
     int same = same_type(t, t->typedefs.v[old].type, ty) && t->typedefs.v[old].aligned == aligned;
     if (!same)
       fail_at(p, line, col, "`%s` is already a typedef for another type", nm);
-    return;
+    return 1;
   }
   PUSH(p, t->typedefs, ((ztypedef){name, ty, aligned}));
   PUSH(p, t->order, ((zorder){O_TYPEDEF, t->typedefs.n - 1, p->pack, 0}));
+  return 1;
 }
 
 static void add_func(zp *p, uint32_t name, int line, int col, int ty, uint32_t label,
@@ -3288,9 +3347,34 @@ static int wrap_suffix_attrs(zp *p, int ty, const zattrs *a) {
 /* An anonymous enum that only a variable, or nothing, refers to is still
    a list of constants: it keeps a place of its own in the table. */
 static void keep_anon_enum(zp *p, int base, int new_enums) {
-  const znode *k = &p->t->nodes.v[base];
-  if (k->kind == T_ENUM && k->ref >= new_enums && p->t->enums.v[k->ref].tag == NOSTR)
-    PUSH(p, p->t->order, ((zorder){O_ENUM, k->ref, 0, 0}));
+  zc_table *t = p->t;
+  const znode *k = &t->nodes.v[base];
+  if (k->kind != T_ENUM || k->ref < new_enums || t->enums.v[k->ref].tag != NOSTR)
+    return;
+  int ei = k->ref;
+  /* the same list kept already is this one declared again, as a header
+     read twice declares it */
+  char *y = enum_text(t, ei);
+  if (!y)
+    oom(p);
+  for (int o = 0; o < t->order.n; o++) {
+    const zorder *z = &t->order.v[o];
+    if (z->dead || z->kind != O_ENUM || t->enums.v[z->idx].tag != NOSTR)
+      continue;
+    char *x = enum_text(t, z->idx);
+    if (!x) {
+      free(y);
+      oom(p);
+    }
+    int same = strcmp(x, y) == 0;
+    free(x);
+    if (same) {
+      free(y);
+      return;
+    }
+  }
+  free(y);
+  PUSH(p, t->order, ((zorder){O_ENUM, ei, 0, 0}));
 }
 
 static void declaration(zp *p) {
@@ -3317,9 +3401,9 @@ static void declaration(zp *p) {
     if (s.is_typedef) {
       if (a.aligned > INT_MAX)
         fail_at(p, line, col, "an alignment is too large");
-      int before = p->t->order.n;
-      add_typedef(p, name, line, col, ty, (int)a.aligned);
-      used |= p->t->order.n > before;
+      /* a typedef declared again, the same type, uses its anonymous enum
+         as the first one did: nothing new to keep */
+      used |= add_typedef(p, name, line, col, ty, (int)a.aligned);
     } else if (is_func) {
       used = 1;
       if (at(p, '{')) {
@@ -3397,7 +3481,21 @@ static void define_directive(zp *p) {
   if (starts_string(p)) {
     string_constant(p, name, line, col);
   } else {
+    p->ldouble = 0;
     zval v = cond_expr(p);
+    if (p->ldouble) {
+      /* C11 6.3.1.8 makes it long double, or computes it from one: not
+         bound on any platform, and listed as skipped (#44) */
+      if (cur(p)->kind != K_EOD) {
+        char d[64];
+        describe(p, cur(p), d, sizeof d);
+        fail(p, "`#define %s` is not a constant: unexpected %s", STR(p->t, name), d);
+      }
+      p->i++;
+      if (p->skips)
+        sb_printf(p->skips, "%s\t%s\n", STR(p->t, name), LDOUBLE_REASON);
+      return;
+    }
     zconst c = {name, NOSTR, v.is_float ? C_FLOAT : C_INT, v.is_unsigned, v.bits, 1, 0,
                 v.u, v.d, 0};
     PUSH(p, p->t->consts, c);
@@ -3512,7 +3610,13 @@ static void swap_tables(zc_table *a, zc_table *b) {
 }
 
 int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
+  return zc_parse_skips(t, text, len, err, NULL);
+}
+
+int zc_parse_skips(zc_table *t, const char *text, size_t len, zc_error *err, char **skipped) {
   memset(err, 0, sizeof *err);
+  if (skipped)
+    *skipped = NULL;
   zc_table *c = zc_clone(t);
   if (!c) {
     snprintf(err->msg, sizeof err->msg, "out of memory");
@@ -3525,15 +3629,18 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
     snprintf(err->msg, sizeof err->msg, "out of memory");
     return 1;
   }
+  sbuf sk = {0};
   p->t = c;
   p->src = text;
   p->len = len;
   p->err = err;
+  p->skips = &sk;
   if (setjmp(p->jb)) {
     free(p->tok);
     free(p->sfx);
     free(p->lit.s);
     free(p);
+    free(sk.s);
     zc_free(c);
     return 1;
   }
@@ -3544,6 +3651,17 @@ int zc_parse(zc_table *t, const char *text, size_t len, zc_error *err) {
   free(p->sfx);
   free(p->lit.s);
   free(p);
+  char *out = sk.oom ? NULL : sk.s ? sk.s : calloc(1, 1);
+  if (!out) {
+    free(sk.s);
+    zc_free(c);
+    snprintf(err->msg, sizeof err->msg, "out of memory");
+    return 1;
+  }
+  if (skipped)
+    *skipped = out;
+  else
+    free(out);
   swap_tables(t, c);
   zc_free(c);
   return 0;
@@ -3641,6 +3759,7 @@ int zc_parse_constants(zc_table *t, const char *text, size_t len, zc_error *err,
   clear_dirty(c);
   p->t = c;
   p->err = e;
+  p->skips = sk;
   int status = 0;
   for (size_t at = 0; at < len && status != 2;) {
     size_t end = at;
@@ -4193,7 +4312,12 @@ static void print_const(const zc_table *t, sbuf *b, const zconst *c) {
   if (c->kind == C_STRING) {
     print_string(b, STR(t, c->str), c->slen);
   } else if (c->kind == C_FLOAT) {
+    /* a float constant reads back as a float */
+    if (c->bits == 32)
+      sb_puts(b, "((float)");
     print_double(b, c->d);
+    if (c->bits == 32)
+      sb_puts(b, ")");
   } else if (c->is_unsigned) {
     sb_printf(b, "%" PRIu64 "%s", c->u, c->bits == 64 ? "ULL" : "U");
   } else {

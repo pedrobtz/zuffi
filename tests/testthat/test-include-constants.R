@@ -36,6 +36,13 @@ test_that("no constant the compiler can evaluate is skipped", {
     cons <- ffi_constants(lib)
     skipped <- cons[is.na(cons$kind), ]
     expect_true(all(nzchar(skipped$reason)))
+    # a long double one is skipped by decision (#44), and is long double
+    # to the compiler too
+    ld <- skipped$reason == "`long double` is not supported in v0.1.0"
+    for (n in skipped$name[ld]) {
+      expect_true(cc_run(c(include_prelude(h$header), sprintf("_Static_assert(_Generic((%s), long double: 1, default: 0), \"long double\");", n)), h$include, run = FALSE), info = n)
+    }
+    skipped <- skipped[!ld, ]
     # Oracle: the compiler, which accepts a macro as the initializer of a
     # static double only if it is an arithmetic constant expression
     accepted <- vapply(skipped$name, function(n) {

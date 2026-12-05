@@ -212,6 +212,56 @@ test_that("bool, double and string arguments refuse NA and the wrong type", {
   expect_refused(lib, lib$fx_hash(bad), "encoding")
 })
 
+test_that("a string in the session's encoding reaches C as R's iconv() makes it UTF-8", {
+  # #41. A string marked neither UTF-8 nor Latin-1 is the session's own
+  # text, converted with Riconv from it. Oracle: R's iconv() from the
+  # session's encoding, its bytes hashed by the fixture's own function
+  # called directly; where iconv() refuses the bytes, zuffi refuses them
+  # too and the fixture is not called. In a UTF-8 session (the suite's
+  # usual one) the first converts and the second does not; under LC_ALL=C
+  # neither does.
+  lib <- fixture_lib()
+  fx_declare(lib, "fx_hash", "uint32_t", c(s = "const char *"))
+  for (b in list(as.raw(c(0x63, 0x61, 0x66, 0xc3, 0xa9)), as.raw(c(0x61, 0xe9, 0x62)))) {
+    s <- rawToChar(b)
+    expect_identical(Encoding(s), "unknown")
+    u <- iconv(s, from = "", to = "UTF-8", toRaw = TRUE)[[1]]
+    if (is.null(u)) {
+      expect_refused(lib, lib$fx_hash(s), "encoding")
+    } else {
+      expect_identical(format(lib$fx_hash(s), scientific = FALSE), .Call(zuffi_test_hash, u))
+    }
+  }
+})
+
+test_that("in a Latin-1 session a native string is converted, and one that does not convert is refused", {
+  # #41, in child R processes whose locale is not UTF-8. Oracle as above:
+  # iconv() from the session's encoding, hashed by the fixture. Latin-1
+  # converts every byte (63 61 66 e9 is "caf" and e-acute); EUC-JP has bytes that
+  # start a character and none that ends it ("a\xa4"), which iconv()
+  # refuses. Skipped where the locale is not installed, except where
+  # ZUFFI_REQUIRE_LATIN1=1 (tools/ci/platform.sh on Linux).
+  skip_on_cran()
+  lib <- installed_lib()
+  skip_if(is.null(lib), "no installed copy of zuffi")
+  latin1 <- hash_in_locale(lib, c("en_US.ISO8859-1", "en_US.ISO-8859-1", "en_US.iso88591", "en_US", "C.ISO-8859-1"),
+    "ISO-8859-1", list(as.raw(c(0x63, 0x61, 0x66, 0xe9)), as.raw(0xff)))
+  if (is.null(latin1)) {
+    if (identical(Sys.getenv("ZUFFI_REQUIRE_LATIN1"), "1")) stop("a Latin-1 locale is required here (ZUFFI_REQUIRE_LATIN1=1)")
+    skip("no Latin-1 locale")
+  }
+  expect_identical(latin1$want[[1]], .Call(zuffi_test_hash, charToRaw("caf\u00e9")))
+  expect_identical(latin1$got, latin1$want)
+  expect_identical(latin1$called, c(TRUE, TRUE))
+  # a locale whose encoding has bytes iconv() refuses, where there is one
+  euc <- hash_in_locale(lib, c("ja_JP.eucJP", "ja_JP.EUC-JP", "ja_JP.eucjp"), "EUC-JP", list(as.raw(c(0x61, 0xa4))))
+  if (!is.null(euc)) {
+    expect_identical(euc$want, "")
+    expect_identical(euc$got, "zuffi_encoding_error")
+    expect_false(euc$called)
+  }
+})
+
 test_that("results that are not valid UTF-8 are refused", {
   skip_if_no_target()
   lib <- fixture_lib()

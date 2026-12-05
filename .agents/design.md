@@ -355,6 +355,19 @@ Decided 2026-12-03 (Stage 4, #6), all (C):
   an active binding that raises a `range` or `encoding` error when
   read. Enumerator values beyond the range of `long long` are a
   declaration error.
+  *Decided 2026-12-05 (#44): a `#define` with a `long double` operand
+  (a literal with an `L` suffix, or a cast to `long double`, whose
+  result C11 6.3.1.8 makes `long double` or computes from one) is not
+  bound on any platform. `ffi_constants()` lists it as skipped
+  (`kind` `NA`) with the reason "`long double` is not supported in
+  v0.1.0", from `ffi_cdef()` as from `ffi_include()`. It is never
+  rounded, refused only when inexact, or computed in `long double`.
+  Reason: D5 keeps float rounding and `NA_real_` as its only
+  exceptions, and a header gives the same constants on every platform,
+  arm64 macOS (where `long double` is `double`) included. An array
+  length, enumerator or other integer constant with such an operand is
+  a declaration error with the same reason. Matches `long double` out
+  of v0.1.0 by value (§4.1, §6).*
 - **Pointers to functions and arrays** are `void *` until Stage 7 makes
   callables of them; a function type itself has no size. *Stage 7
   (§4.5): they stay `void *`; `ffi_cast()` to a pointer-to-function

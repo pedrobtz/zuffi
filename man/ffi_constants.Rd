@@ -26,8 +26,10 @@ the handle declares is the function, and not listed.
 Lists the constants of a library handle: each enumerator and \verb{#define}
 constant that \code{\link[=ffi_cdef]{ffi_cdef()}} or \code{\link[=ffi_include]{ffi_include()}} bound into it, and each
 macro that \code{\link[=ffi_include]{ffi_include()}} expanded and could not bind as a constant,
-with why. It is the counterpart of \code{\link[=ffi_functions]{ffi_functions()}}; a bound
-constant's value is \code{lib$NAME}.
+with why. A \verb{#define} with a \verb{long double} operand is never bound, on
+any platform, and is listed as skipped by either function. It is the
+counterpart of \code{\link[=ffi_functions]{ffi_functions()}}; a bound constant's value is
+\code{lib$NAME}.
 }
 \examples{
 lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")

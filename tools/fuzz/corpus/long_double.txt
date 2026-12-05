@@ -1,0 +1,4 @@
+//C
+#define LC_SUM (0.1L + 0.2L)
+#define LC_CAST ((long double)2)
+#define LC_OK 2.5

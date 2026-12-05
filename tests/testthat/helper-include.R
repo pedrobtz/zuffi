@@ -237,6 +237,24 @@ expect_constant <- function(lib, name, kind, value, header, exact = NA) {
   }
 }
 
+# `defs` (a named character vector of expressions) as #defines given to
+# ffi_cdef() on a fresh handle, each constant against the value this leg's
+# compiler prints for the same #define (compiler_constants()). Returns the
+# compiler's table.
+expect_defines_match <- function(defs, env = parent.frame()) {
+  lib <- fixture_lib(env = env)
+  lines <- sprintf("#define %s %s", names(defs), unname(defs))
+  ffi_cdef(lib, lines)
+  cc <- compiler_constants(names(defs), lines, character())
+  expect_identical(cc$name, names(defs))
+  cons <- ffi_constants(lib)
+  expect_identical(cons$kind[match(cc$name, cons$name)], constant_kind(cc$kind))
+  for (k in seq_len(nrow(cc))) {
+    expect_constant(lib, cc$name[[k]], cc$kind[[k]], cc$value[[k]], defs[[k]], cc$exact[[k]])
+  }
+  invisible(cc)
+}
+
 # A header written for one test, in its own directory: list(header,
 # include), as ffi_include() takes them.
 local_header <- function(lines, name = "local.h", env = parent.frame()) {

@@ -1,0 +1,13 @@
+typedef enum { RA, RB = 5 } r_t;
+typedef enum { RA, RB = 5 } r_t;
+enum { RC, RD };
+enum { RC, RD };
+enum r2 { R2A };
+typedef enum r2 r2_t;
+typedef enum r2 r2_t;
+typedef int rv __attribute__((vector_size(16)));
+typedef int rv __attribute__((vector_size(16)));
+typedef int rm __attribute__((mode(DI)));
+typedef int rm __attribute__((mode(DI)));
+int vparam(int a __attribute__((vector_size(16))), int b);
+int mparam(int a, int b __attribute__((mode(DI))));

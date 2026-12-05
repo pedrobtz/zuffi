@@ -74,6 +74,8 @@ ffi_cdef <- function(lib, text, errno = FALSE, annotate = list()) {
     cdef_abort(res)
   }
   cdef_bind(lib, res$changes, res$table, errno, annotate)
+  # a #define with a `long double` operand is listed, not bound (#44)
+  record_skipped(lib, skipped_frame(res$skipped))
   invisible(lib)
 }
 

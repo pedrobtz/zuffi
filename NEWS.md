@@ -34,6 +34,8 @@
   where it is used, with the reason; `ffi_functions()` lists every
   function and whether it can be called. An error gives its line and
   column and leaves the handle as it was.
+* A `#define` with a `long double` operand is not bound, on any platform;
+  `ffi_constants()` lists it as skipped with the reason (#44).
 * Enum results and members are integers of class `zuffi_enum`, printed
   by name; enum arguments take an integer or an enumerator's name.
 * `zuffi_info()` reports the package and libffi versions, libffi's

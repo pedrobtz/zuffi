@@ -112,6 +112,13 @@ export ZUFFI_UNIFFI_BINDGEN=$(native "$bindgen")
 # every Ubuntu runner has libzstd.so.1 (apt needs it), so there the test
 # fails rather than skips without it.
 [ "$os" = ubuntu ] && export ZUFFI_REQUIRE_LIBZSTD=1
+# A Latin-1 locale for test-exact.R's strings in a session that is not
+# UTF-8 (#41): glibc's en_US is ISO-8859-1, generated here, and then
+# required.
+if [ "$os" = ubuntu ]; then
+  sudo locale-gen en_US >/dev/null
+  export ZUFFI_REQUIRE_LATIN1=1
+fi
 echo "::endgroup::"
 
 echo "::group::Tests on the installed package"

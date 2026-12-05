@@ -7,8 +7,9 @@ or
 [`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
 bound into it, and each macro that
 [`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
-expanded and could not bind as a constant, with why. It is the
-counterpart of
+expanded and could not bind as a constant, with why. A `#define` with a
+`long double` operand is never bound, on any platform, and is listed as
+skipped by either function. It is the counterpart of
 [`ffi_functions()`](https://pedrobtz.github.io/zuffi/reference/ffi_functions.md);
 a bound constant's value is `lib$NAME`.
 

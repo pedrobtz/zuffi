@@ -2,6 +2,7 @@
 # printed by name; an argument is an integer or one of the names.
 
 test_that("enum results are exact integers, printed by name", {
+  skip_if_no_target()
   lib <- typed_fixture()
   ffi_cdef(lib, "enum fx_color fx_color_next(enum fx_color c);")
   x <- lib$fx_color_next(lib$FX_RED)
@@ -17,6 +18,7 @@ test_that("enum results are exact integers, printed by name", {
 })
 
 test_that("flag values print every name that makes them up", {
+  skip_if_no_target()
   lib <- typed_fixture()
   ffi_cdef(lib, "enum fx_flags fx_flags_or(enum fx_flags a, enum fx_flags b);")
   expect_identical(format(lib$fx_flags_or("FX_F_A", "FX_F_C")), "FX_F_A | FX_F_C")
@@ -37,6 +39,7 @@ test_that("enumerators that share a value all print", {
 })
 
 test_that("an enum's underlying type is the compiler's", {
+  skip_if_no_target()
   lib <- typed_fixture()
   ffi_cdef(lib, "enum fx_small fx_small_twice(enum fx_small s);")
   # Oracle: sizeof from the layout table (test-cdef-layout.R) and the call:

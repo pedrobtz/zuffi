@@ -3,6 +3,7 @@
 # the fixture reading or writing the same memory in C.
 
 test_that("ffi_new() lays out a struct the way C reads it", {
+  skip_if_no_target()
   lib <- typed_fixture()
   fx_declare(lib, "fx_pt_sum_ptr", "int", c(p = "const fx_pt *"))
   p <- ffi_new(lib, "fx_pt", x = 12L, y = 34L)
@@ -22,6 +23,7 @@ test_that("ffi_new() lays out a struct the way C reads it", {
 })
 
 test_that("C writes through a pointer and R reads what it wrote", {
+  skip_if_no_target()
   lib <- typed_fixture()
   fx_declare(lib, "fx_pt_move", "void", c(p = "fx_pt *", dx = "int", dy = "int"))
   p <- ffi_new(lib, "fx_pt", x = 1L, y = 2L)
@@ -54,6 +56,7 @@ test_that("members convert exactly, and a refused write changes nothing", {
 })
 
 test_that("nested structs, arrays and unions read and write in place", {
+  skip_if_no_target()
   lib <- typed_fixture()
   fx_declare(lib, "fx_pt_array_sum", "int", c(a = "const fx_pt_array *"))
   n <- ffi_new(lib, "fx_nested", c = 1L, p = list(d = 0.5, s = 7L), a = c(4L, 5L, 6L))
@@ -108,6 +111,7 @@ test_that("pointer and string members", {
 })
 
 test_that("structs cross by value both ways", {
+  skip_if_no_target()
   lib <- typed_fixture()
   fx_declare(lib, "fx_pt_sum", "int", c(p = "fx_pt"))
   fx_declare(lib, "fx_pt_make", "fx_pt", c(x = "int", y = "int"))
@@ -160,6 +164,7 @@ test_that("ffi_cast() keeps the address and the known size", {
 })
 
 test_that("elements read and write from 1, within the known size", {
+  skip_if_no_target()
   lib <- typed_fixture()
   p <- ffi_new(lib, "double[5]", c(1, 2, 3))
   expect_identical(p[], c(1, 2, 3, 0, 0))
@@ -186,6 +191,7 @@ test_that("elements read and write from 1, within the known size", {
 })
 
 test_that("pointer results become typed borrowed pointers, NULL when null", {
+  skip_if_no_target()
   lib <- typed_fixture()
   fx_declare(lib, "fx_obj_new", "fx_obj *", c(v = "int"))
   fx_declare(lib, "fx_obj_value", "int", c(o = "const fx_obj *"))
@@ -202,6 +208,7 @@ test_that("pointer results become typed borrowed pointers, NULL when null", {
 })
 
 test_that("const char * takes a char pointer or NULL as well as a string", {
+  skip_if_no_target()
   lib <- typed_fixture()
   fx_declare(lib, "fx_addr", "uintptr_t", c(p = "const char *"))
   expect_identical(lib$fx_addr(NULL), 0)

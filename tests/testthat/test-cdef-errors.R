@@ -36,6 +36,7 @@ test_that("a keyword is never the name a declarator declares", {
 })
 
 test_that("an error part way leaves the handle as it was", {
+  skip_if_no_target()
   lib <- typed_fixture()
   ffi_cdef(lib, "int fx_sum3(int a, int b, int c);\n#define K 1")
   f <- lib$fx_sum3

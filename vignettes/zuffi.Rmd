@@ -13,6 +13,9 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 # ffi_include() runs the C preprocessor R was built with; where there is
 # none, its chunk is shown but not run.
 has_cc <- "cc" %in% names(zuffi::zuffi_info()$preprocessors)
+# Where libffi has no target (Windows on ARM, WebAssembly), zuffi refuses
+# every call: the chunks that call C are shown but not run.
+has_target <- !is.na(zuffi::zuffi_info()$target)
 ```
 
 ```{r setup}
@@ -40,7 +43,7 @@ Declarations are C text, the same text a header holds, so you can paste
 them. Each function `ffi_cdef()` declares becomes an R function in the
 handle, and `ffi_functions()` lists them.
 
-```{r}
+```{r, eval = has_target}
 ffi_cdef(lib, "double cos(double); double ldexp(double x, int exp);")
 lib$cos(0)
 lib$ldexp(1.5, 4L)
@@ -53,7 +56,7 @@ A value the C type cannot hold exactly is refused before the call, never
 rounded or wrapped. The most common surprise is that R's numbers are
 doubles: `4` is not an `int`, `4L` is.
 
-```{r, error = TRUE}
+```{r, error = TRUE, eval = has_target}
 lib$ldexp(1.5, 4)
 lib$ldexp(1.5, NA_integer_)
 ```
@@ -89,7 +92,7 @@ function into one, given its C type. The C library's `qsort()` takes a
 comparator of two `const void *`, which the R function reads by casting
 them to `double *`.
 
-```{r}
+```{r, eval = has_target}
 ffi_cdef(lib, "void qsort(void *base, size_t n, size_t size,
                           int (*cmp)(const void *, const void *));")
 cmp <- ffi_callback(function(a, b) {
@@ -113,7 +116,7 @@ the C preprocessor R was built with, and declares every function, type
 and constant it finds. Here a small header of our own stands in for a
 library's.
 
-```{r, eval = has_cc}
+```{r, eval = has_cc && has_target}
 h <- tempfile(fileext = ".h")
 writeLines(c(
   "#define ANSWER (6 * 7)",

@@ -92,6 +92,7 @@ test_that("a value C cannot hold is refused before the library is called", {
 })
 
 test_that("64-bit integers cross as zuint types where the handle asks for them", {
+  skip_if_no_target()
   skip_if_not_installed("zuint")
   lib <- ffi_dlopen(fixture_path(), int64 = "zuint")
   withr::defer(close_quietly(lib))

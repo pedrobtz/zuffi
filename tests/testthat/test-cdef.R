@@ -2,6 +2,7 @@
 # built it from, the round trip of design §8, and how declarations bind.
 
 test_that("the whole fixture is declared from its own header text", {
+  skip_if_no_target()
   lib <- typed_fixture()
   ffi_cdef(lib, fixture_header("zuffi_fixture_cdef.h"))
   fns <- ffi_functions(lib)
@@ -68,6 +69,7 @@ test_that("a header read twice declares the same things", {
 })
 
 test_that("a function or constant declared again replaces the earlier one", {
+  skip_if_no_target()
   lib <- fixture_lib()
   ffi_cdef(lib, "int fx_sum3(int a, int b, int c);\n#define K 1")
   expect_identical(lib$fx_sum3(1L, 2L, 3L), 6L)
@@ -133,6 +135,7 @@ test_that("constants bind as R holds them exactly", {
 })
 
 test_that("a function declared with () takes no arguments, as (void)", {
+  skip_if_no_target()
   lib <- fixture_lib()
   ffi_cdef(lib, "int fx_call_count();")
   expect_identical(formals(lib$fx_call_count), NULL)
@@ -140,6 +143,7 @@ test_that("a function declared with () takes no arguments, as (void)", {
 })
 
 test_that("an __asm__ label binds the declaration to that symbol", {
+  skip_if_no_target()
   lib <- fixture_lib()
   # the label is the symbol as the object file has it: Apple's tools put
   # an underscore before C names
@@ -150,6 +154,7 @@ test_that("an __asm__ label binds the declaration to that symbol", {
 })
 
 test_that("errno and annotations reach the functions they name", {
+  skip_if_no_target()
   lib <- fixture_lib()
   ffi_cdef(lib, "int fx_set_errno(int value);", errno = TRUE)
   lib$fx_set_errno(7L)
@@ -257,6 +262,7 @@ test_that("an enum with a fixed underlying type has that type's size and range",
 })
 
 test_that("typeof of a type is that type, and of an expression incomplete", {
+  skip_if_no_target()
   # gcc 15's <stddef.h> has `typedef __typeof__(nullptr) nullptr_t;`,
   # which every header that includes it reaches (found on the Linux legs)
   lib <- fixture_lib()

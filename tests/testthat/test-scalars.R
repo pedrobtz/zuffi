@@ -20,6 +20,7 @@ test_that("zuffi's type table matches the leg's compiler", {
 })
 
 test_that("every integer type crosses both ways as the compiler passes it", {
+  skip_if_no_target()
   withr::local_seed(20261202)
   lib <- fixture_lib()
   for (k in seq_len(nrow(types <- fixture_int_types()))) {
@@ -44,6 +45,7 @@ test_that("every integer type crosses both ways as the compiler passes it", {
 })
 
 test_that("64-bit and long types cross whole as zuint values", {
+  skip_if_no_target()
   skip_if_not_installed("zuint")
   withr::local_seed(20261203)
   lib <- fixture_lib(int64 = "zuint")
@@ -76,6 +78,7 @@ test_that("64-bit and long types cross whole as zuint values", {
 })
 
 test_that("float and double cross both ways as the compiler passes them", {
+  skip_if_no_target()
   withr::local_seed(20261204)
   lib <- fixture_lib()
   fx_declare(lib, "fx_double_mix", "double", c(a = "double", b = "double"))
@@ -98,6 +101,7 @@ test_that("float and double cross both ways as the compiler passes them", {
 })
 
 test_that("bool crosses both ways as logical", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_bool_xor", "bool", c(a = "bool", b = "bool"))
   for (a in c(TRUE, FALSE)) {
@@ -114,6 +118,7 @@ test_that("bool crosses both ways as logical", {
 })
 
 test_that("const char * arguments reach C as their UTF-8 bytes", {
+  skip_if_no_target()
   # Oracle: the fixture's hash of the bytes the compiler's direct call
   # sees, given the UTF-8 bytes of the string as a raw vector.
   lib <- fixture_lib()
@@ -128,6 +133,7 @@ test_that("const char * arguments reach C as their UTF-8 bytes", {
 })
 
 test_that("const char * results arrive as UTF-8 strings, or NULL", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_string", "const char *", c(which = "int"))
   for (i in 0:2) {
@@ -146,6 +152,7 @@ test_that("const char * results arrive as UTF-8 strings, or NULL", {
 })
 
 test_that("__int128 crosses both ways as zuint, or is refused on Windows", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_int128_xor", "__int128", c("__int128", "__int128"))
   fx_declare(lib, "fx_uint128_xor", "unsigned __int128", c("unsigned __int128", "unsigned __int128"))
@@ -192,6 +199,7 @@ test_that("__int128 crosses both ways as zuint, or is refused on Windows", {
 })
 
 test_that("void results are invisible NULL and the call happens", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_remember", "void", c(x = "int"))
   fx_declare(lib, "fx_remembered", "int")
@@ -216,6 +224,7 @@ test_that("functions zuffi cannot call are declared and refused at the call (D12
 })
 
 test_that("the call path gives the same results in a hostile session", {
+  skip_if_no_target()
   # Conversions happen in C, so no R formatting option can reach them.
   lib <- fixture_lib()
   fx_declare(lib, "fx_int64_t_xor", "int64_t", c("int64_t", "int64_t"))

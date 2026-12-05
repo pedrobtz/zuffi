@@ -68,6 +68,7 @@ sh tools/ci/platform.sh <macos|windows|ubuntu>    # the per-OS checks
 tools/ci/libffi-tests.sh [--archive FILE]         # libffi's call and closure programs
 tools/verify-vendor [--canary]                    # vendor tree = release + patches
 ZUFFI_NO_LIBFFI=1 R CMD INSTALL .                 # build as on a CPU without a target
+tools/ci/check-no-libffi.sh [DIR]                 # R CMD check of that build
 tools/uniffi-bindgen.sh regenerate                # fixture bindings, pinned generator
 tools/uniffi-bindgen.sh install DIR               # the pinned uniffi-bindgen-r
 make -C tools/ctest check                         # the parser's C test, no R
@@ -230,7 +231,12 @@ types and declarations are plain C headers
 the tests give `ffi_cdef()` (`fixture_header()`, installed beside the
 fixture library). The helper is
 `fx_declare()`, not `declare()`: base R has a `declare()` primitive that
-masks a helper of that name. `helper-include.R`: `header_path()` (the fixture headers in
+masks a helper of that name. A test that needs a foreign call to
+succeed calls `skip_if_no_target()` (or a helper that does:
+`callback_lib()`, `fixture_calls()`/`expect_refused()`, `mock_lib()`,
+`load_bindings()`, `zstd_lib()`), so that `R CMD check` passes where
+libffi has no target; a test that passes without a call must not skip.
+`helper-include.R`: `header_path()` (the fixture headers in
 `tests/testthat/headers/`: zstd, sqlite and libuv releases, with
 `PROVENANCE` and licences, and zuffi's own small ones), `cc_run()` (a
 program built and run by the leg's compiler, the oracle),
@@ -278,8 +284,10 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
 - `platforms.yaml`: `platforms.yml` running `tools/ci/platform.sh` on
   Linux x86-64 and aarch64, macOS and Windows: install, symbols, the
   suite on the installed package, libffi's call and closure programs, the
-  parser's C test (`tools/ctest`, not on Windows), and on Linux a
-  `ZUFFI_NO_LIBFFI=1` build.
+  parser's C test (`tools/ctest`, not on Windows), and on Linux
+  `R CMD check` of a `ZUFFI_NO_LIBFFI=1` build
+  (`tools/ci/check-no-libffi.sh`, as r-universe's Windows on ARM and
+  WebAssembly builds are).
 - `vendor.yaml`: `vendor.yml` (`tools/verify-vendor`; a change under
   `src/vendor/` must update `PROVENANCE` or a patch).
   `vendor-upstream.yaml`: an issue when libffi releases (Saturday 09:43).

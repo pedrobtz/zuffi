@@ -58,6 +58,7 @@ The declarations are read whole or not at all: an error, which gives
 the line and column, leaves the handle as it was.
 }
 \examples{
+\dontshow{if (!is.na(zuffi::zuffi_info()$target)) withAutoprint(\{ # examplesIf}
 lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
 ffi_cdef(lib, "
   double cos(double x);
@@ -68,4 +69,5 @@ lib$cos(lib$TWO_PI)
 ffi_sizeof(lib, "cplx")
 ffi_functions(lib)
 ffi_close(lib)
+\dontshow{\}) # examplesIf}
 }

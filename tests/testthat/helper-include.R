@@ -148,6 +148,7 @@ expect_layouts_match <- function(lib, header, include, defines = character()) {
 # libzstd, opened, or a skip where it is not installed (a failure where
 # ZUFFI_REQUIRE_LIBZSTD=1, as tools/ci/platform.sh sets on Linux).
 zstd_lib <- function(env = parent.frame()) {
+  skip_if_no_target()
   cands <- c("zstd", "/opt/homebrew/lib/libzstd.dylib", "/usr/local/lib/libzstd.dylib")
   for (c in cands) {
     lib <- tryCatch(ffi_dlopen(c), zuffi_load_error = function(e) NULL)

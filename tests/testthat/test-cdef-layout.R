@@ -45,6 +45,7 @@ test_that("constant expressions with sizeof, _Alignof and casts are the compiler
 })
 
 test_that("members of anonymous structs and unions are reached by name", {
+  skip_if_no_target()
   lib <- typed_fixture()
   ffi_cdef(lib, "int fx_anon_sum(const struct fx_anon *a);")
   p <- ffi_new(lib, "struct fx_anon", tag = 1L, i = 2L, pair = list(a = 3L, b = 4L), s1 = 5L, s2 = 6L)
@@ -58,6 +59,7 @@ test_that("members of anonymous structs and unions are reached by name", {
 })
 
 test_that("a flexible array member adds no size and is not a field", {
+  skip_if_no_target()
   lib <- typed_fixture()
   ffi_cdef(lib, "double fx_flex_sum(const struct fx_flex *f);")
   expect_null(type_info(lib, "struct fx_flex")$fields$data)

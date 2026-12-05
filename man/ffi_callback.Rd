@@ -74,6 +74,7 @@ Where the system refuses the executable memory a callback needs,
 work; \code{\link[=zuffi_info]{zuffi_info()}}'s \code{closures} says whether callbacks can be made.
 }
 \examples{
+\dontshow{if (!is.na(zuffi::zuffi_info()$target)) withAutoprint(\{ # examplesIf}
 lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
 ffi_cdef(lib, "void qsort(void *base, size_t n, size_t size,
                           int (*cmp)(const void *, const void *));")
@@ -86,4 +87,5 @@ x <- ffi_new(lib, "double[4]", c(3, 1, 4, 2))
 lib$qsort(x, 4, 8, cmp)
 x[]
 ffi_close(lib)
+\dontshow{\}) # examplesIf}
 }

@@ -48,7 +48,7 @@
 #'   [ffi_out()] or [ffi_inout()], and `.return` with [ffi_owned()].
 #' @return `lib`, invisibly.
 #' @export
-#' @examples
+#' @examplesIf !is.na(zuffi::zuffi_info()$target)
 #' lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
 #' ffi_cdef(lib, "
 #'   double cos(double x);

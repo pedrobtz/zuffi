@@ -5,6 +5,7 @@
 # and the fixture's functions called directly.
 
 test_that("const double *, const int * and bytes arrive at the vector's own data", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_addr", "uintptr_t", c(p = "const double *"))
   x <- c(1.5, -2, 1e300, NA, NaN)
@@ -22,6 +23,7 @@ test_that("const double *, const int * and bytes arrive at the vector's own data
 })
 
 test_that("C reads the buffer's values", {
+  skip_if_no_target()
   withr::local_seed(20261206)
   lib <- fixture_lib()
   fx_declare(lib, "fx_sum_double", "double", c(x = "const double *", n = "size_t"))
@@ -54,6 +56,7 @@ test_that("NA in an integer or logical buffer is refused, at any position (Q6)",
 })
 
 test_that("vectors whose layout differs are converted into a copy, exactly", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_sum_int64", "int64_t", c(x = "const int64_t *", n = "size_t"),
     annotate = list(x = ffi_in(len = "n")))
@@ -73,6 +76,7 @@ test_that("vectors whose layout differs are converted into a copy, exactly", {
 })
 
 test_that("ffi_out() buffers come back filled, as the fixture fills them", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_fill_int", "void", c(out = "int *", n = "int"),
     annotate = list(out = ffi_out(len = "n")))
@@ -97,6 +101,7 @@ test_that("ffi_out() buffers come back filled, as the fixture fills them", {
 })
 
 test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by element", {
+  skip_if_no_target()
   # #41. Oracle: the bytes the fixture writes, called directly
   # (zuffi_test_fill), read by zuint itself (zu_from_storage(): the low
   # word in the real part, the high in the imaginary), and the first
@@ -137,6 +142,7 @@ test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by 
 })
 
 test_that("ffi_inout() given NULL passes a null pointer and gives NULL back", {
+  skip_if_no_target()
   # #41. Oracle: the address the fixture received (fx_addr()).
   lib <- fixture_lib()
   fx_declare(lib, "fx_addr", "uintptr_t", c(p = "double *"), annotate = list(p = ffi_inout()))
@@ -153,6 +159,7 @@ test_that("ffi_inout() given NULL passes a null pointer and gives NULL back", {
 })
 
 test_that("ffi_inout() converts a vector of another R type into the C buffer and back", {
+  skip_if_no_target()
   # #41. A vector whose R type is not the C element's is converted element
   # by element into a buffer zuffi allocates; C writes it, and it comes
   # back converted. Oracle: what the fixture writes, called directly
@@ -189,6 +196,7 @@ test_that("out lengths are whole, non-negative and given", {
 })
 
 test_that("ffi_inout() returns the buffer and leaves the vector alone", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_scale", "void", c(x = "double *", n = "size_t", k = "double"),
     annotate = list(x = ffi_inout(len = "n")))
@@ -207,6 +215,7 @@ test_that("ffi_inout() returns the buffer and leaves the vector alone", {
 })
 
 test_that("ffi_in() on a non-const pointer passes a copy C may scribble on", {
+  skip_if_no_target()
   lib <- fixture_lib()
   fx_declare(lib, "fx_scale", "void", c(x = "double *", n = "size_t", k = "double"),
     annotate = list(x = ffi_in(len = "n")))

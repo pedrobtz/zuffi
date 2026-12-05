@@ -17,6 +17,18 @@ fixture_path <- function() {
   normalizePath(hit[[1]], winslash = "/")
 }
 
+# Where libffi has no target (Windows on ARM, WebAssembly, a build with
+# ZUFFI_NO_LIBFFI=1), every call into foreign code raises a
+# zuffi_target_error (design §4.8), which test-no-target.R checks. A test
+# that needs a call to succeed skips there; the rest (the parser, layouts,
+# memory, opening libraries) still run. The helpers that call the fixture
+# skip on their own (callback_lib(), fixture_calls() and so
+# expect_refused(), mock_lib(), load_bindings(), zstd_lib()); other tests
+# that call one skip themselves.
+skip_if_no_target <- function() {
+  testthat::skip_if(is.na(zuffi_info()$target), "libffi has no target here: calls are refused")
+}
+
 # A fresh handle on the fixture, closed when the calling test ends.
 fixture_lib <- function(int64 = "double", env = parent.frame()) {
   lib <- ffi_dlopen(fixture_path(), int64 = int64)
@@ -69,6 +81,7 @@ fixture_header <- function(name) {
 # How many fixture functions have run, as the fixture counts them: a call
 # refused before it reached the library leaves this unchanged.
 fixture_calls <- function(lib) {
+  skip_if_no_target()
   if (!exists("fx_call_count", envir = lib, inherits = FALSE)) {
     fx_declare(lib, "fx_call_count", "int")
   }

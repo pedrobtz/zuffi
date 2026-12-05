@@ -57,6 +57,7 @@ test_that("an interrupt in a callback reaches its handler after the call returns
 })
 
 test_that("a real interrupt in a callback leaves R and the library sound", {
+  skip_if_no_target()
   skip_on_os("windows") # no SIGINT to send to oneself
   rlib <- installed_lib()
   skip_if(is.null(rlib), "zuffi is not installed: run under R CMD check")

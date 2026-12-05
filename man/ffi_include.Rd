@@ -69,6 +69,7 @@ buffers and of what length, and which results the caller owns (see
 \code{\link[=ffi_in]{ffi_in()}}).
 }
 \examples{
+\dontshow{if (!is.na(zuffi::zuffi_info()$target)) withAutoprint(\{ # examplesIf}
 if ("cc" \%in\% names(zuffi_info()$preprocessors)) {
   h <- tempfile(fileext = ".h")
   writeLines(c(
@@ -84,6 +85,7 @@ if ("cc" \%in\% names(zuffi_info()$preprocessors)) {
   ffi_sizeof(lib, "item")
   ffi_close(lib)
 }
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=zuffi_info]{zuffi_info()}} lists the preprocessors found.

@@ -95,5 +95,8 @@
 * A README for a first-time reader, and a Get started vignette that runs:
   declarations, refused conversions, structs, a `qsort()` callback and
   a header, with the Rust crate shown but not run.
+* zuffi passes `R CMD check` on platforms without a libffi target
+  (Windows on ARM, WebAssembly): the examples, vignette chunks and tests
+  that call C are skipped there, and the rest run.
 
 * Initial CRAN submission.

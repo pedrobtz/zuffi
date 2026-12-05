@@ -36,7 +36,15 @@ test_that("arithmetic on float operands is float arithmetic, as the compiler's",
     ZF_INF = "(3e38f * 10)"
   ))
   # a float constant keeps its type in a later expression
-  expect_defines_match(c(ZG_TENTH = "0.1f", ZG_SUM = "(ZG_TENTH + 0.2f)", ZG_WIDE = "(ZG_TENTH + 0.2)"))
+  cc <- expect_defines_match(c(ZG_TENTH = "0.1f", ZG_SUM = "(ZG_TENTH + 0.2f)", ZG_WIDE = "(ZG_TENTH + 0.2)"))
+  # and in the declarations printed from the table (the round trip of
+  # design §8): read back, it still adds as a float
+  lib <- fixture_lib()
+  ffi_cdef(lib, "#define ZG_TENTH 0.1f")
+  again <- fixture_lib()
+  ffi_cdef(again, cdef_print(lib))
+  ffi_cdef(again, "#define ZG_SUM (ZG_TENTH + 0.2f)")
+  expect_constant(again, "ZG_SUM", "f", cc$value[cc$name == "ZG_SUM"], "printed")
 })
 
 test_that("casts of a floating value are the compiler's where C defines them", {

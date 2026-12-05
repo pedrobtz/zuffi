@@ -10,6 +10,20 @@
 #
 # Both start the same way, so the baseline's count of allocations is the
 # floor the sweep starts from.
+#
+# On R 4.6 and older a regular expression that runs out of memory while
+# matching only warns, and gives a wrong result; zuffi raises that warning
+# as an error wherever it reads text (#49). One that reaches the workload
+# is a place zuffi missed, so the run ends there, with a message
+# expect-pattern does not match. A handler's error is signalled past every
+# handler set up after it, so no tryCatch() inside the workload (as
+# requireNamespace() has) can catch it and let the run exit 0.
+globalCallingHandlers(warning = function(w) {
+  msg <- conditionMessage(w)
+  if (startsWith(msg, "Out-of-memory error in regexp") || startsWith(msg, "PCRE error")) {
+    stop("UNGUARDED regex warning reached the workload: ", msg, call. = FALSE)
+  }
+})
 suppressPackageStartupMessages(library(zuffi))
 dir <- system.file("fixture", package = "zuffi")
 so <- list.files(dir, pattern = "^zuffi_fixture[.](so|dylib|dll)$", full.names = TRUE)[[1]]

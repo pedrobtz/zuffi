@@ -52,6 +52,8 @@ size_t fx_sum_bytes(const uint8_t *x, size_t n);
 void fx_fill_int(int *out, int n);
 void fx_fill_double(double *out, int n);
 size_t fx_fill_bytes(void *out, size_t n);
+__extension__ void fx_fill_int128(__int128 *out, int n, int na_at);
+__extension__ void fx_fill_uint128(unsigned __int128 *out, int n, int na_at);
 void fx_scale(double *x, size_t n, double k);
 int fx_pt_sum(fx_pt p);
 fx_pt fx_pt_make(int x, int y);

@@ -194,6 +194,44 @@ FX_API size_t fx_fill_bytes(void *out, size_t n) {
   return n;
 }
 
+#if defined(__SIZEOF_INT128__)
+/* 128-bit values by index: the limits but one, -1, 2^64 and -2^64 (whose
+   low word is zero), then a pattern; element na_at (from 1; 0 for none)
+   is zuint's NA, the type's minimum or maximum. */
+FX_API void fx_fill_int128(fx_int128 *out, int n, int na_at) {
+  fx_calls++;
+  const fx_int128 max = (fx_int128)(~(fx_uint128)0 >> 1);
+  for (int i = 0; i < n; i++) {
+    fx_int128 v;
+    switch (i) {
+    case 0: v = max; break;
+    case 1: v = -max; break;
+    case 2: v = -1; break;
+    case 3: v = (fx_int128)1 << 64; break;
+    case 4: v = -((fx_int128)1 << 64); break;
+    default: v = (fx_int128)(i + 1) * (fx_int128)0x0123456789ABCDEFLL * ((fx_int128)1 << 50) - i;
+    }
+    out[i] = i + 1 == na_at ? -max - 1 : v;
+  }
+}
+
+FX_API void fx_fill_uint128(fx_uint128 *out, int n, int na_at) {
+  fx_calls++;
+  const fx_uint128 max = ~(fx_uint128)0;
+  for (int i = 0; i < n; i++) {
+    fx_uint128 v;
+    switch (i) {
+    case 0: v = max - 1; break;
+    case 1: v = (fx_uint128)1 << 127; break;
+    case 2: v = UINT64_MAX; break;
+    case 3: v = (fx_uint128)1 << 64; break;
+    default: v = ((fx_uint128)(i + 1) * 0xFEDCBA9876543210ULL << 60) | (fx_uint128)i;
+    }
+    out[i] = i + 1 == na_at ? max : v;
+  }
+}
+#endif
+
 FX_API void fx_scale(double *x, size_t n, double k) {
   fx_calls++;
   for (size_t i = 0; i < n; i++)

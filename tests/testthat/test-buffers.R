@@ -96,6 +96,87 @@ test_that("ffi_out() buffers come back filled, as the fixture fills them", {
   expect_identical(lib$fx_fill_int(n = 3L)$out, as.integer(.Call(zuffi_test_fill, "int", 3L)))
 })
 
+test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by element", {
+  # #41. Oracle: the bytes the fixture writes, called directly
+  # (zuffi_test_fill), read by zuint itself (zu_from_storage(): the low
+  # word in the real part, the high in the imaginary), and the first
+  # elements' values as C's limits give them in decimal.
+  skip_if_not_installed("zuint")
+  lib <- fixture_lib()
+  fx_declare(lib, "fx_fill_int128", "void", c(out = "__int128 *", n = "int", na_at = "int"),
+    annotate = list(out = ffi_out(len = "n")))
+  fx_declare(lib, "fx_fill_uint128", "void", c(out = "unsigned __int128 *", n = "int", na_at = "int"),
+    annotate = list(out = ffi_out(len = "n")))
+  from_bytes <- function(b, type) {
+    m <- matrix(b, nrow = 16)
+    word <- function(rows) apply(m[rows, , drop = FALSE], 2, function(x) readBin(x, "double", size = 8, endian = "little"))
+    zuint::zu_from_storage(complex(real = word(1:8), imaginary = word(9:16)), type)
+  }
+  n <- 9L
+  s <- lib$fx_fill_int128(n, 0L)$out
+  expect_s3_class(s, "zu_int128")
+  expect_identical(s, from_bytes(.Call(zuffi_test_fill, "int128", n), "int128"))
+  expect_identical(as.character(s[1:5]), c(
+    "170141183460469231731687303715884105727", "-170141183460469231731687303715884105727",
+    "-1", "18446744073709551616", "-18446744073709551616"
+  ))
+  u <- lib$fx_fill_uint128(n, 0L)$out
+  expect_s3_class(u, "zu_uint128")
+  expect_identical(u, from_bytes(.Call(zuffi_test_fill, "uint128", n), "uint128"))
+  expect_identical(as.character(u[1:4]), c(
+    "340282366920938463463374607431768211454", "170141183460469231731687303715884105728",
+    "18446744073709551615", "18446744073709551616"
+  ))
+  expect_length(lib$fx_fill_int128(0L, 0L)$out, 0L)
+  # the type's minimum (signed) or maximum (unsigned) is zuint's NA: no
+  # zuint value holds it, so it is refused, naming the element
+  for (at in c(1L, 2L, n)) {
+    expect_error(lib$fx_fill_int128(n, at), sprintf("element %d has no zuint form", at), class = "zuffi_range_error")
+    expect_error(lib$fx_fill_uint128(n, at), sprintf("element %d has no zuint form", at), class = "zuffi_range_error")
+  }
+})
+
+test_that("ffi_inout() given NULL passes a null pointer and gives NULL back", {
+  # #41. Oracle: the address the fixture received (fx_addr()).
+  lib <- fixture_lib()
+  fx_declare(lib, "fx_addr", "uintptr_t", c(p = "double *"), annotate = list(p = ffi_inout()))
+  r <- lib$fx_addr(NULL)
+  expect_identical(names(r), c("value", "p"))
+  expect_identical(r$value, 0)
+  expect_null(r$p)
+  # with a length taken from it: none, and still NULL
+  fx_declare(lib, "fx_scale", "void", c(x = "double *", n = "size_t", k = "double"),
+    annotate = list(x = ffi_inout(len = "n")))
+  r <- lib$fx_scale(NULL, k = 2)
+  expect_identical(names(r), c("value", "x"))
+  expect_null(r$x)
+})
+
+test_that("ffi_inout() converts a vector of another R type into the C buffer and back", {
+  # #41. A vector whose R type is not the C element's is converted element
+  # by element into a buffer zuffi allocates; C writes it, and it comes
+  # back converted. Oracle: what the fixture writes, called directly
+  # (zuffi_test_fill), and the vector given left alone.
+  lib <- fixture_lib()
+  # the fixture's ints read as the unsigned type of their size (C11
+  # 6.2.6.2: the same bits, modulo 2^32)
+  fx_declare(lib, "fx_fill_int", "void", c(out = "uint32_t *", n = "int"),
+    annotate = list(out = ffi_inout(len = "n")))
+  x <- c(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L)
+  r <- lib$fx_fill_int(x)
+  expect_identical(r$out, .Call(zuffi_test_fill, "int", 9L) %% 2^32)
+  expect_identical(x, 1:9)
+  # bytes from integers
+  fx_declare(lib, "fx_fill_bytes", "size_t", c(out = "uint8_t *", n = "size_t"),
+    annotate = list(out = ffi_inout(len = "n")))
+  r <- lib$fx_fill_bytes(rep(0L, 300))
+  expect_identical(r$value, 300)
+  expect_identical(r$out, .Call(zuffi_test_fill, "bytes", 300L))
+  # each element still converts exactly or is refused, before the call
+  expect_refused(lib, lib$fx_fill_int(c(1L, -1L)), "range")
+  expect_refused(lib, lib$fx_fill_bytes(c(1L, 256L)), "range")
+})
+
 test_that("out lengths are whole, non-negative and given", {
   lib <- fixture_lib()
   fx_declare(lib, "fx_fill_bytes", "size_t", c(out = "void *", n = "size_t"),

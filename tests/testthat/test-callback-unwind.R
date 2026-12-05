@@ -213,6 +213,52 @@ test_that("a callback failing outside any call warns and returns default", {
   lib$fx_cb_store(NULL)
 })
 
+test_that("a callback with nowhere to hold a jump returns default, and the call raises after it returns", {
+  # #41. A callback holds a continuation token for its depth, reserved by
+  # the foreign call around it; callbacks nested through free functions
+  # (ffi_free(), which reserves none) run out of tokens, and the one past
+  # the last does not run R. It returns its default, and the call around
+  # it raises once it has returned. Oracles: the fixture's frame counters
+  # (no jump crossed fx_cb_run()), and the value the fixture's
+  # fx_free_calling() received from the callback that could not run.
+  lib <- callback_lib()
+  ffi_cdef(lib, "void fx_free_calling(void *p);")
+  live <- lib$fx_live()
+  cap <- 256L
+  ps <- lapply(seq_len(cap + 1L), function(i) ffi_own(lib$fx_alloc(8), lib$fx_free_calling))
+  levels <- 0L
+  seen <- integer()
+  nested <- ffi_callback(function(x) {
+    levels <<- levels + 1L
+    k <- levels
+    if (k <= cap) {
+      ffi_free(ps[[k + 1L]])
+      # what the callback this one's free function called gave it
+      seen[[k]] <<- lib$fx_cb_last_value()
+    }
+    x + k
+  }, "int (*)(int)", lib = lib, default = -9L)
+  lib$fx_cb_store(nested)
+  starter <- ffi_callback(function(i) {
+    ffi_free(ps[[1L]])
+    i
+  }, "int (*)(int)")
+  before <- cb_frames(lib)
+  expect_error(lib$fx_cb_run(starter, 1L), "could not run R code here", class = "zuffi_callback_error")
+  expect_identical(cb_frames(lib) - before, c(entered = 1L, returned = 1L))
+  # nesting stopped where the tokens did, short of the cap, and the
+  # deepest callback that ran R got the default from the one that did not
+  expect_lt(levels, cap)
+  expect_identical(seen[[levels]], -9L)
+  expect_identical(seen[-levels], 7L + seq_len(levels - 1L) + 1L)
+  lib$fx_cb_store(NULL)
+  # the next call runs its callbacks
+  expect_identical(lib$fx_cb_run(ffi_callback(function(i) i * 2L, "int (*)(int)"), 3L), 12L)
+  rm(ps)
+  gc()
+  expect_identical(lib$fx_live(), live)
+})
+
 test_that("many failing calls in a row leave nothing behind", {
   lib <- callback_lib()
   cb <- ffi_callback(function(i) stop("again"), "int (*)(int)")

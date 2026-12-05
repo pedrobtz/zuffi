@@ -228,6 +228,22 @@ SEXP zuffi_test_fill(SEXP kind_, SEXP n_) {
     UNPROTECT(1);
     return out;
   }
+#if defined(__SIZEOF_INT128__)
+  /* fx_fill_int128() and fx_fill_uint128() with no NA: the bytes they
+     write, 16 per element */
+  if (strcmp(kind, "int128") == 0 || strcmp(kind, "uint128") == 0) {
+    SEXP out = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)n * 16));
+    fx_uint128 *b = (fx_uint128 *)R_alloc((size_t)(n ? n : 1), sizeof(fx_uint128));
+    if (kind[0] == 'i')
+      fx_fill_int128((fx_int128 *)b, n, 0);
+    else
+      fx_fill_uint128(b, n, 0);
+    if (n)
+      memcpy(RAW(out), b, (size_t)n * 16);
+    UNPROTECT(1);
+    return out;
+  }
+#endif
   SEXP out = PROTECT(Rf_allocVector(RAWSXP, n));
   unsigned char *b = (unsigned char *)R_alloc((size_t)(n ? n : 1), 1);
   fx_fill_bytes(b, (size_t)n);

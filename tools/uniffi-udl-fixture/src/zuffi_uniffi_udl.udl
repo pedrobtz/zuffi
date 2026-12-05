@@ -1,0 +1,48 @@
+// zuffi's UDL fixture (#29): the interface of src/lib.rs, written in
+// UniFFI's interface definition language. One of each kind of item a UDL
+// file declares: functions, a dictionary with a default, an enum, an enum
+// with data, an error, and an interface with two constructors.
+namespace zuffi_uniffi_udl {
+  i32 add(i32 a, i32 b);
+  string greet(string name, string? title);
+  u64 sum(sequence<u64> xs);
+  Point midpoint(Point a, Point b);
+  Shape make_shape(Kind kind, f64 size);
+  string describe(Shape shape);
+  [Throws=UdlError]
+  u32 checked_div(u32 a, u32 b);
+  record<string, i32> counts(sequence<string> words);
+};
+
+dictionary Point {
+  f64 x;
+  f64 y;
+  string? label = null;
+};
+
+enum Kind {
+  "Circle",
+  "Square",
+};
+
+[Enum]
+interface Shape {
+  Circle(f64 radius);
+  Square(f64 side);
+  Empty();
+};
+
+[Error]
+enum UdlError {
+  "DivideByZero",
+  "Overflow",
+};
+
+interface Tally {
+  constructor(string name);
+  [Name=starting_at]
+  constructor(string name, i64 start);
+  void add(i64 n);
+  i64 total();
+  string name();
+};

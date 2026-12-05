@@ -4,8 +4,9 @@
 #
 #   tools/uniffi-bindgen.sh install DIR   cargo install it into DIR (DIR/bin);
 #                                         prints the binary's path
-#   tools/uniffi-bindgen.sh regenerate    build the fixture crate and write
-#                                         its bindings again
+#   tools/uniffi-bindgen.sh regenerate    build the fixture crates (the
+#                                         proc-macro one and the UDL one)
+#                                         and write their bindings again
 #
 # Rust and cargo build the crate and its bindings, never load them: R needs
 # neither (design §7.4). Moving the pin is a deliberate step: regenerate, and
@@ -39,8 +40,15 @@ case "$cmd" in
       *) dylib=libzuffi_uniffi_fixture.so ;;
     esac
     cargo build --locked --release --manifest-path "$crate_dir/Cargo.toml"
-    bin=$(install "$crate_dir/target/bindgen-$rev")
+    bin=$(install "$PWD/$crate_dir/target/bindgen-$rev")
     "$bin" --out-dir tests/testthat/bindings "$crate_dir/target/release/$dylib"
+    # the UDL fixture crate (#29): the generator finds its .udl file through
+    # `cargo metadata`, so it runs in the crate's directory
+    udl_dir=tools/uniffi-udl-fixture
+    udl_dylib=${dylib/zuffi_uniffi_fixture/zuffi_uniffi_udl}
+    cargo build --locked --release --manifest-path "$udl_dir/Cargo.toml"
+    out=$PWD/tests/testthat/bindings
+    (cd "$udl_dir" && "$bin" --out-dir "$out" "target/release/$udl_dylib")
     ;;
   *)
     echo "usage: tools/uniffi-bindgen.sh install DIR | regenerate" >&2

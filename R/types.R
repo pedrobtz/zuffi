@@ -95,7 +95,27 @@ lib_types <- function(lib) {
 
 # Text to its parts: list(base, const, ptr, dims). `const` qualifies the
 # base; qualifiers of the pointers themselves change nothing zuffi does.
+# The parts depend on the text alone, so each text read is kept for the
+# session (#37: ffi_include() reads the same few types hundreds of
+# times); text that does not read is not kept, and raises each time.
 parse_type <- function(x) {
+  if (is_string(x) && nzchar(x)) {
+    hit <- parsed_types[[x]]
+    if (!is.null(hit)) {
+      return(hit)
+    }
+  }
+  p <- parse_type_text(x)
+  if (length(parsed_types) >= 4096L) {
+    rm(list = ls(parsed_types, all.names = TRUE), envir = parsed_types)
+  }
+  assign(x, p, envir = parsed_types)
+  p
+}
+
+parsed_types <- new.env(parent = emptyenv())
+
+parse_type_text <- function(x) {
   if (!is_string(x) || !nzchar(trimws(x))) {
     zuffi_abort("A C type must be one non-empty string.", "declare")
   }

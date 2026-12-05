@@ -47,7 +47,9 @@ maintainer's answer to Q3); Stage 7 (#9) added callbacks
 (`ffi_callback()`), with D13's unwind protocol and D6's thread rule, and
 callables from `ffi_cast()` to a function-pointer type; Stage 8 (#10)
 added `ffi_include()` on the system compiler (the `c2mir` route waits
-for a `zumir` release that offers it).
+for a `zumir` release that offers it); Stage 10 (#12) filled the
+assurance file: `alloc-failure` and `mutation`, the parser's C test
+(`tools/ctest`), a UDL-defined fixture crate.
 
 ## Versions and dependents
 
@@ -68,11 +70,16 @@ tools/verify-vendor [--canary]                    # vendor tree = release + patc
 ZUFFI_NO_LIBFFI=1 R CMD INSTALL .                 # build as on a CPU without a target
 tools/uniffi-bindgen.sh regenerate                # fixture bindings, pinned generator
 tools/uniffi-bindgen.sh install DIR               # the pinned uniffi-bindgen-r
+make -C tools/ctest check                         # the parser's C test, no R
+Rscript tools/alloc-exercise.R                    # alloc-failure.yaml's workload
 ```
 
-The UniFFI tests need the fixture crate and the generator: set
-`ZUFFI_UNIFFI_FIXTURE`, `ZUFFI_UNIFFI_FIXTURE_ALTERED` and
-`ZUFFI_UNIFFI_BINDGEN` as `tools/ci/platform.sh` does, or they skip.
+The UniFFI tests need the fixture crates and the generator: set
+`ZUFFI_UNIFFI_FIXTURE`, `ZUFFI_UNIFFI_FIXTURE_ALTERED`,
+`ZUFFI_UNIFFI_UDL` and `ZUFFI_UNIFFI_BINDGEN` as `tools/ci/platform.sh`
+does, or they skip. The generator finds a UDL crate's `.udl` file
+through `cargo metadata`, so for `tools/uniffi-udl-fixture` it runs in
+the crate's directory.
 Moving the generator's pin: change `rev` in `tools/uniffi-bindgen.sh`,
 run `regenerate`, and read the bindings' diff. Locally the Rust
 toolchain may be older than the crates need: `RUSTUP_TOOLCHAIN=1.88.0`.
@@ -230,9 +237,11 @@ program built and run by the leg's compiler, the oracle),
 `fixture_headers()` (the small one only under `heavy()`'s instrumented
 runs). `helper-uniffi.R`: `h()` (bytes from hex),
 `mock_lib()`, `mock_crate()`, `lowered()`/`lifted()` (a type through
-the mock), `fixture_crate()`, `load_bindings()` (through
+the mock), `fixture_crate()`, `udl_crate()` (the UDL fixture crate,
+`tools/uniffi-udl-fixture`), `load_bindings()` (through
 `uniffi_load()`), `mock_crate_dir()` (the mock copied as a crate `zmock`
-with its bindings beside it), `mock_handle()`. Define helpers in
+with its bindings beside it), `mock_handle()`, `lib_mapped()` (whether
+the system loader has a library loaded, asked without loading it). Define helpers in
 `helper-*.R`, never at a test file's top level: `tools/ci-run-tests.R`
 shuffles top-level expressions. The fixture crate's tests need
 `ZUFFI_UNIFFI_FIXTURE` and `ZUFFI_UNIFFI_FIXTURE_ALTERED` (paths to the
@@ -264,14 +273,21 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
   2026-12-03: step 20 took over an hour on this suite.
 - `platforms.yaml`: `platforms.yml` running `tools/ci/platform.sh` on
   Linux x86-64 and aarch64, macOS and Windows: install, symbols, the
-  suite on the installed package, libffi's call and closure programs, and on Linux
-  a `ZUFFI_NO_LIBFFI=1` build.
+  suite on the installed package, libffi's call and closure programs, the
+  parser's C test (`tools/ctest`, not on Windows), and on Linux a
+  `ZUFFI_NO_LIBFFI=1` build.
 - `vendor.yaml`: `vendor.yml` (`tools/verify-vendor`; a change under
   `src/vendor/` must update `PROVENANCE` or a patch).
   `vendor-upstream.yaml`: an issue when libffi releases (Saturday 09:43).
 - `assurance.yaml`: `assurance.yml`, `ungated-jobs: fail`.
 - `coverage.yaml`: `coverage.yml`, `native: true`, pinned to a commit.
 - `pkgdown.yaml` and `cran-release.yaml` (pinned to a commit).
+- `alloc-failure.yaml`: `alloc-failure.yml` over `tools/alloc-exercise.R`
+  (Saturday 09:48 and on dispatch), at least one run reaching the
+  parser's "out of memory".
+- `mutation.yaml`: `mutation.yml`, Mull over `src/zuffi_cdef.c` against
+  `tools/ctest/cdef_test` (Saturday 09:58 and on dispatch); reported,
+  never gated.
 
 - `fuzz.yaml`: `fuzz.yml` on the declaration parser
   (`tools/fuzz/harness.c`, seeds in `tools/fuzz/corpus`, dictionary
@@ -282,8 +298,8 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
   files and, with `-mutate N` (seed `ZUFFI_FUZZ_SEED`), mutates them.
 
 Weekly slot: Saturday 09:00 UTC (`R-CMD-check` :03, `native-checks` :13,
-`platforms` :23, `coverage` :33, `vendor-upstream` :43). Planned:
-`alloc-failure` and `mutation` (Stage 10).
+`platforms` :23, `coverage` :33, `vendor-upstream` :43, `alloc-failure`
+:48, `mutation` :58).
 
 ## Vendored native code
 

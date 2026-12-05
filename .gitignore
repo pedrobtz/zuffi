@@ -50,5 +50,10 @@ po/*~
 # Claude Code local settings
 .claude/settings.local.json
 
-# Cargo output of the UniFFI fixture crate
+# Cargo output of the UniFFI fixture crates
 tools/uniffi-fixture/target
+tools/uniffi-udl-fixture/target
+
+# The parser's C test (tools/ctest/Makefile)
+tools/ctest/*.o
+tools/ctest/cdef_test

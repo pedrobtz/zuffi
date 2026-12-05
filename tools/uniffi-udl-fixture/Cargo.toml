@@ -1,0 +1,22 @@
+# The UDL fixture crate (#29): a UniFFI 0.33 library whose interface is a
+# `.udl` file rather than proc-macros, so that a crate defined that way is
+# shown to load and call through uniffi_load() and the bindings
+# uniffi-bindgen-r writes for it. Built by cargo outside R CMD check
+# (tools/ci/platform.sh), never shipped. Cargo.lock is resolved for rustc
+# 1.88, as tools/uniffi-fixture's is:
+#   CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo +1.88.0 generate-lockfile
+[package]
+name = "zuffi_uniffi_udl"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+uniffi = "=0.33.0"
+
+[build-dependencies]
+uniffi = { version = "=0.33.0", features = ["build"] }

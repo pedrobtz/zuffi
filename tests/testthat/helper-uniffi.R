@@ -196,6 +196,12 @@ mock_crate_dir <- function(bindings = NULL, env = parent.frame()) {
   lib
 }
 
+# Whether the system loader has the library at `path` loaded, asked
+# without loading it (dlopen(RTLD_NOLOAD), GetModuleHandleExW()).
+lib_mapped <- function(path) {
+  .Call(zuffi_test_mapped, normalizePath(path, winslash = "/"))
+}
+
 # The mock's hand-written bindings (bindings/zmock.R), with lines added.
 zmock_bindings <- function(...) {
   c(readLines(testthat::test_path("bindings", "zmock.R")), ...)
@@ -219,6 +225,18 @@ fixture_crate_path <- function(var = "ZUFFI_UNIFFI_FIXTURE") {
   if (!file.exists(path)) stop("the UniFFI fixture crate is missing at ", path)
   path
 }
+
+# The UDL fixture crate (tools/uniffi-udl-fixture, #29) with its generated
+# bindings, loaded once per session.
+udl_crate <- local({
+  cache <- NULL
+  function() {
+    if (is.null(cache)) {
+      cache <<- load_bindings(fixture_crate_path("ZUFFI_UNIFFI_UDL"), "zuffi_uniffi_udl.R")
+    }
+    cache
+  }
+})
 
 # Bindings from tests/testthat/bindings/, loaded with uniffi_load().
 load_bindings <- function(path, file = "zuffi_uniffi_fixture.R", int64 = "double") {

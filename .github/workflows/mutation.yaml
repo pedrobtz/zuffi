@@ -1,0 +1,23 @@
+# Mutation testing of the declaration parser (src/zuffi_cdef.c) with Mull:
+# each mutant is run against the parser's C test (tools/ctest/cdef_test),
+# and the job lists the mutants no check killed. Reported, never gated; not
+# on pull requests (each mutant is a run of the test).
+on:
+  schedule:
+    - cron: "58 9 * * 6"
+  workflow_dispatch:
+
+name: mutation
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    uses: pedrobtz/r-actions/.github/workflows/mutation.yml@v1
+    with:
+      # Mull's own flags (-O0 -g) stand: no CFLAGS of the Makefile's
+      build: make -C tools/ctest cdef_test CC="$MULL_CC" CFLAGS=
+      tests: tools/ctest/cdef_test
+      # the parser only: the fixture and the fuzz harness are the oracle
+      include: .*/src/zuffi_cdef\.c

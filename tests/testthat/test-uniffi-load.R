@@ -68,6 +68,28 @@ test_that("bindings that fail to load raise their error, and leave no module", {
   expect_error(uniffi_load(lib, bindings = bad))
 })
 
+test_that("a failed uniffi_load() closes the library it opened (#30)", {
+  # Oracle: the system loader's own view of the copy, which nothing else
+  # in the process opened (lib_mapped(), a no-load open in C).
+  lib <- mock_crate_dir(zmock_bindings())
+  expect_false(lib_mapped(lib))
+  # the control: the oracle sees a load, and a close
+  m <- uniffi_load(lib)
+  expect_true(lib_mapped(lib))
+  ffi_close(m$.lib)
+  expect_false(lib_mapped(lib))
+
+  bad <- withr::local_tempfile(fileext = ".R")
+  writeLines(sub("func_take = 4242L", "func_take = 4243L", zmock_bindings()), bad)
+  expect_error(uniffi_load(lib, bindings = bad), class = "zuffi_contract_error")
+  expect_false(lib_mapped(lib))
+  writeLines("stop('broken bindings')", bad)
+  expect_error(uniffi_load(lib, bindings = bad), "broken bindings")
+  expect_false(lib_mapped(lib))
+  expect_error(uniffi_load(lib, bindings = file.path(dirname(bad), "nope.R")), class = "zuffi_load_error")
+  expect_false(lib_mapped(lib))
+})
+
 test_that("uniffi_load() refuses arguments of the wrong type before opening anything", {
   for (path in list(1, NA_character_, c("a", "b"), character(), "", NULL)) {
     expect_error(uniffi_load(path), class = "zuffi_type_error")

@@ -165,6 +165,118 @@ test_that("after ffi_close(), every use of the handle is a closed error", {
   expect_identical(lib2$fx_sum3(1L, 2L, 3L), 6L)
 })
 
+test_that("a handle records whether ffi_close() unloads its library, and prints it (#54)", {
+  lib <- fixture_lib()
+  expect_false(attr(lib, "unload"))
+  expect_output(print(lib), "unload: FALSE", fixed = TRUE)
+  lib2 <- ffi_dlopen(fixture_path(), unload = TRUE)
+  expect_true(attr(lib2, "unload"))
+  expect_output(print(lib2), "unload: TRUE", fixed = TRUE)
+  ffi_close(lib2)
+  # a closed handle still says how it was opened
+  expect_output(print(lib2), "unload: TRUE", fixed = TRUE)
+})
+
+test_that("after ffi_close() the library stays loaded, and the handle is closed (#54)", {
+  skip_if_no_target()
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zkp", Sys.getpid()))
+  lib <- ffi_dlopen(path)
+  fx_declare(lib, "fx_sum3", "int", c("int", "int", "int"))
+  f <- lib$fx_sum3
+  before <- ptr_info(ffi_dlsym(lib, "fx_sum3"))$address
+  ffi_close(lib)
+  expect_error(lib$fx_sum3(1L, 1L, 1L), class = "zuffi_closed_error")
+  expect_error(f(1L, 1L, 1L), class = "zuffi_closed_error")
+  expect_error(ffi_dlsym(lib, "fx_sum3"), class = "zuffi_closed_error")
+  expect_error(ffi_close(lib), class = "zuffi_closed_error")
+  # Oracle: the system loader's own view (lib_mapped(), a no-load open in
+  # C, not zuffi's code)
+  expect_true(lib_mapped(path))
+  # reopened unchanged, it is the same mapping, and works
+  again <- ffi_dlopen(path)
+  withr::defer(ffi_close(again))
+  expect_identical(ptr_info(ffi_dlsym(again, "fx_sum3"))$address, before)
+  fx_declare(again, "fx_sum3", "int", c("int", "int", "int"))
+  expect_identical(again$fx_sum3(1L, 2L, 3L), 6L)
+})
+
+test_that("with unload = TRUE, ffi_close() unloads the library (#54)", {
+  skip_if_loader_never_unloads()
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zul", Sys.getpid()))
+  expect_false(lib_mapped(path))
+  lib <- ffi_dlopen(path, unload = TRUE)
+  expect_true(lib_mapped(path))
+  ffi_close(lib)
+  # Oracle: the system loader's view
+  expect_false(lib_mapped(path))
+  expect_error(ffi_close(lib), class = "zuffi_closed_error")
+  # what it is for: a rebuilt file at the same path loads in the same session
+  expect_true(file.rename(path, paste0(path, ".old")))
+  expect_true(file.copy(fixture_path(), path))
+  lib <- ffi_dlopen(path, unload = TRUE)
+  ffi_close(lib)
+  expect_false(lib_mapped(path))
+  # a reference kept by another handle outlives an unloading close: zuffi
+  # gives back its own reference only
+  kept <- ffi_dlopen(path)
+  ffi_close(kept)
+  lib <- ffi_dlopen(path, unload = TRUE)
+  ffi_close(lib)
+  expect_true(lib_mapped(path))
+})
+
+test_that("a library whose thread runs on survives ffi_close() (#54)", {
+  skip_if_no_target()
+  # The fixture's fx_spin_start() starts a thread that runs on in the
+  # library's code, as a thread pool's or an async runtime's workers do.
+  # Were the library unloaded under it, the process would crash.
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zth", Sys.getpid()))
+  lib <- spin_lib(path)
+  expect_identical(lib$fx_spin_start(), 0L)
+  withr::defer(expect_identical(spin_stop(path), 0L))
+  ffi_close(lib)
+  expect_error(lib$fx_spin_ticks(), class = "zuffi_closed_error")
+  Sys.sleep(0.2)
+  # Oracle: the thread's own count, still rising, read through a new handle
+  again <- spin_lib(path)
+  withr::defer(ffi_close(again))
+  expect_identical(again$fx_spin_alive(), 1L)
+  ticks <- again$fx_spin_ticks()
+  Sys.sleep(0.2)
+  expect_gt(again$fx_spin_ticks(), ticks)
+})
+
+test_that("reopening a kept library whose file was replaced is a load error (#54)", {
+  # the loader would give back the library it loaded first, running the
+  # old code; zuffi says to restart R instead
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zrp", Sys.getpid()))
+  ffi_close(ffi_dlopen(path))
+  # a rebuilt library: a new file at the same path, the loaded one moved
+  # aside first (Windows refuses to overwrite a DLL in use)
+  expect_true(file.rename(path, paste0(path, ".old")))
+  expect_true(file.copy(fixture_path(), path))
+  expect_true(lib_mapped(path))
+  expect_error(ffi_dlopen(path), class = "zuffi_load_error")
+  expect_error(ffi_dlopen(path, unload = TRUE), class = "zuffi_load_error")
+  # the file that was loaded, by its new name, is still that library
+  old <- ffi_dlopen(paste0(path, ".old"))
+  ffi_close(old)
+})
+
+test_that("reopening a kept library whose file was modified in place is a load error (#54)", {
+  skip_on_os("windows") # a DLL in use cannot be modified there
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zmd", Sys.getpid()))
+  ffi_close(ffi_dlopen(path))
+  # same file, a new modification time: what an in-place rebuild leaves
+  expect_true(Sys.setFileTime(path, Sys.time() - 3600))
+  expect_error(ffi_dlopen(path), class = "zuffi_load_error")
+})
+
 test_that("ffi_dlopen() checks its arguments", {
   expect_error(ffi_dlopen(""), class = "zuffi_type_error")
   expect_error(ffi_dlopen(c("a", "b")), class = "zuffi_type_error")
@@ -173,5 +285,8 @@ test_that("ffi_dlopen() checks its arguments", {
   expect_error(ffi_dlopen("m", version = -1), class = "zuffi_type_error")
   expect_error(ffi_dlopen("m", path = NA_character_), class = "zuffi_type_error")
   expect_error(ffi_dlopen("m", int64 = "integer"), class = "zuffi_type_error")
+  for (unload in list(NA, "yes", c(TRUE, FALSE), logical(), 1, NULL)) {
+    expect_error(ffi_dlopen("m", unload = unload), class = "zuffi_type_error")
+  }
   expect_error(ffi_dlopen(file.path(tempdir(), "no-such-library.so")), class = "zuffi_load_error")
 })

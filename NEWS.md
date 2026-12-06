@@ -2,7 +2,16 @@
 
 * `ffi_dlopen()` opens a shared library by path or by stem, with each
   platform's naming and never the working directory; `ffi_dlsym()` looks
-  up a symbol and `ffi_close()` unloads the library.
+  up a symbol and `ffi_close()` closes the handle.
+* `ffi_close()` keeps the library loaded unless it was opened with
+  `unload = TRUE` (`ffi_dlopen()`, `uniffi_load()`): a library whose
+  threads run on after a call, such as a C thread pool or a Rust crate
+  on tokio, crashed R when its code was unloaded under them. The handle
+  prints its setting. A library that is still loaded but whose file has
+  changed since (a rebuild) refuses to open again, with a
+  `zuffi_load_error` saying to restart R, rather than run the old code;
+  and a failed `uniffi_load()` always releases the library it opened
+  (#54).
 * Calls to scalar C functions through a vendored libffi 3.8.2: every
   integer type, `float`, `double`, `bool` and `const char *`, converted
   exactly or with a classed `zuffi_error`. 64-bit and 128-bit integers can

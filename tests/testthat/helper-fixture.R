@@ -193,6 +193,34 @@ fake_fs <- function(files) {
   )
 }
 
+# A handle on the fixture library at `path` with its spinning thread
+# declared (fx_spin_*: a thread that runs on after the call that started
+# it, as a thread pool's or an async runtime's workers do; #54).
+spin_lib <- function(path) {
+  lib <- ffi_dlopen(path)
+  ffi_cdef(lib, "
+    int fx_spin_start(void);
+    void fx_spin_stop(void);
+    int fx_spin_ticks(void);
+    int fx_spin_alive(void);
+  ")
+  lib
+}
+
+# Stop the spinning thread of the fixture library at `path` and wait, up to
+# five seconds, for it to leave the library's code; whether it is alive.
+spin_stop <- function(path) {
+  lib <- spin_lib(path)
+  lib$fx_spin_stop()
+  for (i in seq_len(500)) {
+    if (lib$fx_spin_alive() == 0L) break
+    Sys.sleep(0.01)
+  }
+  alive <- lib$fx_spin_alive()
+  ffi_close(lib)
+  alive
+}
+
 # The fixture, copied under a library name of the platform's.
 fixture_copy <- function(dir, stem, version = NULL) {
   os <- os_name()

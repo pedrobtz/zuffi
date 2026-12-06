@@ -6,7 +6,13 @@
 \alias{ffi_close}
 \title{Open, look into and close a shared library}
 \usage{
-ffi_dlopen(name, version = NULL, path = NULL, int64 = c("double", "zuint"))
+ffi_dlopen(
+  name,
+  version = NULL,
+  path = NULL,
+  int64 = c("double", "zuint"),
+  unload = FALSE
+)
 
 ffi_dlsym(lib, symbol)
 
@@ -26,6 +32,10 @@ zuint package's \code{int64} and \code{uint64} types (design D5). The choice
 belongs to the handle, so a script returns the same types on every
 machine.}
 
+\item{unload}{Whether \code{ffi_close()} unloads the library: \code{FALSE}, the
+default, keeps it loaded until R exits; \code{TRUE} lets the system unload
+it (see Unloading). The handle records it and prints it.}
+
 \item{lib}{A handle from \code{ffi_dlopen()}.}
 
 \item{symbol}{The symbol's name.}
@@ -39,7 +49,8 @@ keeps the library reachable. \code{ffi_close()}: \code{lib}, invisibly.
 \code{ffi_dlopen()} opens a shared library and returns its handle, an
 environment into which declarations bind one R function per C function,
 so that \code{lib$f(x)} calls \code{f}. \code{ffi_dlsym()} returns the address of a
-symbol. \code{ffi_close()} unloads the library.
+symbol. \code{ffi_close()} closes the handle, and unloads the library only if
+it was opened with \code{unload = TRUE}.
 }
 \details{
 A \code{name} with a path separator, or with a library extension (\code{.so},
@@ -66,14 +77,39 @@ and then the system directories.
 The working directory is never searched. The handle records the path of
 the file that was opened and prints it.
 
-The garbage collector never unloads a library, because one with running
-threads or exit handlers can crash the process when unloaded; only
-\code{ffi_close()} does. After it, every function of the handle raises a
+After \code{ffi_close()}, every function of the handle raises a
 \code{zuffi_closed_error}. \code{ffi_close()} refuses, with a \code{zuffi_busy_error},
 while a pointer whose free function is in the library is still owned
 (see \code{\link[=ffi_own]{ffi_own()}}): it collects garbage once first, so a pointer nothing
 refers to any more is freed rather than counted (design D11).
 }
+\section{Unloading}{
+
+By default (\code{unload = FALSE}) a library stays loaded until R exits:
+\code{ffi_close()} closes the handle but keeps zuffi's reference to the
+library, and the garbage collector never unloads one either. A library
+that starts threads, registers thread-local destructors or installs exit
+handlers crashes the process if its code is unloaded while any of them
+can still run, and no handle can know whether it does: a C thread pool,
+or a Rust crate on an async runtime such as tokio, keeps worker threads
+after the call that started them returns. Many systems rarely unload
+anyway: macOS never unloads a library with thread-local variables, glibc
+waits while thread-local destructors are pending, and musl never unloads
+any. Opening the same file again gives the library already loaded.
+
+\code{unload = TRUE} makes \code{ffi_close()} give the reference back, so that the
+system may unload the library. Use it to rebuild a C library and load it
+again in one R session, on Linux or Windows (where a DLL that stays
+loaded cannot be overwritten), and only for a library that leaves no
+thread or handler behind.
+
+A library that is still loaded is what the system loader returns for
+its path, whatever the file holds now. So when the file has changed
+since it was loaded (a rebuild), \code{ffi_dlopen()} refuses it with a
+\code{zuffi_load_error} rather than run the old code: restart R to load the
+new file.
+}
+
 \examples{
 lib <- ffi_dlopen(if (.Platform$OS.type == "windows") "ucrtbase" else "m")
 lib

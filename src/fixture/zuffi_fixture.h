@@ -153,6 +153,13 @@ FX_API int fx_cb_last_value(void);
 FX_API void fx_free_calling(void *p);
 FX_API int fx_cb_thread(int (*f)(int), int x);
 
+/* A thread that runs on after the call that started it (test-dlopen.R,
+   #54). Only in the fixture library. */
+FX_API int fx_spin_start(void);
+FX_API void fx_spin_stop(void);
+FX_API int fx_spin_ticks(void);
+FX_API int fx_spin_alive(void);
+
 /* The build-time layout table (design §8): sizeof and alignment of each
    type and struct as this leg's compiler lays it out, and the offset of
    each struct member. */

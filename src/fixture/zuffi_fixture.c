@@ -1,5 +1,9 @@
 /* The test fixture; see zuffi_fixture.h. No R, no stdio and no exit: R CMD
    check reads this object's symbols as it reads zuffi's. */
+#if defined(ZUFFI_FIXTURE_LIB) && defined(__linux__) && defined(__STRICT_ANSI__) && \
+    !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L /* nanosleep() under a strict -std=c* */
+#endif
 #include "zuffi_fixture.h"
 
 #include <errno.h>
@@ -578,6 +582,80 @@ FX_API int fx_cb_thread(int (*f)(int), int x) {
   fx_cb_returned_n++;
   return a.r;
 }
+
+/* A thread that runs on in this library's code after the call that
+   started it returns, as a thread pool's or an async runtime's workers do
+   (test-dlopen.R, #54): unloaded under it, the process crashes. Detached,
+   so nothing joins it; it counts a tick every 5 ms until fx_spin_stop(),
+   and stops on its own after FX_SPIN_MAX ticks (10 minutes or more, past
+   any run under gctorture or valgrind) in case a test never asks. */
+#include <stdatomic.h>
+#define FX_SPIN_MAX 120000
+static atomic_int fx_spin_run = 0;
+static atomic_int fx_spin_alive_n = 0;
+static atomic_int fx_spin_ticks_n = 0;
+
+#if defined(_WIN32)
+static DWORD WINAPI fx_spin_main(LPVOID p) {
+  (void)p;
+  for (int i = 0; i < FX_SPIN_MAX && atomic_load(&fx_spin_run); i++) {
+    atomic_fetch_add(&fx_spin_ticks_n, 1);
+    Sleep(5);
+  }
+  atomic_store(&fx_spin_alive_n, 0);
+  return 0;
+}
+#else
+#include <time.h>
+static void *fx_spin_main(void *p) {
+  (void)p;
+  struct timespec ts = {0, 5000000L};
+  for (int i = 0; i < FX_SPIN_MAX && atomic_load(&fx_spin_run); i++) {
+    atomic_fetch_add(&fx_spin_ticks_n, 1);
+    nanosleep(&ts, NULL);
+  }
+  atomic_store(&fx_spin_alive_n, 0);
+  return NULL;
+}
+#endif
+
+/* 0 when started, 1 when one is running already, -1 when no thread could
+   be made. */
+FX_API int fx_spin_start(void) {
+  fx_calls++;
+  int idle = 0;
+  if (!atomic_compare_exchange_strong(&fx_spin_alive_n, &idle, 1))
+    return 1;
+  atomic_store(&fx_spin_run, 1);
+#if defined(_WIN32)
+  HANDLE h = CreateThread(NULL, 0, fx_spin_main, NULL, 0, NULL);
+  if (!h) {
+    atomic_store(&fx_spin_alive_n, 0);
+    return -1;
+  }
+  CloseHandle(h);
+#else
+  pthread_t t;
+  pthread_attr_t attr;
+  pthread_attr_init(&attr);
+  pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+  int rc = pthread_create(&t, &attr, fx_spin_main, NULL);
+  pthread_attr_destroy(&attr);
+  if (rc != 0) {
+    atomic_store(&fx_spin_alive_n, 0);
+    return -1;
+  }
+#endif
+  return 0;
+}
+
+FX_API void fx_spin_stop(void) {
+  fx_calls++;
+  atomic_store(&fx_spin_run, 0);
+}
+
+FX_API int fx_spin_ticks(void) { return atomic_load(&fx_spin_ticks_n); }
+FX_API int fx_spin_alive(void) { return atomic_load(&fx_spin_alive_n); }
 #endif
 
 #define FX_ALIGN(type) _Alignof(type)

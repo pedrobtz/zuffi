@@ -910,6 +910,34 @@ know that. `zuffi`'s own shared object is unloaded only when none of
 its external pointers is alive, the rule `zumir` adopted after
 crashes at collection and at exit (its D31).
 
+Amended 2026-12-06 (#54, D16): `ffi_close()` does not unload either,
+by default. `ffi_dlopen()` and `uniffi_load()` take `unload = FALSE`;
+the handle records it and `print()` shows it. `ffi_close()` keeps the
+busy rule and always clears the handle, so that every function
+declared on it raises `closed`, but it calls `dlclose()` or
+`FreeLibrary()` only for a handle opened with `unload = TRUE`.
+Otherwise zuffi keeps its loader reference until the process ends: no
+`RTLD_NODELETE` and no Windows pinning, so the mechanism is the same
+everywhere. Opening a kept library again returns the same mapping, and
+everything zuffi checks at a load (a UniFFI library's contract and
+checksums) is checked again. A failed `uniffi_load()` always gives its
+reference back, whatever `unload` says, after dropping what its
+bindings made, so that an object they made does not hold the library.
+
+A library that is still loaded is what the loader returns for its
+path, whatever the file holds now, so a rebuilt library would run the
+old code. `ffi_dlopen()` asks the loader, without loading, whether the
+path is loaded already (`RTLD_NOLOAD`; `GetModuleHandleExW()` on
+Windows) and records, when it first maps a file, what identifies the
+file: device, inode, modification time and size (on Windows the
+volume, the file ID, the last-write time and the size). Reopening a
+loaded path whose file no longer matches is a `zuffi_load_error`
+telling the user to restart R. The record is kept by the loader's path
+for the library, in R, and dropped when an unloading close leaves the
+library unmapped. It lives in zuffi's namespace: a library that was
+loaded before zuffi first saw it, including before zuffi's namespace
+was reloaded, is recorded as zuffi finds it.
+
 ### 4.8 Vendoring libffi
 
 - **Version.** 3.8.2 or later. Releases 3.8.1 and 3.8.2, both from
@@ -1022,7 +1050,7 @@ format is documented as internal.
 ```r
 # Libraries
 lib <- ffi_dlopen("m")                  # a stem; "ucrtbase" on Windows
-lib <- ffi_dlopen("/opt/x/libx.so.2", int64 = "double")
+lib <- ffi_dlopen("/opt/x/libx.so.2", int64 = "double", unload = FALSE)
 ffi_dlsym(lib, "cos")                   # a zuffi_ptr to the symbol
 ffi_close(lib)
 
@@ -1055,7 +1083,7 @@ cmp <- ffi_callback(function(a, b) ...,
 
 # Rust through UniFFI
 m <- uniffi_load("path/to/libcrate.so", bindings = "path/to/crate.R",
-                 int64 = "double")
+                 int64 = "double", unload = FALSE)
 
 zuffi_info()                            # libffi version, target, closures,
                                         # preprocessors found, UniFFI contract
@@ -1223,16 +1251,18 @@ functions, and enum shapes (flat errors included). Nothing fell back to
   `variant`. Each is left out with a comment in the file and a line on
   stderr; a function that uses one is left out with it. Default values of
   arguments are dropped: the argument is required.
-- *`uniffi_load(path, bindings = NULL, int64 = c("double", "zuint"))`.*
-  `path` is anything `ffi_dlopen()` opens, and `int64` is passed to it,
-  since the choice belongs to the handle (D5). With `bindings = NULL`,
-  the file is the crate's name beside the file the loader opened: the
-  file name without its extension and version, and, except for a
-  `.dll`, without the `lib` cargo puts before it. A missing file is a
-  `zuffi_load_error` naming the path expected. The bindings are
+- *`uniffi_load(path, bindings = NULL, int64 = c("double", "zuint"),
+  unload = FALSE)`.*
+  `path` is anything `ffi_dlopen()` opens, and `int64` and `unload`
+  are passed to it, since the choices belong to the handle (D5, D16).
+  With `bindings = NULL`, the file is the crate's name beside the file
+  the loader opened: the file name without its extension and version,
+  and, except for a `.dll`, without the `lib` cargo puts before it. A
+  missing file is a `zuffi_load_error` naming the path expected. The bindings are
   evaluated with `sys.source()` in a new environment whose enclosure is
   zuffi's namespace, which is returned locked. If they fail, the library
-  is closed and the error raised as it was.
+  is closed and unloaded whatever `unload` says (D16), and the error
+  raised as it was.
 - *Where zuffi gets the generator.* `tools/uniffi-bindgen.sh` pins one
   commit of `pedrobtz/uniffi-bindgen-r`; `tools/ci/platform.sh` installs
   it there with `cargo install --locked --git ... --rev`. The fixture's
@@ -1555,6 +1585,27 @@ decides it and the maintainer may overturn it.
     call plans only help on SysV x86-64 and may be used everywhere
     (question 6);
   - `__int128` by value is refused on Windows (question 7, §6).
+- **D16 (M), 2026-12-06.** `ffi_close()` unloads a library only when it
+  was opened with `unload = TRUE`; `unload = FALSE` is the default of
+  both `ffi_dlopen()` and `uniffi_load()` (#54, §4.7). The busy rule
+  stays and the handle and its functions are always closed. zuffi keeps
+  its loader reference rather than using `RTLD_NODELETE` or pinning: on
+  macOS 27.2 an `RTLD_NODELETE` image dropped from dyld's list after
+  `dlclose()` was mapped a second time on reopen, and promoting with
+  `RTLD_NOLOAD | RTLD_NODELETE` did not prevent the thread crash. A
+  failed `uniffi_load()` always gives its reference back, as CPython
+  does on a failed import. Reopening a still-loaded path whose file
+  changed since it was first mapped is a `zuffi_load_error` that says
+  to restart R, since the loader would run the old code. Why: a C
+  library with a running thread, unloaded from R, crashed the session
+  later inside `Sys.sleep()`. macOS never unloads an image with
+  thread-local variables (zuffi's own UniFFI fixture among them),
+  musl's `dlclose()` unloads nothing and glibc defers while thread-local
+  destructors are pending, so a `TRUE` default unloads mostly where C
+  thread pools crash. CPython (ctypes and extension modules), Julia and
+  R itself do not unload by default. The cost: with `FALSE`, a rebuilt
+  library cannot be loaded again in the same session, and a Windows DLL
+  stays locked; `unload = TRUE` keeps that loop.
 
 ## 13. Later versions, in the order they are expected
 

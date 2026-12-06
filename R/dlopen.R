@@ -3,7 +3,8 @@
 #' `ffi_dlopen()` opens a shared library and returns its handle, an
 #' environment into which declarations bind one R function per C function,
 #' so that `lib$f(x)` calls `f`. `ffi_dlsym()` returns the address of a
-#' symbol. `ffi_close()` unloads the library.
+#' symbol. `ffi_close()` closes the handle, and unloads the library only if
+#' it was opened with `unload = TRUE`.
 #'
 #' A `name` with a path separator, or with a library extension (`.so`,
 #' `.so.6`, `.dylib`, `.dll`), is opened as given. Anything else is a stem,
@@ -28,13 +29,36 @@
 #' The working directory is never searched. The handle records the path of
 #' the file that was opened and prints it.
 #'
-#' The garbage collector never unloads a library, because one with running
-#' threads or exit handlers can crash the process when unloaded; only
-#' `ffi_close()` does. After it, every function of the handle raises a
+#' After `ffi_close()`, every function of the handle raises a
 #' `zuffi_closed_error`. `ffi_close()` refuses, with a `zuffi_busy_error`,
 #' while a pointer whose free function is in the library is still owned
 #' (see [ffi_own()]): it collects garbage once first, so a pointer nothing
 #' refers to any more is freed rather than counted (design D11).
+#'
+#' @section Unloading:
+#' By default (`unload = FALSE`) a library stays loaded until R exits:
+#' `ffi_close()` closes the handle but keeps zuffi's reference to the
+#' library, and the garbage collector never unloads one either. A library
+#' that starts threads, registers thread-local destructors or installs exit
+#' handlers crashes the process if its code is unloaded while any of them
+#' can still run, and no handle can know whether it does: a C thread pool,
+#' or a Rust crate on an async runtime such as tokio, keeps worker threads
+#' after the call that started them returns. Many systems rarely unload
+#' anyway: macOS never unloads a library with thread-local variables, glibc
+#' waits while thread-local destructors are pending, and musl never unloads
+#' any. Opening the same file again gives the library already loaded.
+#'
+#' `unload = TRUE` makes `ffi_close()` give the reference back, so that the
+#' system may unload the library. Use it to rebuild a C library and load it
+#' again in one R session, on Linux or Windows (where a DLL that stays
+#' loaded cannot be overwritten), and only for a library that leaves no
+#' thread or handler behind.
+#'
+#' A library that is still loaded is what the system loader returns for
+#' its path, whatever the file holds now. So when the file has changed
+#' since it was loaded (a rebuild), `ffi_dlopen()` refuses it with a
+#' `zuffi_load_error` rather than run the old code: restart R to load the
+#' new file.
 #'
 #' @param name The library: a stem such as `"m"`, a file name, or a path.
 #' @param version For a stem, the version to open (`"6"` for `libm.so.6`),
@@ -45,6 +69,9 @@
 #'   zuint package's `int64` and `uint64` types (design D5). The choice
 #'   belongs to the handle, so a script returns the same types on every
 #'   machine.
+#' @param unload Whether `ffi_close()` unloads the library: `FALSE`, the
+#'   default, keeps it loaded until R exits; `TRUE` lets the system unload
+#'   it (see Unloading). The handle records it and prints it.
 #' @param lib A handle from `ffi_dlopen()`.
 #' @param symbol The symbol's name.
 #' @return `ffi_dlopen()`: the handle, of class `zuffi_lib`.
@@ -57,7 +84,7 @@
 #' ffi_dlsym(lib, "cos")
 #' ffi_close(lib)
 ffi_dlopen <- function(name, version = NULL, path = NULL,
-                       int64 = c("double", "zuint")) {
+                       int64 = c("double", "zuint"), unload = FALSE) {
   regex_oom_guard({
     if (!is_string(name) || !nzchar(name)) {
       zuffi_abort("`name` must be one non-empty string.", "type")
@@ -83,16 +110,21 @@ ffi_dlopen <- function(name, version = NULL, path = NULL,
     if (int64 == "zuint" && !requireNamespace("zuint", quietly = TRUE)) {
       zuffi_abort("`int64 = \"zuint\"` needs the zuint package.", "type")
     }
+    if (!isTRUE(unload) && !isFALSE(unload)) {
+      zuffi_abort("`unload` must be TRUE or FALSE.", "type")
+    }
 
     plan <- lookup_plan(name, version, path, os_name())
     errors <- character()
     for (i in seq_len(nrow(plan))) {
       res <- .Call(zuffi_dlopen, plan$candidate[[i]], plan$as_path[[i]])
       if (!is.null(res$handle)) {
+        check_loaded_file(res, plan$candidate[[i]])
         lib <- new.env(parent = emptyenv())
         attr(lib, "handle") <- res$handle
         attr(lib, "path") <- res$path
         attr(lib, "int64") <- int64
+        attr(lib, "unload") <- isTRUE(unload)
         attr(lib, "types") <- new_type_table()
         class(lib) <- "zuffi_lib"
         return(lib)
@@ -117,6 +149,13 @@ ffi_dlsym <- function(lib, symbol) {
 #' @rdname ffi_dlopen
 #' @export
 ffi_close <- function(lib) {
+  lib_close(lib, isTRUE(attr(lib, "unload")))
+}
+
+# ffi_close() with `unload` given rather than read from the handle:
+# uniffi_load() gives back the reference of a library it failed to load,
+# whatever the handle says (#54).
+lib_close <- function(lib, unload) {
   handle <- lib_handle(lib)
   if (.Call(zuffi_lib_is_open, handle) && .Call(zuffi_lib_live, handle) > 0L) {
     # a pointer nothing refers to is freed by its finaliser, not counted
@@ -130,7 +169,8 @@ ffi_close <- function(lib) {
       ), "busy")
     }
   }
-  .Call(zuffi_dlclose, handle)
+  .Call(zuffi_dlclose, handle, unload)
+  if (unload) forget_loaded_file(attr(lib, "path"))
   # callbacks made with lib = live until now (design §4.5); the library
   # that could call them is closed
   types <- lib_types(lib)
@@ -145,11 +185,50 @@ print.zuffi_lib <- function(x, ...) {
   funs <- sort(ls(lib_types(x)$functions))
   cat("<zuffi_lib> ", attr(x, "path"), if (!open) " (closed)", "\n", sep = "")
   cat("int64: ", attr(x, "int64"), "\n", sep = "")
+  cat("unload: ", isTRUE(attr(x, "unload")), "\n", sep = "")
   cat(length(funs), " function", if (length(funs) != 1) "s", if (length(funs)) ": ",
     paste(funs, collapse = ", "), "\n",
     sep = ""
   )
   invisible(x)
+}
+
+# What identified the file of each library zuffi loaded, by the path the
+# loader gives the library: when zuffi first mapped it, or first found it
+# mapped by someone else (#54). Kept while the library stays loaded.
+loaded_files <- new.env(parent = emptyenv())
+
+# A library the loader had loaded already is the one it returns, whatever
+# the file at its path holds now. If that file is not the one first mapped
+# (a rebuild), the handle would run the old code: refused, after giving
+# back the reference the open took. Otherwise the first identity is kept.
+check_loaded_file <- function(res, candidate) {
+  key <- res$path
+  if (is.na(key) || !nzchar(key)) {
+    return(invisible())
+  }
+  first <- get0(key, envir = loaded_files, inherits = FALSE)
+  if (isTRUE(res$loaded) && !is.null(first) && !identical(first, res$file)) {
+    .Call(zuffi_dlclose, res$handle, TRUE)
+    zuffi_abort(sprintf(
+      "`%s` has changed since this R session loaded it, and the system loader would give back the library it loaded then. Restart R to load the new file.",
+      candidate
+    ), "load")
+  }
+  if (!isTRUE(res$loaded) || is.null(first)) {
+    assign(key, res$file, envir = loaded_files)
+  }
+  invisible()
+}
+
+# After an unloading close: once nothing keeps the library loaded, its next
+# open maps the file afresh, and records it then.
+forget_loaded_file <- function(path) {
+  if (is_string(path) && nzchar(path) && exists(path, envir = loaded_files, inherits = FALSE) &&
+    !.Call(zuffi_lib_loaded, path)) {
+    rm(list = path, envir = loaded_files)
+  }
+  invisible()
 }
 
 lib_handle <- function(lib) {

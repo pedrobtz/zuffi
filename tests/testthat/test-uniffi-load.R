@@ -72,27 +72,79 @@ test_that("bindings that fail to load raise their error, and leave no module", {
   expect_error(uniffi_load(lib, bindings = bad))
 })
 
-test_that("a failed uniffi_load() closes the library it opened (#30)", {
+test_that("a failed uniffi_load() gives back the library it opened, whatever `unload` says (#30, #54)", {
   skip_if_no_target()
+  skip_if_loader_never_unloads()
   # Oracle: the system loader's own view of the copy, which nothing else
   # in the process opened (lib_mapped(), a no-load open in C).
   lib <- mock_crate_dir(zmock_bindings())
   expect_false(lib_mapped(lib))
-  # the control: the oracle sees a load, and a close
-  m <- uniffi_load(lib)
+  # the control: the oracle sees a load, and a close that unloads
+  m <- uniffi_load(lib, unload = TRUE)
   expect_true(lib_mapped(lib))
   ffi_close(m$.lib)
   expect_false(lib_mapped(lib))
 
   bad <- withr::local_tempfile(fileext = ".R")
+  for (unload in c(FALSE, TRUE)) {
+    writeLines(sub("func_take = 4242L", "func_take = 4243L", zmock_bindings()), bad)
+    expect_error(uniffi_load(lib, bindings = bad, unload = unload), class = "zuffi_contract_error")
+    expect_false(lib_mapped(lib))
+    writeLines("stop('broken bindings')", bad)
+    expect_error(uniffi_load(lib, bindings = bad, unload = unload), "broken bindings")
+    expect_false(lib_mapped(lib))
+    expect_error(
+      uniffi_load(lib, bindings = file.path(dirname(bad), "nope.R"), unload = unload),
+      class = "zuffi_load_error"
+    )
+    expect_false(lib_mapped(lib))
+    # bindings that made an object before failing: the object goes with
+    # the module, so it does not hold the library
+    writeLines(zmock_bindings(
+      "ffi_cdef(.lib, '
+        uint64_t uniffi_zmock_fn_constructor_thing_new(int32_t slot, RustCallStatus *out_status);
+        uint64_t uniffi_zmock_fn_clone_thing(uint64_t handle, RustCallStatus *out_status);
+        void uniffi_zmock_fn_free_thing(uint64_t handle, RustCallStatus *out_status);
+      ')",
+      "uniffi_object(.crate, 'Thing', clone = 'uniffi_zmock_fn_clone_thing', free = 'uniffi_zmock_fn_free_thing')",
+      "made <- uniffi_fn(.crate, 'uniffi_zmock_fn_constructor_thing_new', c(slot = 'i32'), 'Thing', name = 'Thing_new')(3L)",
+      "stop('after making an object')"
+    ), bad)
+    expect_error(uniffi_load(lib, bindings = bad, unload = unload), "after making an object")
+    expect_false(lib_mapped(lib))
+  }
+})
+
+test_that("uniffi_load() keeps its library loaded after ffi_close(), and checks it again on reload (#54)", {
+  skip_if_no_target()
+  lib <- mock_crate_dir(zmock_bindings())
+  m <- uniffi_load(lib)
+  expect_false(attr(m$.lib, "unload"))
+  expect_output(print(m$.lib), "unload: FALSE", fixed = TRUE)
+  ffi_close(m$.lib)
+  expect_error(m$scalar_i32(1L), class = "zuffi_closed_error")
+  # Oracle: the system loader's view
+  expect_true(lib_mapped(lib))
+  # the unchanged library loads again, and works
+  again <- uniffi_load(lib)
+  expect_identical(again$scalar_i32(4L), 4L)
+  # its contract and checksums are checked again: other bindings refuse it
+  bad <- withr::local_tempfile(fileext = ".R")
   writeLines(sub("func_take = 4242L", "func_take = 4243L", zmock_bindings()), bad)
   expect_error(uniffi_load(lib, bindings = bad), class = "zuffi_contract_error")
-  expect_false(lib_mapped(lib))
-  writeLines("stop('broken bindings')", bad)
-  expect_error(uniffi_load(lib, bindings = bad), "broken bindings")
-  expect_false(lib_mapped(lib))
-  expect_error(uniffi_load(lib, bindings = file.path(dirname(bad), "nope.R")), class = "zuffi_load_error")
-  expect_false(lib_mapped(lib))
+  # `unload` reaches the handle
+  m <- uniffi_load(lib, unload = TRUE)
+  expect_true(attr(m$.lib, "unload"))
+  ffi_close(m$.lib)
+})
+
+test_that("uniffi_load() refuses a kept library whose file was replaced (#54)", {
+  skip_if_no_target()
+  lib <- mock_crate_dir(zmock_bindings())
+  ffi_close(uniffi_load(lib)$.lib)
+  expect_true(file.rename(lib, paste0(lib, ".old")))
+  expect_true(file.copy(fixture_path(), lib))
+  expect_error(uniffi_load(lib), class = "zuffi_load_error")
 })
 
 test_that("uniffi_load() refuses arguments of the wrong type before opening anything", {
@@ -103,6 +155,9 @@ test_that("uniffi_load() refuses arguments of the wrong type before opening anyt
     expect_error(uniffi_load("/no/such/lib.so", bindings = b), class = "zuffi_type_error")
   }
   expect_error(uniffi_load("/no/such/lib.so", int64 = "integer"), class = "zuffi_type_error")
+  for (unload in list(NA, "yes", c(TRUE, FALSE), logical(), 1, NULL)) {
+    expect_error(uniffi_load("/no/such/lib.so", unload = unload), class = "zuffi_type_error")
+  }
   # a library that is not there is ffi_dlopen()'s load error
   expect_error(uniffi_load(file.path(withr::local_tempdir(), "libnone.so")), class = "zuffi_load_error")
 })

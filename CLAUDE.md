@@ -103,7 +103,11 @@ See [.agents/design.md](.agents/design.md); this grows as stages land.
   and argument types, so it needs no finaliser; variadic calls cache a
   cif per argument-type key in an environment.
 - `src/zuffi_lib.c`: `dlopen()`/`LoadLibraryExW()` of one candidate,
-  `dlsym()`, close, and the path the loader actually opened. The name
+  `dlsym()`, close, and the path the loader actually opened; whether
+  the loader had the library loaded already (`RTLD_NOLOAD`,
+  `GetModuleHandleExW()`) and what identifies its file, which
+  `check_loaded_file()` in `R/dlopen.R` compares with `loaded_files`,
+  the record made when zuffi first mapped it (D16). The name
   lookup itself is R (`lookup_plan()` in `R/dlopen.R`), testable for
   every OS on any OS.
 - `src/zuffi_info.c`: `zuffi_abort()` (classed errors via
@@ -209,6 +213,10 @@ Fixed by the design before any code exists:
 - Callbacks touch R only on the main thread (D6).
 - The garbage collector never unloads a library; owned pointers,
   callables and callbacks keep their handle reachable (D11).
+- `ffi_close()` gives the loader zuffi's reference back only for a
+  handle opened with `unload = TRUE`, and a failed `uniffi_load()`
+  always does; a kept library is never unmapped (D16, #54). A test
+  that needs to see an unload opens with `unload = TRUE`.
 - libffi's symbols are hidden and `abort` is remapped to an R error; the
   shared object exports nothing but its registration entry (§4.8, §11).
 - The UniFFI wire format is handled only in the C runtime, never in
@@ -258,7 +266,10 @@ the mock), `fixture_crate()`, `udl_crate()` (the UDL fixture crate,
 `tools/uniffi-udl-fixture`), `load_bindings()` (through
 `uniffi_load()`), `mock_crate_dir()` (the mock copied as a crate `zmock`
 with its bindings beside it), `mock_handle()`, `lib_mapped()` (whether
-the system loader has a library loaded, asked without loading it).
+the system loader has a library loaded, asked without loading it),
+`skip_if_loader_never_unloads()` (musl). `helper-fixture.R` also has
+`spin_lib()` and `spin_stop()`: the fixture's `fx_spin_*` thread, which
+runs on after the call that started it (#54).
 `helper-oom.R`: `regex_oom_warnings`, `local_regex_oom()` (a zuffi
 function mocked to give R's regex out-of-memory warning first). Define helpers in
 `helper-*.R`, never at a test file's top level: `tools/ci-run-tests.R`

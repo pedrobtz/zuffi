@@ -197,7 +197,8 @@ test_that("a handle prints the functions it declares", {
   lib <- fixture_lib()
   ffi_cdef(lib, "int fx_live(void);\n#define K 3")
   out <- capture.output(print(lib))
-  expect_match(out[[3]], "^1 function: fx_live$")
+  # after the path, int64 and unload lines
+  expect_match(out[[4]], "^1 function: fx_live$")
 })
 
 test_that("an Apple block pointer makes what holds it incomplete", {

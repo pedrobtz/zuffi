@@ -134,6 +134,7 @@ uniffi_crate <- function(lib, namespace, contract, checksums = integer()) {
     crate <- new.env(parent = emptyenv())
     crate$lib <- lib
     crate$namespace <- namespace
+    crate$contract <- as.integer(contract)
     crate$types <- new.env(parent = emptyenv())
     crate$nodes <- new.env(parent = emptyenv())
     crate$rt <- list(
@@ -210,9 +211,19 @@ uniffi_error <- function(crate, name, variants, flat = FALSE) {
     if (!is.character(variants) || anyNA(variants) || anyDuplicated(variants) || !length(variants)) {
       zuffi_abort("A flat error's `variants` must be a character vector of names.", "declare")
     }
-    return(new_type(crate, name, list(kind = "enum", flavour = 2L, variants = variants, fields = list())))
+    return(new_type(
+      crate,
+      name,
+      list(
+        kind = "enum",
+        flavour = 2L,
+        variants = variants,
+        fields = list(),
+        error = TRUE
+      )
+    ))
   }
-  new_type(crate, name, enum_desc(variants, "error"))
+  new_type(crate, name, c(enum_desc(variants, "error"), error = TRUE))
 }
 
 enum_desc <- function(variants, what) {
@@ -403,7 +414,10 @@ make_plan <- function(crate, symbol, args, ret, error, name, self = NULL) {
 uniffi_fn <- function(crate, symbol, args = character(), ret = NULL, error = NULL,
                       name = sub(".*_fn_(func|constructor)_", "", symbol)) {
   plan <- make_plan(crate, symbol, args, ret, error, name)
-  wrapper(plan, names(type_list(args, "`args`")), self = FALSE)
+  # a constructor, by UniFFI's scaffolding name, belongs to the object it
+  # makes when the module prints (#51)
+  object <- if (grepl("_fn_constructor_", symbol, fixed = TRUE)) ret
+  wrapper(plan, names(type_list(args, "`args`")), self = FALSE, object = object)
 }
 
 # A method of an object: bound into its type, so that `obj$name(...)`
@@ -419,14 +433,22 @@ uniffi_method <- function(crate, object, name, symbol, args = character(), ret =
   invisible(crate)
 }
 
-wrapper <- function(plan, argnames, self) {
+wrapper <- function(plan, argnames, self, object = NULL) {
   formals <- rep(list(quote(expr = )), length(argnames))
   names(formals) <- argnames
   values <- as.call(c(as.name("list"), lapply(argnames, as.name)))
   body <- call(".Call", as.name("zuffi_uniffi_call"), as.name(".zuffi_plan"), values,
                if (self) as.name(".self"))
-  env <- new.env(parent = environment(uniffi_fn), size = 2L)
+  # a function or method that returns () is called for its side effect,
+  # and returns invisibly, as a void C function does (R/declare.R, #51)
+  if (is.null(plan[[3]])) {
+    body <- call("invisible", body)
+  }
+  env <- new.env(parent = environment(uniffi_fn), size = 3L)
   env$.zuffi_plan <- plan
+  if (!is.null(object)) {
+    env$.zuffi_object <- object
+  }
   as.function(c(formals, body), envir = env)
 }
 

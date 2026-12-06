@@ -214,8 +214,11 @@ Fixed by the design before any code exists:
 - The garbage collector never unloads a library; owned pointers,
   callables and callbacks keep their handle reachable (D11).
 - `ffi_close()` gives the loader zuffi's reference back only for a
-  handle opened with `unload = TRUE`, and a failed `uniffi_load()`
-  always does; a kept library is never unmapped (D16, #54). A test
+  handle opened with `unload = TRUE`, and a failed `uniffi_load()`, or
+  a failed `ffi_include()` that opened the library, always does; a
+  kept library is never unmapped (D16, #54, #58). Callbacks made with
+  `lib =` are released only by a close that unloads the library (D17,
+  #57). A test
   that needs to see an unload opens with `unload = TRUE`.
 - libffi's symbols are hidden and `abort` is remapped to an R error; the
   shared object exports nothing but its registration entry (§4.8, §11).

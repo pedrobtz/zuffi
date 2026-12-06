@@ -176,7 +176,7 @@ void zuffi_ptr_own_with(SEXP ptr, SEXP freedecl) {
    library function of one pointer argument. */
 SEXP zuffi_ptr_own(SEXP x, SEXP freedecl) {
   checked(x);
-  zwhere w = {NULL, 0, "the pointer"};
+  zwhere w = {NULL, 0, "the pointer", NULL};
   zuffi_ptr_get(x, &w);
   switch (state(x)[0]) {
   case OWN_OWNED:
@@ -204,7 +204,7 @@ SEXP zuffi_ptr_own(SEXP x, SEXP freedecl) {
    either way the pointer is cleared, and using it is an error. */
 SEXP zuffi_ptr_free(SEXP x) {
   checked(x);
-  zwhere w = {NULL, 0, "the pointer"};
+  zwhere w = {NULL, 0, "the pointer", NULL};
   zuffi_ptr_get(x, &w);
   int *st = state(x);
   switch (st[0]) {
@@ -274,7 +274,7 @@ SEXP zuffi_ptr_new(SEXP lib, SEXP tag, SEXP size_, SEXP align_) {
 /* Bounds: `n` bytes at `offset` must lie inside a pointer of known size;
    one of unknown size is the user's responsibility (§4.4). */
 static void *span(SEXP x, double offset, double n, const char *what) {
-  zwhere w = {NULL, 0, what};
+  zwhere w = {NULL, 0, what, NULL};
   void *addr = zuffi_ptr_get(x, &w);
   double size = zuffi_ptr_bytes(x);
   if (offset < 0 || (!ISNAN(size) && offset + n > size))
@@ -299,7 +299,7 @@ SEXP zuffi_ptr_derive(SEXP x, SEXP offset_, SEXP tag, SEXP size_) {
 /* ffi_cast(): the same address as another type, keeping the known size. */
 SEXP zuffi_ptr_cast(SEXP x, SEXP tag) {
   checked(x);
-  zwhere w = {NULL, 0, "the pointer"};
+  zwhere w = {NULL, 0, "the pointer", NULL};
   void *addr = zuffi_ptr_get(x, &w);
   return zuffi_make_ptr(addr, string1(tag, "the type"), VECTOR_ELT(slots(x), PS_LIB),
                         zuffi_ptr_bytes(x), x);
@@ -320,7 +320,7 @@ SEXP zuffi_ptr_read(SEXP x, SEXP offset_, SEXP code_, SEXP n_, SEXP what_) {
   double offset = number1(offset_, "the offset"), n = number1(n_, "the count");
   const zuffi_type *t = &zuffi_types[code];
   void *a = span(x, offset, n * t->size, what);
-  zwhere w = {NULL, 0, what};
+  zwhere w = {NULL, 0, what, NULL};
   return zuffi_mem_to_r(a, code, (R_xlen_t)n, lib_zuint(VECTOR_ELT(slots(x), PS_LIB)), 0, &w);
 }
 
@@ -350,7 +350,7 @@ SEXP zuffi_ptr_write(SEXP x, SEXP offset_, SEXP code_, SEXP value, SEXP what_) {
       snprintf(buf, sizeof buf, "%s", what);
     else
       snprintf(buf, sizeof buf, "element %lld of %s", (long long)i + 1, what);
-    zwhere w = {NULL, 0, buf};
+    zwhere w = {NULL, 0, buf, NULL};
     zuffi_elem_to_c(value, i, code, tmp + (size_t)i * (size_t)t->size, &w);
   }
   if (n)
@@ -386,7 +386,7 @@ SEXP zuffi_ptr_write_ptr(SEXP x, SEXP offset_, SEXP tag, SEXP value, SEXP what_)
     if (strcmp(want, "void") != 0 && strcmp(want, zuffi_ptr_tagname(value)) != 0)
       zuffi_abort("type", "%s takes a pointer to `%s`, not to `%s`", what, want,
                   zuffi_ptr_tagname(value));
-    zwhere w = {NULL, 0, what};
+    zwhere w = {NULL, 0, what, NULL};
     p = zuffi_ptr_get(value, &w);
   }
   void *a = span(x, offset, sizeof(void *), what);
@@ -441,7 +441,7 @@ SEXP zuffi_ptr_addr_num(SEXP x) {
    size), or exactly n bytes; as a raw vector, for R to decode. */
 SEXP zuffi_ptr_bytes_at(SEXP x, SEXP n_) {
   checked(x);
-  zwhere w = {NULL, 0, "the pointer"};
+  zwhere w = {NULL, 0, "the pointer", NULL};
   const unsigned char *a = (const unsigned char *)zuffi_ptr_get(x, &w);
   double size = zuffi_ptr_bytes(x);
   size_t len;

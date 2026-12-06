@@ -209,6 +209,92 @@ skip_if_loader_never_unloads <- function() {
   testthat::skip_if(grepl("musl", R.version$platform, fixed = TRUE), "musl's dlclose() never unmaps a library")
 }
 
+# Lines for zmock_bindings() that describe more of the mock, in the form
+# uniffi-bindgen-r writes: an object with a constructor and a method, a
+# record, an enum, an error and a function that returns () (#51).
+zmock_more_bindings <- function() {
+  c(
+    'ffi_cdef(.lib, "',
+    "  uint64_t uniffi_zmock_fn_constructor_thing_new(int32_t slot, RustCallStatus *out_status);",
+    "  uint64_t uniffi_zmock_fn_clone_thing(uint64_t handle, RustCallStatus *out_status);",
+    "  void uniffi_zmock_fn_free_thing(uint64_t handle, RustCallStatus *out_status);",
+    "  int32_t uniffi_zmock_fn_method_thing_slot(uint64_t ptr, RustCallStatus *out_status);",
+    "  void uniffi_zmock_fn_func_take_void(RustBuffer x, RustCallStatus *out_status);",
+    "  RustBuffer uniffi_zmock_fn_func_take2(RustBuffer x, RustBuffer y, RustCallStatus *out_status);",
+    '")',
+    'uniffi_object(.crate, "Thing", clone = "uniffi_zmock_fn_clone_thing", free = "uniffi_zmock_fn_free_thing")',
+    'uniffi_record(.crate, "Point", c(x = "f64", y = "f64"))',
+    'uniffi_enum(.crate, "Color", c("Red", "Green", "Blue"))',
+    'uniffi_enum(.crate, "Shape", list(Circle = c(radius = "f64"), Empty = NULL))',
+    'uniffi_error(.crate, "MathError", list(DivideByZero = NULL, Overflow = c(a = "i32", b = "i32")))',
+    'uniffi_error(.crate, "ParseError", c("Empty", "Invalid"), flat = TRUE)',
+    'uniffi_custom(.crate, "Celsius", "f64")',
+    'take <- uniffi_fn(.crate, "uniffi_zmock_fn_func_take_void", args = c(x = "Point"), name = "take")',
+    'pair <- uniffi_fn(.crate, "uniffi_zmock_fn_func_take2", args = c(p = "Point", c = "Color"), ret = "string", name = "pair")',
+    'Thing_new <- uniffi_fn(.crate, "uniffi_zmock_fn_constructor_thing_new", args = c(slot = "i32"), ret = "Thing", name = "Thing_new")',
+    'uniffi_method(.crate, "Thing", "slot", "uniffi_zmock_fn_method_thing_slot", ret = "i32")'
+  )
+}
+
+# What a bindings file describes, read from its calls by R's parser (not
+# by evaluating them), as an oracle for the module's print(): each function
+# as `name(args)`, constructors apart by object, each object's methods, and
+# the records, enums and errors (#51).
+bindings_outline <- function(file) {
+  out <- list(
+    functions = character(),
+    objects = list(),
+    record = character(),
+    enum = character(),
+    error = character()
+  )
+  sig <- function(name, call) {
+    args <- if (is.null(call$args)) {
+      character()
+    } else {
+      names(eval(call$args, baseenv()))
+    }
+    sprintf("%s(%s)", name, paste(args, collapse = ", "))
+  }
+  for (e in as.list(parse(file, keep.source = FALSE))) {
+    name <- NULL
+    if (is.call(e) && identical(e[[1]], as.name("<-"))) {
+      name <- as.character(e[[2]])
+      e <- e[[3]]
+    }
+    if (!is.call(e) || !is.name(e[[1]])) {
+      next
+    }
+    call <- match.call(
+      get(as.character(e[[1]]), envir = asNamespace("zuffi")),
+      e
+    )
+    switch(
+      as.character(e[[1]]),
+      uniffi_fn = {
+        if (grepl("_fn_constructor_", call$symbol, fixed = TRUE)) {
+          out$objects[[call$ret]]$constructors <- c(
+            out$objects[[call$ret]]$constructors,
+            sig(name, call)
+          )
+        } else {
+          out$functions <- c(out$functions, sig(name, call))
+        }
+      },
+      uniffi_method = {
+        out$objects[[call$object]]$methods <- c(
+          out$objects[[call$object]]$methods,
+          sig(call$name, call)
+        )
+      },
+      uniffi_record = out$record <- c(out$record, call$name),
+      uniffi_enum = out$enum <- c(out$enum, call$name),
+      uniffi_error = out$error <- c(out$error, call$name)
+    )
+  }
+  out
+}
+
 # The mock's hand-written bindings (bindings/zmock.R), with lines added.
 zmock_bindings <- function(...) {
   c(readLines(testthat::test_path("bindings", "zmock.R")), ...)

@@ -17,6 +17,20 @@ test_that("enum results are exact integers, printed by name", {
   expect_refused(lib, lib$fx_color_next(NA_integer_), "type")
 })
 
+test_that("an enum argument takes a name with a class, and refuses a factor (#51)", {
+  skip_if_no_target()
+  lib <- typed_fixture()
+  ffi_cdef(lib, "enum fx_color fx_color_next(enum fx_color c);")
+  # Oracle: the fixture's own switch, as for the plain name
+  expect_identical(
+    format(lib$fx_color_next(structure("FX_GREEN", class = "glue"))),
+    "FX_BLUE"
+  )
+  # a factor's values are codes, not the names it prints
+  expect_refused(lib, lib$fx_color_next(factor("FX_GREEN")), "type")
+  expect_snapshot(lib$fx_color_next(factor("FX_GREEN")), error = TRUE)
+})
+
 test_that("flag values print every name that makes them up", {
   skip_if_no_target()
   lib <- typed_fixture()

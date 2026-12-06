@@ -431,9 +431,10 @@ static void check_count(lctx *c, R_xlen_t n, const char *what) {
                 (double)n, what);
 }
 
-/* Element i of an atomic vector, converted exactly (§6), into host memory. */
+/* Element i of an atomic vector, converted exactly (§6), into host memory.
+   Its errors name the UniFFI type, not the C one it crosses as (#51). */
 static void scalar_at(lctx *c, int k, SEXP x, R_xlen_t i, void *dst) {
-  zwhere w = {NULL, 0, c->path};
+  zwhere w = {NULL, 0, c->path, kind_name(k)};
   zuffi_elem_to_c(x, i, ctype_code(k), dst, &w);
 }
 
@@ -553,9 +554,12 @@ static int variant_of(lctx *c, SEXP node, SEXP x, SEXP *fields) {
     v = VECTOR_ELT(x, j);
     *fields = x;
   }
+  /* a string whatever its class (#51); a factor's values are codes */
   if (TYPEOF(v) != STRSXP || XLENGTH(v) != 1 || STRING_ELT(v, 0) == NA_STRING)
-    zuffi_abort("type", "%s must be a variant of `%s`, a string%s", c->path, nname(node),
-                flavour == FLAT_ENUM ? "" : " or a list with `variant`");
+    zuffi_abort("type", "%s must be a variant of `%s`, a string%s%s", c->path, nname(node),
+                flavour == FLAT_ENUM ? "" : " or a list with `variant`",
+                Rf_inherits(v, "factor") ? ", not a factor; convert it with as.character()"
+                                         : "");
   const char *s = Rf_translateCharUTF8(STRING_ELT(v, 0));
   for (R_xlen_t i = 0; i < XLENGTH(variants); i++)
     if (strcmp(s, CHAR(STRING_ELT(variants, i))) == 0)
@@ -780,7 +784,7 @@ static SEXP lift_scalars(rctx *r, int k, R_xlen_t n) {
   unsigned char *host = (unsigned char *)R_alloc(n ? (size_t)n : 1, (size_t)sz);
   for (R_xlen_t i = 0; i < n; i++)
     bits_host(get_be(src + (size_t)i * (size_t)sz, sz), host + (size_t)i * (size_t)sz, sz);
-  zwhere w = {NULL, 0, r->path};
+  zwhere w = {NULL, 0, r->path, kind_name(k)};
   return zuffi_mem_to_r(host, ctype_code(k), n, r->zuint64, 0, &w);
 }
 
@@ -1139,7 +1143,7 @@ static SEXP finish(void *data) {
           memcpy(host, &s->rv.f, 4);
         else
           bits_host(s->rv.u64, host, sz); /* ffi_arg holds narrower results */
-        zwhere w = {NULL, 0, r.path};
+        zwhere w = {NULL, 0, r.path, kind_name(k)};
         out = zuffi_mem_to_r(host, ctype_code(k), 1, zuint64, 0, &w);
       }
     }

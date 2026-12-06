@@ -56,6 +56,9 @@ test_that("a UDL interface's constructors and methods work on one object", {
   t <- u$Tally_new("t\u00e9")
   expect_identical(t$total(), 0)
   expect_null(t$add(5))
+  # a method that returns () returns invisibly, as an R function called
+  # for its side effect does (#51)
+  expect_false(withVisible(t$add(0))$visible)
   t$add(-2)
   expect_identical(t$total(), 3)
   expect_identical(t$name(), "t\u00e9")

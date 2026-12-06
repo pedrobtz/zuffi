@@ -47,7 +47,8 @@
 #'   `"zstd.h"` that the preprocessor finds in `include` or its own
 #'   directories.
 #' @param lib A handle from [ffi_dlopen()], or what [ffi_dlopen()] takes
-#'   to open one.
+#'   to open one. A library opened here is closed again, and given back to
+#'   the system, if the header then fails to preprocess, parse or bind.
 #' @param include Directories searched for headers, before the
 #'   preprocessor's own.
 #' @param defines Macros defined before the header is read: a named
@@ -95,11 +96,21 @@ ffi_include <- function(header, lib, include = character(), defines = character(
       zuffi_abort("`preprocessor` must be \"auto\" or \"cc\".", "type")
     }
     preprocessor <- preprocessor[[1]]
+    opened <- NULL
     if (!inherits(lib, "zuffi_lib")) {
       if (!is_string(lib) || !nzchar(lib)) {
         zuffi_abort("`lib` must be a handle from ffi_dlopen(), or a library name or path for it to open.", "type")
       }
-      lib <- ffi_dlopen(lib)
+      lib <- opened <- ffi_dlopen(lib)
+      # a library this call opened and could not declare is closed with
+      # its reference given back, as a failed uniffi_load() does (#58); a
+      # failure binds nothing (the journal is undone), so nothing holds it
+      on.exit(
+        if (!is.null(opened)) {
+          try(lib_close(opened, unload = TRUE), silent = TRUE)
+        },
+        add = TRUE
+      )
     }
     lib_handle(lib)
 
@@ -125,6 +136,7 @@ ffi_include <- function(header, lib, include = character(), defines = character(
       name = refused, reason = rep("the preprocessor refused its expansion", length(refused)),
       stringsAsFactors = FALSE
     )))
+    opened <- NULL
     invisible(lib)
   })
 }

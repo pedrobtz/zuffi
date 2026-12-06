@@ -18,11 +18,14 @@
 #'
 #' **Lifetime.** Passing a callback to a call keeps it alive for that call.
 #' A library that keeps the pointer and calls it later needs it for longer:
-#' with `lib`, the callback lives until [ffi_close()] closes that library,
-#' whatever happens to the R object; without it, the R object must be kept,
-#' and a callback collected while C still holds its pointer crashes the
-#' process. [ffi_free()] frees one at once. `lib` is also where the type
-#' names in `type` are read.
+#' with `lib`, the callback lives as long as that library stays loaded,
+#' whatever happens to the R object. [ffi_close()] keeps the library loaded
+#' (see [ffi_dlopen()]), so the callback lives until R exits; only a close
+#' with `unload = TRUE` that leaves the library unloaded releases it.
+#' Without `lib`, the R object must be kept, and a callback collected while
+#' C still holds its pointer crashes the process. [ffi_free()] frees one at
+#' once, with `lib` or without. `lib` is also where the type names in
+#' `type` are read.
 #'
 #' **Errors and other jumps.** An error, an interrupt or a restart in
 #' `fun` must not jump across the library's frames, which would corrupt the
@@ -48,9 +51,9 @@
 #'
 #' @param fun An R function, called with one argument per C parameter.
 #' @param type The C type of the function pointer, as text.
-#' @param lib `NULL`, or a handle from [ffi_dlopen()] that keeps the
-#'   callback alive until it is closed, and declares the types `type`
-#'   names.
+#' @param lib `NULL`, or a handle from [ffi_dlopen()] whose library keeps
+#'   the callback alive while it is loaded, and which declares the types
+#'   `type` names.
 #' @param default The value the callback returns when it cannot run `fun`
 #'   or `fun` fails; `NULL` for the zero of the result type (a null
 #'   pointer, an all-zero struct). Checked as a result is. A `void`

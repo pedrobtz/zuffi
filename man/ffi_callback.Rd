@@ -11,9 +11,9 @@ ffi_callback(fun, type, lib = NULL, default = NULL)
 
 \item{type}{The C type of the function pointer, as text.}
 
-\item{lib}{\code{NULL}, or a handle from \code{\link[=ffi_dlopen]{ffi_dlopen()}} that keeps the
-callback alive until it is closed, and declares the types \code{type}
-names.}
+\item{lib}{\code{NULL}, or a handle from \code{\link[=ffi_dlopen]{ffi_dlopen()}} whose library keeps
+the callback alive while it is loaded, and which declares the types
+\code{type} names.}
 
 \item{default}{The value the callback returns when it cannot run \code{fun}
 or \code{fun} fails; \code{NULL} for the zero of the result type (a null
@@ -45,11 +45,14 @@ callback is next called.
 
 \strong{Lifetime.} Passing a callback to a call keeps it alive for that call.
 A library that keeps the pointer and calls it later needs it for longer:
-with \code{lib}, the callback lives until \code{\link[=ffi_close]{ffi_close()}} closes that library,
-whatever happens to the R object; without it, the R object must be kept,
-and a callback collected while C still holds its pointer crashes the
-process. \code{\link[=ffi_free]{ffi_free()}} frees one at once. \code{lib} is also where the type
-names in \code{type} are read.
+with \code{lib}, the callback lives as long as that library stays loaded,
+whatever happens to the R object. \code{\link[=ffi_close]{ffi_close()}} keeps the library loaded
+(see \code{\link[=ffi_dlopen]{ffi_dlopen()}}), so the callback lives until R exits; only a close
+with \code{unload = TRUE} that leaves the library unloaded releases it.
+Without \code{lib}, the R object must be kept, and a callback collected while
+C still holds its pointer crashes the process. \code{\link[=ffi_free]{ffi_free()}} frees one at
+once, with \code{lib} or without. \code{lib} is also where the type names in
+\code{type} are read.
 
 \strong{Errors and other jumps.} An error, an interrupt or a restart in
 \code{fun} must not jump across the library's frames, which would corrupt the

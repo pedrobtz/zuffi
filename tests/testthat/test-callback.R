@@ -104,6 +104,15 @@ test_that("floats, doubles, bools, strings, pointers, structs and enums cross bo
   expect_identical(Encoding(got), "UTF-8")
   expect_identical(lib$fx_cb_string(scb, NULL), 0)
   expect_null(got)
+  # a string result with a class reaches C as its string (#51)
+  gcb <- ffi_callback(
+    function(s) structure(paste0(s, "!"), class = c("glue", "character")),
+    "const char *(*)(const char *)"
+  )
+  expect_identical(
+    format(lib$fx_cb_string(gcb, s), scientific = FALSE),
+    .Call(zuffi_test_hash, charToRaw(enc2utf8(paste0(s, "!"))))
+  )
   # a string in another encoding reaches C as UTF-8
   latin <- iconv("h\u00e9llo", "UTF-8", "latin1")
   expect_identical(Encoding(latin), "latin1")
@@ -233,7 +242,7 @@ test_that("a function type, a typedef and named parameters are read as C reads t
   expect_identical(ptr_info(ffi_callback(function() NULL, "void (*)()"))$type, "void (*)(void)")
 })
 
-test_that("a callback kept by its library outlives its R object", {
+test_that("a callback kept by its library outlives its R object and ffi_close() (#57)", {
   lib <- callback_lib()
   live <- live_finalisers()
   local({
@@ -246,8 +255,71 @@ test_that("a callback kept by its library outlives its R object", {
   expect_identical(live_finalisers(), live + 1L)
   # Oracle: the fixture's own call through the pointer it kept.
   expect_identical(lib$fx_cb_stored(21L), 42L)
-  # closing the library lets it go
+  # ffi_close() keeps the library loaded (D16), and the pointer it kept
+  # with it: the callback stays, though nothing in R refers to it
   ffi_close(lib)
+  gc()
+  expect_identical(live_finalisers(), live + 1L)
+  # Oracle: the library calls the pointer it kept, from a new handle, after
+  # new closures were made where a freed one would be reused
+  others <- closure_churn()
+  again <- callback_lib()
+  expect_identical(again$fx_cb_stored(21L), 42L)
+  # it goes only when freed
+  again$fx_cb_store(NULL)
+  ffi_free(lib_types(lib)$callbacks[[1]])
+  rm(others)
+  expect_identical(live_finalisers(), live)
+})
+
+test_that("an unloading close keeps the callbacks while another handle keeps the library loaded (#57)", {
+  skip_if_no_target()
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zcbk", Sys.getpid()))
+  keep <- ffi_dlopen(path)
+  withr::defer(ffi_close(keep))
+  ffi_cdef(keep, "void fx_cb_store(int (*f)(int)); int fx_cb_stored(int x);")
+  lib <- ffi_dlopen(path, unload = TRUE)
+  ffi_cdef(lib, "void fx_cb_store(int (*f)(int));")
+  live <- live_finalisers()
+  local(lib$fx_cb_store(ffi_callback(
+    function(x) x * 2L,
+    "int (*)(int)",
+    lib = lib
+  )))
+  ffi_close(lib)
+  # Oracle: the system loader's view; the other handle keeps it loaded
+  expect_true(lib_mapped(path))
+  gc()
+  expect_identical(live_finalisers(), live + 1L)
+  # Oracle: the library calls the pointer it kept, through the other handle
+  others <- closure_churn()
+  expect_identical(keep$fx_cb_stored(21L), 42L)
+  keep$fx_cb_store(NULL)
+  ffi_free(lib_types(lib)$callbacks[[1]])
+  rm(others)
+  expect_identical(live_finalisers(), live)
+})
+
+test_that("an unloading close that unloads the library releases its callbacks (#57)", {
+  skip_if_no_target()
+  skip_if_loader_never_unloads()
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zcbu", Sys.getpid()))
+  lib <- ffi_dlopen(path, unload = TRUE)
+  ffi_cdef(lib, "void fx_cb_store(int (*f)(int)); int fx_cb_stored(int x);")
+  live <- live_finalisers()
+  local(lib$fx_cb_store(ffi_callback(
+    function(x) x * 2L,
+    "int (*)(int)",
+    lib = lib
+  )))
+  gc()
+  expect_identical(live_finalisers(), live + 1L)
+  expect_identical(lib$fx_cb_stored(21L), 42L)
+  ffi_close(lib)
+  # Oracle: the system loader's view; nothing is left to call it
+  expect_false(lib_mapped(path))
   gc()
   expect_identical(live_finalisers(), live)
 })

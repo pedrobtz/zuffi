@@ -231,7 +231,8 @@ void zuffi_callback_free(SEXP x) {
   release(c, x);
 }
 
-/* lib = : preserved until ffi_close() unties it (tie = FALSE). */
+/* lib = : preserved until ffi_close() unties it (tie = FALSE), which it
+   does only once the library has left the process (#57). */
 SEXP zuffi_callback_tie(SEXP x, SEXP tie) {
   zcb *c = cb_of(x);
   if (!c)
@@ -289,13 +290,13 @@ static SEXP run_body(void *d) {
   char what[400];
   for (int i = 0; i < c->nargs; i++, a = CDR(a)) {
     snprintf(what, sizeof what, "argument %d of callback `%s`", i + 1, c->name);
-    zwhere w = {NULL, 0, what};
+    zwhere w = {NULL, 0, what, NULL};
     SETCAR(a, zuffi_value_to_r(r->args[i], &c->args[i], VECTOR_ELT(tags, i), lib, c->zuint64,
                                &w));
   }
   SEXP v = PROTECT(Rf_eval(call, R_GlobalEnv));
   snprintf(what, sizeof what, "the result of callback `%s`", c->name);
-  zwhere w = {NULL, 0, what};
+  zwhere w = {NULL, 0, what, NULL};
   unsigned char *tmp = (unsigned char *)R_alloc(c->retbytes ? c->retbytes : 1, 1);
   zuffi_value_to_ret(v, &c->ret, VECTOR_ELT(tags, c->nargs), tmp, &w);
   /* a string or pointer result must outlive the call: kept until the next */
@@ -484,7 +485,7 @@ SEXP zuffi_callback_new(SEXP fun, SEXP specs, SEXP typenames, SEXP default_, SEX
                 name, (int)st);
   /* the default, checked as a result is */
   if (default_ != R_NilValue || za[n].kind == AK_VOID) {
-    zwhere w = {NULL, 0, "`default`"};
+    zwhere w = {NULL, 0, "`default`", NULL};
     zuffi_value_to_ret(default_, &c->ret, VECTOR_ELT(tags, n), c->dflt, &w);
   }
   SET_VECTOR_ELT(keep, K_DEFAULT, default_);

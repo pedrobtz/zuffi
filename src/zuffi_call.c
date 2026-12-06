@@ -187,6 +187,19 @@ static const char *where_text(const zwhere *w, char *buf, size_t n) {
 
 #define WHERE(w) where_text(w, wbuf, sizeof wbuf)
 
+/* The type a message names: the UniFFI type of a value lowered for or
+   lifted from a UniFFI call (zwhere's `uniffi`), else the C type `cname`
+   (#51). */
+static const char *type_text(const zwhere *w, const char *cname, char *buf, size_t n) {
+  if (w->uniffi)
+    snprintf(buf, n, "UniFFI `%s`", w->uniffi);
+  else
+    snprintf(buf, n, "C `%s`", cname);
+  return buf;
+}
+
+#define TYPE(w, cname) type_text(w, cname, tbuf, sizeof tbuf)
+
 /* The range of an integer type, as signed or unsigned 64-bit bounds. */
 static void int_range(const zuffi_type *t, int64_t *smin, int64_t *smax,
                       uint64_t *umax) {
@@ -229,9 +242,9 @@ static int is_zuint(SEXP x, const char **type) {
    zuint documents (?zuint::zu_storage): 64-bit types are doubles holding
    the integer's bits, 128-bit ones complex numbers whose real part is the
    low word and imaginary part the high word. NA is one bit pattern. */
-static void zuint_value(SEXP x, R_xlen_t i, const char *zt, const zwhere *w, int *neg,
-                        uint64_t *hi, uint64_t *lo) {
-  char wbuf[256];
+static void zuint_value(SEXP x, R_xlen_t i, const char *zt, const zuffi_type *t,
+                        const zwhere *w, int *neg, uint64_t *hi, uint64_t *lo) {
+  char wbuf[256], tbuf[128];
   int wide = zt[strlen(zt) - 3] == '1'; /* int128, uint128 */
   int is_signed = zt[0] == 'i';
   if ((wide && TYPEOF(x) != CPLXSXP) || (!wide && TYPEOF(x) != REALSXP))
@@ -253,7 +266,7 @@ static void zuint_value(SEXP x, R_xlen_t i, const char *zt, const zwhere *w, int
   else
     na = is_signed ? (l == (UINT64_C(1) << 63)) : (l == UINT64_MAX);
   if (na)
-    zuffi_abort("type", "%s is NA, which C cannot represent", WHERE(w));
+    zuffi_abort("type", "%s is NA, which %s cannot represent", WHERE(w), TYPE(w, t->name));
   *neg = is_signed && (h >> 63);
   if (*neg) { /* magnitude of a negative two's complement value */
     l = ~l + 1;
@@ -342,21 +355,22 @@ static const char *utf8_of(SEXP c, const zwhere *w) {
 /* Element i of x to C, exactly or with an error (§6). The caller checked
    that i is in range. */
 static void to_c_at(SEXP x, R_xlen_t i, const zuffi_type *t, zvalue *v, const zwhere *w) {
-  char wbuf[256];
+  char wbuf[256], tbuf[128];
   const char *zt = NULL;
   int64_t smin, smax;
   uint64_t umax;
   switch (t->kind) {
   case ZK_INT: {
     if (TYPEOF(x) != INTSXP || Rf_isObject(x))
-      zuffi_abort("type", "%s must be an integer for C `%s`, not %s", WHERE(w),
-                  t->name, r_type(x));
+      zuffi_abort("type", "%s must be an integer for %s, not %s", WHERE(w),
+                  TYPE(w, t->name), r_type(x));
     int iv = INTEGER(x)[i];
     if (iv == NA_INTEGER)
-      zuffi_abort("type", "%s is NA, which C `%s` cannot represent", WHERE(w), t->name);
+      zuffi_abort("type", "%s is NA, which %s cannot represent", WHERE(w), TYPE(w, t->name));
     int_range(t, &smin, &smax, &umax);
     if ((int64_t)iv < smin || (int64_t)iv > smax)
-      zuffi_abort("range", "%s is %d, outside the range of C `%s`", WHERE(w), iv, t->name);
+      zuffi_abort("range", "%s is %d, outside the range of %s", WHERE(w), iv,
+                  TYPE(w, t->name));
     store_int(v, t, iv < 0, iv < 0 ? (uint64_t)(-(int64_t)iv) : (uint64_t)iv);
     return;
   }
@@ -365,36 +379,36 @@ static void to_c_at(SEXP x, R_xlen_t i, const zuffi_type *t, zvalue *v, const zw
     int neg = 0;
     uint64_t hi = 0, lo = 0;
     if (is_zuint(x, &zt)) {
-        zuint_value(x, i, zt, w, &neg, &hi, &lo);
+        zuint_value(x, i, zt, t, w, &neg, &hi, &lo);
     } else if (t->kind == ZK_INT128) {
-      zuffi_abort("type", "%s must be a zuint integer for C `%s`, not %s", WHERE(w),
-                  t->name, r_type(x));
+      zuffi_abort("type", "%s must be a zuint integer for %s, not %s", WHERE(w),
+                  TYPE(w, t->name), r_type(x));
     } else if (TYPEOF(x) == INTSXP && !Rf_isObject(x)) {
         int iv = INTEGER(x)[i];
       if (iv == NA_INTEGER)
-        zuffi_abort("type", "%s is NA, which C `%s` cannot represent", WHERE(w), t->name);
+        zuffi_abort("type", "%s is NA, which %s cannot represent", WHERE(w), TYPE(w, t->name));
       neg = iv < 0;
       lo = neg ? (uint64_t)(-(int64_t)iv) : (uint64_t)iv;
     } else if (TYPEOF(x) == REALSXP && !Rf_isObject(x)) {
         double d = REAL(x)[i];
       if (ISNAN(d))
-        zuffi_abort("type", "%s is NA or NaN, which C `%s` cannot represent", WHERE(w),
-                    t->name);
+        zuffi_abort("type", "%s is NA or NaN, which %s cannot represent", WHERE(w),
+                    TYPE(w, t->name));
       if (!isfinite(d) || d != trunc(d) || fabs(d) >= 18446744073709551616.0)
-        zuffi_abort("range", "%s is %.17g, not a whole number in the range of C `%s`",
-                    WHERE(w), d, t->name);
+        zuffi_abort("range", "%s is %.17g, not a whole number in the range of %s",
+                    WHERE(w), d, TYPE(w, t->name));
       neg = d < 0;
       lo = (uint64_t)fabs(d);
     } else {
       zuffi_abort("type", "%s must be an integer, a whole double or a zuint integer "
-                  "for C `%s`, not %s", WHERE(w), t->name, r_type(x));
+                  "for %s, not %s", WHERE(w), TYPE(w, t->name), r_type(x));
     }
     if (t->kind == ZK_INT128) {
       /* signed: magnitude up to 2^127 - 1, or 2^127 when negative */
       uint64_t top = UINT64_C(1) << 63;
       int ok = t->is_signed ? (hi < top || (neg && hi == top && lo == 0)) : !neg;
       if (!ok)
-        zuffi_abort("range", "%s is outside the range of C `%s`", WHERE(w), t->name);
+        zuffi_abort("range", "%s is outside the range of %s", WHERE(w), TYPE(w, t->name));
       if (neg) { /* back to two's complement */
         lo = ~lo + 1;
         hi = ~hi + (lo == 0);
@@ -407,14 +421,14 @@ static void to_c_at(SEXP x, R_xlen_t i, const zuffi_type *t, zvalue *v, const zw
     int ok = hi == 0 && (neg ? (lo == 0 || (t->is_signed && lo <= (uint64_t)smax + 1))
                              : lo <= umax);
     if (!ok)
-      zuffi_abort("range", "%s is outside the range of C `%s`", WHERE(w), t->name);
+      zuffi_abort("range", "%s is outside the range of %s", WHERE(w), TYPE(w, t->name));
     store_int(v, t, neg && lo != 0, lo);
     return;
   }
   case ZK_FLOAT:
   case ZK_DOUBLE: {
     if (TYPEOF(x) != REALSXP || Rf_isObject(x))
-      zuffi_abort("type", "%s must be a double for C `%s`, not %s", WHERE(w), t->name,
+      zuffi_abort("type", "%s must be a double for %s, not %s", WHERE(w), TYPE(w, t->name),
                   r_type(x));
     double d = REAL(x)[i];
     if (t->kind == ZK_DOUBLE) {
@@ -425,27 +439,33 @@ static void to_c_at(SEXP x, R_xlen_t i, const zuffi_type *t, zvalue *v, const zw
        that rounds to infinity is an error. */
     float f = (float)d;
     if (isfinite(d) && !isfinite(f))
-      zuffi_abort("range", "%s is %.17g, too large for C `float`", WHERE(w), d);
+      zuffi_abort("range", "%s is %.17g, too large for %s", WHERE(w), d, TYPE(w, t->name));
     v->f = f;
     return;
   }
   case ZK_BOOL: {
     if (TYPEOF(x) != LGLSXP || Rf_isObject(x))
-      zuffi_abort("type", "%s must be a logical for C `bool`, not %s", WHERE(w),
-                  r_type(x));
+      zuffi_abort("type", "%s must be a logical for %s, not %s", WHERE(w),
+                  TYPE(w, t->name), r_type(x));
     int b = LOGICAL(x)[i];
     if (b == NA_LOGICAL)
-      zuffi_abort("type", "%s is NA, which C `bool` cannot represent", WHERE(w));
+      zuffi_abort("type", "%s is NA, which %s cannot represent", WHERE(w), TYPE(w, t->name));
     v->b = b != 0;
     return;
   }
   case ZK_STRING: {
-    if (TYPEOF(x) != STRSXP || Rf_isObject(x))
-      zuffi_abort("type", "%s must be a string, a zuffi_ptr or NULL for C `const char *`, "
-                  "not %s", WHERE(w), r_type(x));
+    /* A character vector crosses as its strings whatever its class or
+       attributes (htmltools::HTML(), glue::glue()), as in Rcpp, cpp11,
+       reticulate and .C(): a class adds nothing C or Rust could read. A
+       factor is integer codes, and its message says how to get its text
+       (#51, D18). */
+    if (TYPEOF(x) != STRSXP)
+      zuffi_abort("type", "%s must be a string%s for %s, not %s%s", WHERE(w),
+                  w->uniffi ? "" : ", a zuffi_ptr or NULL", TYPE(w, t->name), r_type(x),
+                  Rf_inherits(x, "factor") ? "; convert it with as.character()" : "");
     SEXP c = STRING_ELT(x, i);
     if (c == NA_STRING)
-      zuffi_abort("type", "%s is NA, which C `const char *` cannot represent", WHERE(w));
+      zuffi_abort("type", "%s is NA, which %s cannot represent", WHERE(w), TYPE(w, t->name));
     const char *s = utf8_of(c, w);
     if (!zuffi_valid_utf8((const unsigned char *)s))
       zuffi_abort("encoding", "%s is not valid UTF-8", WHERE(w));
@@ -453,7 +473,7 @@ static void to_c_at(SEXP x, R_xlen_t i, const zuffi_type *t, zvalue *v, const zw
     return;
   }
   default:
-    zuffi_abort("unsupported", "%s: C `%s` is not supported", WHERE(w), t->name);
+    zuffi_abort("unsupported", "%s: %s is not supported", WHERE(w), TYPE(w, t->name));
   }
 }
 
@@ -618,7 +638,7 @@ void zuffi_elem_to_c(SEXP x, R_xlen_t i, int code, void *dst, const zwhere *w) {
 /* n values of type `code` read from memory, as an R vector (§6). */
 SEXP zuffi_mem_to_r(const void *src, int code, R_xlen_t n, int zuint64, int as_raw,
                     const zwhere *w) {
-  char wbuf[256];
+  char wbuf[256], tbuf[128];
   const zuffi_type *t = &zuffi_types[code];
   const unsigned char *b = (const unsigned char *)src;
   size_t sz = (size_t)t->size;
@@ -675,9 +695,9 @@ SEXP zuffi_mem_to_r(const void *src, int code, R_xlen_t n, int zuint64, int as_r
       int exact = neg ? (d >= -9223372036854775808.0 && (int64_t)d == (int64_t)u)
                       : (d < 18446744073709551616.0 && (uint64_t)d == u);
       if (!exact)
-        zuffi_abort("range", "%s: element %lld, a C `%s`, is a value a double cannot hold "
+        zuffi_abort("range", "%s: element %lld, a %s, is a value a double cannot hold "
                     "exactly; open the library with int64 = \"zuint\"", WHERE(w),
-                    (long long)i + 1, t->name);
+                    (long long)i + 1, TYPE(w, t->name));
       o[i] = d;
     }
     if (zuint64) {
@@ -739,8 +759,8 @@ SEXP zuffi_mem_to_r(const void *src, int code, R_xlen_t n, int zuint64, int as_r
     return Rf_ScalarString(Rf_mkCharCE(str, CE_UTF8));
   }
   default:
-    zuffi_abort("unsupported", "%s: C `%s` cannot be read into R in this version", WHERE(w),
-                t->name);
+    zuffi_abort("unsupported", "%s: %s cannot be read into R in this version", WHERE(w),
+                TYPE(w, t->name));
   }
 }
 
@@ -1205,7 +1225,7 @@ SEXP zuffi_declare(SEXP lib, SEXP name_, SEXP specs, SEXP typenames, SEXP argnam
   if (!reason && p->variadic && nfixed == 0)
     reason = "a variadic function needs at least one named argument";
   if (has_target) {
-    zwhere tw = {NULL, 0, "the function pointer"};
+    zwhere tw = {NULL, 0, "the function pointer", NULL};
     p->fn = (void (*)(void))zuffi_ptr_get(target, &tw);
   } else {
     p->fn = (void (*)(void))zuffi_symbol(handle, name);
@@ -1389,7 +1409,7 @@ static void check_callable(SEXP d, decl *p, const char *fun) {
   SEXP target = VECTOR_ELT(d, DECL_TARGET);
   if (target != R_NilValue) {
     /* the pointer it came from: freed, or restored from a saved session */
-    zwhere w = {NULL, 0, "the function pointer"};
+    zwhere w = {NULL, 0, "the function pointer", NULL};
     p->fn = (void (*)(void))zuffi_ptr_get(target, &w);
     if (VECTOR_ELT(d, DECL_HANDLE) == R_NilValue)
       return;
@@ -1513,7 +1533,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
   PROTECT(freedecl);
 
   for (int i = 0; i < n; i++) {
-    zwhere w = {fun, i + 1, NULL};
+    zwhere w = {fun, i + 1, NULL, NULL};
     SEXP x;
     if (i < p->nfixed) {
       w.arg = CHAR(STRING_ELT(argnames, i));
@@ -1631,7 +1651,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
     for (R_xlen_t k = 0; k < len; k++) {
       char what[300];
       snprintf(what, sizeof what, "element %lld of %s", (long long)k + 1, WHERE(&w));
-      zwhere we = {NULL, 0, what};
+      zwhere we = {NULL, 0, what, NULL};
       zuffi_elem_to_c(x, k, a->code, buf + (size_t)k * (size_t)a->elsize, &we);
     }
     vals[i].p = buf;
@@ -1688,7 +1708,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
   }
 
   /* The result first, owned before anything else can fail (§4.4). */
-  zwhere w = {fun, 0, NULL};
+  zwhere w = {fun, 0, NULL, NULL};
   SEXP res;
   SEXP lib = VECTOR_ELT(d, DECL_LIB);
   SEXP rtag = VECTOR_ELT(tags, p->nfixed);
@@ -1727,7 +1747,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
   for (int k = 0; k < nout; k++) {
     int i = outs[k].index;
     const zarg *a = &args[i];
-    zwhere wo = {fun, i + 1, CHAR(STRING_ELT(argnames, i))};
+    zwhere wo = {fun, i + 1, CHAR(STRING_ELT(argnames, i)), NULL};
     SET_STRING_ELT(nms, k + 1, STRING_ELT(argnames, i));
     if (outs[k].given != R_NilValue) {
       SET_VECTOR_ELT(out, k + 1, outs[k].given);
@@ -1743,7 +1763,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
     int code = a->code < 0 ? zuffi_type_code("unsigned char") : a->code;
     char what[300];
     snprintf(what, sizeof what, "%s", where_text(&wo, wbuf, sizeof wbuf));
-    zwhere we = {NULL, 0, what};
+    zwhere we = {NULL, 0, what, NULL};
     SET_VECTOR_ELT(out, k + 1,
                    zuffi_mem_to_r(outs[k].buf, code, outs[k].n, p->zuint64, as_raw, &we));
   }

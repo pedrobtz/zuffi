@@ -640,6 +640,14 @@ definition, `struct tag;`, a typedef name) is an unnamed member, as
 `<objidl.h>`'s `_userSTGMEDIUM` needs; elsewhere it declares nothing,
 as in C11.*
 
+*Decided 2026-12-06 (#58, C): `lib` may be a name or path, which
+`ffi_include()` opens with `ffi_dlopen()`. If the include then fails
+(preprocessing, parsing or binding), it closes that handle and gives
+its loader reference back, as a failed `uniffi_load()` does (D16):
+the caller never got the handle, so nothing else could close it, and
+the failure bound nothing that could need it. A handle the caller
+passed stays the caller's, open.*
+
 What a header cannot say, `ffi_include()` cannot know. Ownership,
 array lengths, nullability and out-parameters are not in C's types. An
 optional annotations list fills them in:
@@ -746,9 +754,11 @@ function pointer made with libffi's closure API, through
 **Lifetime.** Passing a callback to a call keeps it alive for that
 call. A library that stores the pointer needs it for longer, and
 `zuffi` cannot see that. `ffi_callback(..., lib = lib)` ties the
-callback's life to the library handle, and is the form to use for a
-stored callback. Without it the R object must be kept; a collected
-callback that C still calls is a crash.
+callback's life to the library, and is the form to use for a stored
+callback: it lives while the library stays loaded, which after
+`ffi_close()` is until R exits unless the close unloaded it (D17).
+Without it the R object must be kept; a collected callback that C
+still calls is a crash.
 
 **Threads.** A callback may only run on R's main thread, whose
 identifier is recorded when the package loads. Called from another
@@ -813,6 +823,13 @@ Decided 2026-12-03 (Stage 7, #9), all (C):
   collected. `ffi_close()` releases the library's callbacks instead of
   refusing while they are alive: this departs from D11's "refuses while
   any is alive", as callables already do (Stage 2).
+  *Amended 2026-12-06 (#57, D17): since #54 a close keeps the library
+  loaded by default, and its code may call a callback whose address it
+  kept, so `ffi_close()` releases them only once the library has left
+  the process: `unload = TRUE`, and the loader no longer has the
+  library loaded after `dlclose()` (another handle, or the loader
+  itself, may keep it). Otherwise they stay preserved until R exits
+  or `ffi_free()`.*
 - **Function-pointer types** stay `void *` in the type grammar, for
   arguments, members and results; a callback's signature is not
   checked against the parameter it is passed to. `ffi_cast(ptr, "int
@@ -902,8 +919,10 @@ because a leaf name lets dyld fall back to the working directory.
 R itself sets `DYLD_FALLBACK_LIBRARY_PATH`, so dyld's default
 directories are appended rather than left to its fallback.
 
-`ffi_close()` is explicit and refuses while an owned pointer or a
-callback of that library is alive. The collector never unloads a
+`ffi_close()` is explicit and refuses while an owned pointer of that
+library is alive; a callback made with `lib =` it neither counts nor
+releases while the library stays loaded (§4.5, D17). The collector
+never unloads a
 library (D11): one with running threads, thread-local destructors or
 exit handlers crashes the process when unloaded, and no handle can
 know that. `zuffi`'s own shared object is unloaded only when none of
@@ -1104,7 +1123,7 @@ zuffi_info()                            # libffi version, target, closures,
 | `double` | double; `NA_real_` crosses as the NaN it is | double |
 | `long double` | not by value in v0.1.0 | not by value in v0.1.0 |
 | `bool` | logical, no `NA` | logical |
-| `const char *` | one string, UTF-8 validated, no `NA`; `NULL` for a null pointer | a string, UTF-8 validated; `NULL` for a null pointer |
+| `const char *` | one string, UTF-8 validated, no `NA`, whatever the vector's class; `NULL` for a null pointer | a string, UTF-8 validated; `NULL` for a null pointer |
 | `char *` | `zuffi_ptr`, or a buffer with a direction | `zuffi_ptr`; `ffi_string()` copies it, and nobody has said who frees it |
 | `T *` with known element type | matching vector (no copy if `const`; a direction if not) or `zuffi_ptr` | `zuffi_ptr` |
 | `void *` | `zuffi_ptr`, raw vector, or `NULL` | `zuffi_ptr` or `NULL` |
@@ -1130,6 +1149,14 @@ Notes on the table:
   The underlying type follows the host compiler's rule.
 - **`char`** is signed or unsigned as the host ABI says: unsigned on
   Linux aarch64, signed on the other tested targets.
+- **Classes.** A character vector crosses as its strings whatever its
+  class or attributes (`htmltools::HTML()`, `glue::glue()`), for
+  `const char *` and for UniFFI's `string`, and an enum takes a name
+  that has a class. A number or logical with a class (a date, a
+  `difftime`, a factor) is refused, since the class gives the numbers a
+  meaning the library would not see; a factor's error says to use
+  `as.character()`, because its values are codes, not the text it
+  prints. *Decided 2026-12-06 by the maintainer (M), #51, D18.*
 
 ## 7. Rust through UniFFI
 
@@ -1337,6 +1364,18 @@ which is the maintainer's (D9):
   type. Strings lower as UTF-8 whatever their declared encoding, and
   a string that is not valid UTF-8 or holds a NUL is an `encoding`
   error both ways.
+  *Amended 2026-12-06 (#51, D18): a string lowers whatever the class of
+  its character vector, and a factor is refused (§6). A map lifts in
+  the order of its bytes, which is the order the crate's Rust code
+  iterated it, for a `HashMap` no particular order; zuffi does not
+  sort it, and `?uniffi_load` says to sort by name where order
+  matters. A function or method that returns `()` returns `NULL`
+  invisibly. An argument's error names its UniFFI type (`string`,
+  `i32`), not the C type it crosses as. `uniffi_load()`'s environment
+  has class `uniffi_module` and prints the crate, its library (or that
+  it is closed), the contract version, `int64`, the functions with
+  their arguments, the objects with their constructors and methods,
+  and the records, enums and errors.*
 - **Lowering.** Every argument is converted and checked in R memory
   before anything reaches the library; then each object handle is
   cloned and each buffer is made with the crate's
@@ -1558,6 +1597,10 @@ decides it and the maintainer may overturn it.
 - **D11 (C).** The garbage collector never unloads a library. Owned
   pointers, callables and callbacks keep their handle reachable, and
   `ffi_close()` is explicit and refuses while any is alive.
+  *As built, it refuses for owned pointers only: callables (Stage 2)
+  and callbacks (Stage 7, §4.5) are not counted. Amended 2026-12-06
+  (#57, D17): a callback made with `lib =` lives as long as the
+  library stays loaded, past the close.*
 - **D12 (C).** A construct `zuffi` cannot lay out or call makes the
   types and functions that use it incomplete, with a reason, and does
   not fail the declaration or the header. The error comes at the use.
@@ -1606,6 +1649,41 @@ decides it and the maintainer may overturn it.
   R itself do not unload by default. The cost: with `FALSE`, a rebuilt
   library cannot be loaded again in the same session, and a Windows DLL
   stays locked; `unload = TRUE` keeps that loop.
+- **D17 (M), 2026-12-06.** `ffi_close()` releases the callbacks made
+  with `lib =` only when the library has really left the process:
+  `unload = TRUE`, and the loader reports it no longer loaded after
+  `dlclose()` (#57, §4.5). Otherwise they stay preserved until R exits
+  or `ffi_free()` frees one. Why, on an expert's recommendation: since
+  D16 a close keeps the library's code loaded, and a library that kept
+  a callback's address (a registered handler, a thread pool's
+  completion function) calls it after the close; released, that is a
+  call into freed closure memory. A probe showed it: a stored
+  callback, its R object dropped, a default `ffi_close()` and `gc()`,
+  then the library calling it, crashed or reached another callback,
+  and the same with `unload = TRUE` while a second handle kept the
+  library loaded. Refusing the close while such a callback lives was
+  set aside: a close with `unload = FALSE` frees nothing a callback
+  uses, and the refusal would block closing any handle with a
+  registered handler. The cost: one closure per callback, held until
+  R exits.
+- **D18 (M), 2026-12-06.** Strings and the UniFFI module's surface
+  (#51, §6, §7.3), on an expert's recommendation. (1) A character
+  vector crosses as its strings whatever its class, on the C and the
+  UniFFI paths, as Rcpp, cpp11, reticulate and `.C()` pass them: a
+  class adds nothing the library could read, and refusing it made the
+  usual sources of HTML and text (`htmltools::HTML()`, `glue::glue()`,
+  `shiny::markdown()`) need `unclass()`. Numbers and logicals with a
+  class stay refused, and a factor's message suggests
+  `as.character()`. (2) Errors on the UniFFI path name the UniFFI
+  type, which is what the user's crate declares, through a `uniffi`
+  member of the C runtime's `zwhere`, and no longer offer "a zuffi_ptr
+  or NULL", which a UniFFI string does not take. (3) `uniffi_load()`'s
+  environment has a class and a print method, for discovery: it
+  printed as a bare `<environment>`. (4) A function or method that
+  returns `()` returns invisibly, as an R function called for its side
+  effect does and as a `void` C function already did. (5) A map keeps
+  Rust's iteration order and the documentation says so: sorting would
+  cost every call and claim an order the crate does not have.
 
 ## 13. Later versions, in the order they are expected
 

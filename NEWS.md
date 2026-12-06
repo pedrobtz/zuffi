@@ -12,6 +12,28 @@
   `zuffi_load_error` saying to restart R, rather than run the old code;
   and a failed `uniffi_load()` always releases the library it opened
   (#54).
+* `ffi_close()` no longer frees the callbacks made with `lib =` while
+  the library stays loaded, which since #54 is the default: a library
+  that kept a callback's address and called it after the close called
+  freed memory. They are released only by a close that unloads the
+  library, or by `ffi_free()` (#57).
+* A failed `ffi_include()` given a library's name or path closes the
+  library it opened and gives it back to the system, as a failed
+  `uniffi_load()` does; before, the handle was lost with its reference
+  (#58).
+* A character vector with a class, such as `htmltools::HTML()` or
+  `glue::glue()` output, passes as its strings to a `const char *`
+  argument, a UniFFI `string` or an enum's name, where before it needed
+  `unclass()`. A factor is still refused, now with a message saying to
+  use `as.character()` (#51).
+* Errors converting a UniFFI argument or result name its UniFFI type
+  (`string`, `i32`) rather than the C type it crosses as (#51).
+* The environment `uniffi_load()` returns has class `uniffi_module` and
+  prints the crate's name, library, contract version, functions with
+  their arguments, objects with their constructors and methods, and
+  records, enums and errors. A UniFFI function or method that returns
+  `()` returns `NULL` invisibly. `?uniffi_load` says that a `HashMap`
+  arrives in Rust's iteration order, not sorted (#51).
 * Calls to scalar C functions through a vendored libffi 3.8.2: every
   integer type, `float`, `double`, `bool` and `const char *`, converted
   exactly or with a classed `zuffi_error`. 64-bit and 128-bit integers can
@@ -67,7 +89,8 @@
   crate and its bindings; R needs neither.
 * `ffi_callback()` makes an R function a C function pointer, for a
   `qsort()` comparator or a handler a library keeps (`lib =` keeps it
-  until `ffi_close()`). Its arguments and result convert as a call's do.
+  while the library stays loaded). Its arguments and result convert as
+  a call's do.
   An error, interrupt or restart in it never jumps across the library's
   frames: the callback returns `default`, and the condition carries on
   once the library has returned. A callback called from another thread

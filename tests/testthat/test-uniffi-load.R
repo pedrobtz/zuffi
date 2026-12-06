@@ -22,6 +22,42 @@ test_that("the bindings beside the library are found, evaluated and returned", {
   expect_error(assign("scalar_i32", 1, envir = m))
 })
 
+test_that("the module prints its crate, library, contract and what it holds (#51)", {
+  skip_if_no_target()
+  lib <- mock_crate_dir(zmock_bindings(zmock_more_bindings()))
+  m <- uniffi_load(lib)
+  expect_s3_class(m, "uniffi_module")
+  path <- attr(m$.lib, "path")
+  out <- capture.output(res <- withVisible(print(m)))
+  # print() returns the module, invisibly
+  expect_identical(res, list(value = m, visible = FALSE))
+  # Oracle: what the bindings describe, function by function
+  expect_identical(out[[1]], paste0("<uniffi_module zmock> ", path))
+  expect_true("  scalar_i32(x)" %in% out)
+  expect_true("  take(x)" %in% out)
+  expect_true("  pair(p, c)" %in% out)
+  expect_true("    constructors: Thing_new(slot)" %in% out)
+  expect_true("    methods: slot()" %in% out)
+  expect_false(any(grepl("^  Thing_new", out)))
+  expect_snapshot(print(m), transform = function(x) {
+    gsub(path, "<path>", x, fixed = TRUE)
+  })
+  ffi_close(m$.lib)
+  expect_identical(
+    capture.output(print(m))[[1]],
+    paste0("<uniffi_module zmock> ", path, " (closed)")
+  )
+})
+
+test_that("a function that returns () returns NULL invisibly (#51)", {
+  skip_if_no_target()
+  m <- uniffi_load(mock_crate_dir(zmock_bindings(zmock_more_bindings())))
+  res <- withVisible(m$take(list(x = 1, y = 2)))
+  expect_identical(res, list(value = NULL, visible = FALSE))
+  # a function with a result stays visible
+  expect_true(withVisible(m$scalar_i32(1L))$visible)
+})
+
 test_that("bindings are found beside a library whose path has spaces and non-ASCII", {
   skip_if_no_target()
   skip_if_not(l10n_info()[["UTF-8"]] || .Platform$OS.type == "windows", "a locale that can name the file")
@@ -190,6 +226,51 @@ test_that("the fixture crate loads with its generated bindings beside it", {
   expect_identical(m$Counter_new(3)$get(), 3)
   expect_identical(m$scalars_text(1L, 2L, 3L, 4L, 5L, 6, 7, 8, 0, 0, TRUE),
     "1 2 3 4 5 6 7 8 00000000 0000000000000000 true")
+})
+
+test_that("the fixture crate's module prints every function, object and type its bindings describe (#51)", {
+  m <- fixture_crate()
+  out <- capture.output(print(m))
+  # Oracle: the generated bindings' own text, read line by line
+  want <- bindings_outline(testthat::test_path(
+    "bindings",
+    "zuffi_uniffi_fixture.R"
+  ))
+  expect_identical(out[[2]], "contract: 33")
+  expect_identical(out[[3]], "int64: double")
+  first <- which(startsWith(out, "  "))[[1]]
+  listed <- out[first - 1L + seq_along(want$functions)]
+  expect_identical(
+    out[[first - 1L]],
+    sprintf("%d functions:", length(want$functions))
+  )
+  expect_setequal(listed, paste0("  ", want$functions))
+  for (o in names(want$objects)) {
+    at <- match(paste0("  ", o), out)
+    expect_false(is.na(at), info = o)
+    expect_setequal(
+      strsplit(
+        sub("^    constructors: ", "", out[[at + 1L]]),
+        ", ",
+        fixed = TRUE
+      )[[1]],
+      want$objects[[o]]$constructors
+    )
+    expect_setequal(
+      strsplit(sub("^    methods: ", "", out[[at + 2L]]), ", ", fixed = TRUE)[[
+        1
+      ]],
+      want$objects[[o]]$methods
+    )
+  }
+  for (k in c("record", "enum", "error")) {
+    line <- out[startsWith(out, sprintf("%d %s", length(want[[k]]), k))]
+    expect_length(line, 1L)
+    expect_setequal(
+      strsplit(sub("^[^:]*: ", "", line), ", ", fixed = TRUE)[[1]],
+      want[[k]]
+    )
+  }
 })
 
 test_that("bindings from one build refuse a library from another, naming the function", {

@@ -157,6 +157,50 @@ test_that("no preprocessor is an error that names what is missing", {
   expect_identical(nrow(ffi_functions(lib)), 0L)
 })
 
+test_that("ffi_include() that fails to preprocess gives back the library it opened (#58)", {
+  skip_if_loader_never_unloads()
+  local_mocked_bindings(cc_command = function() NULL)
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zipp", Sys.getpid()))
+  h <- withr::local_tempfile(fileext = ".h")
+  writeLines("int fx_sum3(int a, int b, int c);", h)
+  expect_false(lib_mapped(path))
+  expect_error(ffi_include(h, path), class = "zuffi_preprocess_error")
+  # Oracle: the system loader's view
+  expect_false(lib_mapped(path))
+})
+
+test_that("ffi_include() that fails to parse or declare gives back the library it opened (#58)", {
+  skip_if_loader_never_unloads()
+  skip_if_no_cc()
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zipd", Sys.getpid()))
+  h <- withr::local_tempfile(fileext = ".h")
+  # the parser refuses the header
+  writeLines("int fx_sum3(int a, int b, int c) oops;", h)
+  expect_error(ffi_include(h, path), class = "zuffi_declare_error")
+  # Oracle: the system loader's view
+  expect_false(lib_mapped(path))
+  # binding refuses an annotation for a function the header lacks
+  writeLines("int fx_sum3(int a, int b, int c);", h)
+  wrong <- list(fx_nope = list(p = ffi_in(len = "n")))
+  expect_error(
+    ffi_include(h, path, annotate = wrong),
+    class = "zuffi_declare_error"
+  )
+  expect_false(lib_mapped(path))
+  # a handle the caller gave stays the caller's, open, whatever fails
+  lib <- ffi_dlopen(path, unload = TRUE)
+  expect_error(
+    ffi_include(h, lib, annotate = wrong),
+    class = "zuffi_declare_error"
+  )
+  expect_true(.Call(zuffi_lib_is_open, attr(lib, "handle")))
+  expect_true(lib_mapped(path))
+  ffi_close(lib)
+  expect_false(lib_mapped(path))
+})
+
 test_that("a missing header is an error that names it", {
   skip_if_no_cc()
   lib <- include_lib()

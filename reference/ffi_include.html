@@ -80,7 +80,8 @@ directories.</p></dd>
 
 <dt id="arg-lib">lib<a class="anchor" aria-label="anchor" href="#arg-lib"></a></dt>
 <dd><p>A handle from <code><a href="ffi_dlopen.html">ffi_dlopen()</a></code>, or what <code><a href="ffi_dlopen.html">ffi_dlopen()</a></code> takes
-to open one.</p></dd>
+to open one. A library opened here is closed again, and given back to
+the system, if the header then fails to preprocess, parse or bind.</p></dd>
 
 
 <dt id="arg-include">include<a class="anchor" aria-label="anchor" href="#arg-include"></a></dt>

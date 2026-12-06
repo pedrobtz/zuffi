@@ -71,9 +71,9 @@ keeps and calls later. It is made with libffi's closure API (design
 
 
 <dt id="arg-lib">lib<a class="anchor" aria-label="anchor" href="#arg-lib"></a></dt>
-<dd><p><code>NULL</code>, or a handle from <code><a href="ffi_dlopen.html">ffi_dlopen()</a></code> that keeps the
-callback alive until it is closed, and declares the types <code>type</code>
-names.</p></dd>
+<dd><p><code>NULL</code>, or a handle from <code><a href="ffi_dlopen.html">ffi_dlopen()</a></code> whose library keeps
+the callback alive while it is loaded, and which declares the types
+<code>type</code> names.</p></dd>
 
 
 <dt id="arg-default">default<a class="anchor" aria-label="anchor" href="#arg-default"></a></dt>
@@ -103,11 +103,14 @@ enumerator's name, and a string or pointer result stays valid until the
 callback is next called.</p>
 <p><strong>Lifetime.</strong> Passing a callback to a call keeps it alive for that call.
 A library that keeps the pointer and calls it later needs it for longer:
-with <code>lib</code>, the callback lives until <code><a href="ffi_dlopen.html">ffi_close()</a></code> closes that library,
-whatever happens to the R object; without it, the R object must be kept,
-and a callback collected while C still holds its pointer crashes the
-process. <code><a href="zuffi_ptr.html">ffi_free()</a></code> frees one at once. <code>lib</code> is also where the type
-names in <code>type</code> are read.</p>
+with <code>lib</code>, the callback lives as long as that library stays loaded,
+whatever happens to the R object. <code><a href="ffi_dlopen.html">ffi_close()</a></code> keeps the library loaded
+(see <code><a href="ffi_dlopen.html">ffi_dlopen()</a></code>), so the callback lives until R exits; only a close
+with <code>unload = TRUE</code> that leaves the library unloaded releases it.
+Without <code>lib</code>, the R object must be kept, and a callback collected while
+C still holds its pointer crashes the process. <code><a href="zuffi_ptr.html">ffi_free()</a></code> frees one at
+once, with <code>lib</code> or without. <code>lib</code> is also where the type names in
+<code>type</code> are read.</p>
 <p><strong>Errors and other jumps.</strong> An error, an interrupt or a restart in
 <code>fun</code> must not jump across the library's frames, which would corrupt the
 process. So the callback returns <code>default</code> to the library instead, and

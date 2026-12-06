@@ -121,6 +121,13 @@ again in one R session, on Linux or Windows (where a DLL that stays
 loaded cannot be overwritten), and only for a library that leaves no
 thread or handler behind.
 
+Callbacks made with `lib` (see
+[`ffi_callback()`](https://pedrobtz.github.io/zuffi/reference/ffi_callback.md))
+live as long as the library stays loaded, since it may have kept their
+addresses: a close releases them only when it leaves the library
+unloaded, which needs `unload = TRUE` and no other reference to the
+library.
+
 A library that is still loaded is what the system loader returns for its
 path, whatever the file holds now. So when the file has changed since it
 was loaded (a rebuild), `ffi_dlopen()` refuses it with a
@@ -137,6 +144,6 @@ lib
 #> unload: FALSE
 #> 0 functions
 ffi_dlsym(lib, "cos")
-#> <zuffi_ptr void * 0x7bf674d043a0>
+#> <zuffi_ptr void * 0x74a553d7f3a0>
 ffi_close(lib)
 ```

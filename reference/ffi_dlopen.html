@@ -163,6 +163,10 @@ system may unload the library. Use it to rebuild a C library and load it
 again in one R session, on Linux or Windows (where a DLL that stays
 loaded cannot be overwritten), and only for a library that leaves no
 thread or handler behind.</p>
+<p>Callbacks made with <code>lib</code> (see <code><a href="ffi_callback.html">ffi_callback()</a></code>) live as long as the
+library stays loaded, since it may have kept their addresses: a close
+releases them only when it leaves the library unloaded, which needs
+<code>unload = TRUE</code> and no other reference to the library.</p>
 <p>A library that is still loaded is what the system loader returns for
 its path, whatever the file holds now. So when the file has changed
 since it was loaded (a rebuild), <code>ffi_dlopen()</code> refuses it with a
@@ -179,7 +183,7 @@ new file.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> unload: FALSE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 0 functions</span>
 <span class="r-in"><span><span class="fu">ffi_dlsym</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"cos"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zuffi_ptr void * 0x7bf674d043a0&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zuffi_ptr void * 0x74a553d7f3a0&gt;</span>
 <span class="r-in"><span><span class="fu">ffi_close</span><span class="op">(</span><span class="va">lib</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

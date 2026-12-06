@@ -33,7 +33,9 @@ ffi_include(
   [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md),
   or what
   [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
-  takes to open one.
+  takes to open one. A library opened here is closed again, and given
+  back to the system, if the header then fails to preprocess, parse or
+  bind.
 
 - include:
 

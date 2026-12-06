@@ -24,6 +24,48 @@
   always releases the library it opened
   ([\#54](https://github.com/pedrobtz/zuffi/issues/54)).
 
+- [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
+  no longer frees the callbacks made with `lib =` while the library
+  stays loaded, which since
+  [\#54](https://github.com/pedrobtz/zuffi/issues/54) is the default: a
+  library that kept a callback’s address and called it after the close
+  called freed memory. They are released only by a close that unloads
+  the library, or by
+  [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
+  ([\#57](https://github.com/pedrobtz/zuffi/issues/57)).
+
+- A failed
+  [`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
+  given a library’s name or path closes the library it opened and gives
+  it back to the system, as a failed
+  [`uniffi_load()`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)
+  does; before, the handle was lost with its reference
+  ([\#58](https://github.com/pedrobtz/zuffi/issues/58)).
+
+- A character vector with a class, such as
+  [`htmltools::HTML()`](https://rstudio.github.io/htmltools/reference/HTML.html)
+  or [`glue::glue()`](https://glue.tidyverse.org/reference/glue.html)
+  output, passes as its strings to a `const char *` argument, a UniFFI
+  `string` or an enum’s name, where before it needed
+  [`unclass()`](https://rdrr.io/r/base/class.html). A factor is still
+  refused, now with a message saying to use
+  [`as.character()`](https://rdrr.io/r/base/character.html)
+  ([\#51](https://github.com/pedrobtz/zuffi/issues/51)).
+
+- Errors converting a UniFFI argument or result name its UniFFI type
+  (`string`, `i32`) rather than the C type it crosses as
+  ([\#51](https://github.com/pedrobtz/zuffi/issues/51)).
+
+- The environment
+  [`uniffi_load()`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)
+  returns has class `uniffi_module` and prints the crate’s name,
+  library, contract version, functions with their arguments, objects
+  with their constructors and methods, and records, enums and errors. A
+  UniFFI function or method that returns `()` returns `NULL` invisibly.
+  [`?uniffi_load`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)
+  says that a `HashMap` arrives in Rust’s iteration order, not sorted
+  ([\#51](https://github.com/pedrobtz/zuffi/issues/51)).
+
 - Calls to scalar C functions through a vendored libffi 3.8.2: every
   integer type, `float`, `double`, `bool` and `const char *`, converted
   exactly or with a classed `zuffi_error`. 64-bit and 128-bit integers
@@ -118,13 +160,13 @@
 
 - [`ffi_callback()`](https://pedrobtz.github.io/zuffi/reference/ffi_callback.md)
   makes an R function a C function pointer, for a `qsort()` comparator
-  or a handler a library keeps (`lib =` keeps it until
-  [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)).
-  Its arguments and result convert as a call’s do. An error, interrupt
-  or restart in it never jumps across the library’s frames: the callback
-  returns `default`, and the condition carries on once the library has
-  returned. A callback called from another thread returns `default`
-  without touching R, and the next call raises a `zuffi_thread_error`.
+  or a handler a library keeps (`lib =` keeps it while the library stays
+  loaded). Its arguments and result convert as a call’s do. An error,
+  interrupt or restart in it never jumps across the library’s frames:
+  the callback returns `default`, and the condition carries on once the
+  library has returned. A callback called from another thread returns
+  `default` without touching R, and the next call raises a
+  `zuffi_thread_error`.
   [`ffi_cast()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
   to a function-pointer type makes an R function that calls the pointer.
   `zuffi_info()$closures` says whether callbacks can be made.

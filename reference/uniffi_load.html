@@ -98,9 +98,12 @@ system unload it. Passed to <code><a href="ffi_dlopen.html">ffi_dlopen()</a></co
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An environment, locked, holding the crate's functions and
-constructors. The library's handle is in it as <code>.lib</code>; <code><a href="ffi_dlopen.html">ffi_close()</a></code>
-refuses it while one of the crate's objects lives.</p>
+    <p>An environment of class <code>uniffi_module</code>, locked, holding the
+crate's functions and constructors. It prints the crate's name, its
+library, the contract version, how 64-bit integers arrive, and the
+functions, objects and types the bindings describe. The library's
+handle is in it as <code>.lib</code>; <code><a href="ffi_dlopen.html">ffi_close()</a></code> refuses it while one of the
+crate's objects lives.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -122,7 +125,16 @@ Briefly: records are named lists, flat enums strings, enums with data
 lists with a <code>variant</code> field, <code>Option&lt;T&gt;</code> <code>NULL</code> or the value, objects
 environments whose Rust side is freed by the garbage collector or at once
 by <code><a href="zuffi_ptr.html">ffi_free()</a></code>, and an <code>Err</code> a condition of class
-<code>c("&lt;crate&gt;_&lt;Error&gt;", "uniffi_error", "zuffi_error")</code>.</p>
+<code>c("&lt;crate&gt;_&lt;Error&gt;", "uniffi_error", "zuffi_error")</code>. A function that
+returns <code>()</code> returns <code>NULL</code> invisibly.</p>
+<p>A string argument takes a character vector whatever its class, such as
+the result of <code><a href="https://rstudio.github.io/htmltools/reference/HTML.html" class="external-link">htmltools::HTML()</a></code> or <code><a href="https://glue.tidyverse.org/reference/glue.html" class="external-link">glue::glue()</a></code>, and passes its
+strings. A factor is refused: its values are integer codes, so give
+<code><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character()</a></code> of it.</p>
+<p>A <code>HashMap</code> arrives as a named list in the order Rust's code iterated
+it, which for a <code>HashMap</code> is no particular order and may change from one
+call to the next. zuffi does not sort it: sort it by name where order
+matters, as in <code>x[order(names(x))]</code>.</p>
 <p>The bindings are R code, evaluated as <code><a href="https://rdrr.io/r/base/source.html" class="external-link">source()</a></code> would: load only files
 you trust, as you would only load libraries you trust.</p>
 <p>By default the library stays loaded until R exits, even after

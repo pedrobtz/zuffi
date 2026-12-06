@@ -25,8 +25,8 @@ ffi_callback(fun, type, lib = NULL, default = NULL)
 
   `NULL`, or a handle from
   [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
-  that keeps the callback alive until it is closed, and declares the
-  types `type` names.
+  whose library keeps the callback alive while it is loaded, and which
+  declares the types `type` names.
 
 - default:
 
@@ -57,14 +57,18 @@ or pointer result stays valid until the callback is next called.
 
 **Lifetime.** Passing a callback to a call keeps it alive for that call.
 A library that keeps the pointer and calls it later needs it for longer:
-with `lib`, the callback lives until
+with `lib`, the callback lives as long as that library stays loaded,
+whatever happens to the R object.
 [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
-closes that library, whatever happens to the R object; without it, the R
+keeps the library loaded (see
+[`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)),
+so the callback lives until R exits; only a close with `unload = TRUE`
+that leaves the library unloaded releases it. Without `lib`, the R
 object must be kept, and a callback collected while C still holds its
 pointer crashes the process.
 [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
-frees one at once. `lib` is also where the type names in `type` are
-read.
+frees one at once, with `lib` or without. `lib` is also where the type
+names in `type` are read.
 
 **Errors and other jumps.** An error, an interrupt or a restart in `fun`
 must not jump across the library's frames, which would corrupt the

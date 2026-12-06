@@ -48,8 +48,11 @@ uniffi_load(
 
 ## Value
 
-An environment, locked, holding the crate's functions and constructors.
-The library's handle is in it as `.lib`;
+An environment of class `uniffi_module`, locked, holding the crate's
+functions and constructors. It prints the crate's name, its library, the
+contract version, how 64-bit integers arrive, and the functions, objects
+and types the bindings describe. The library's handle is in it as
+`.lib`;
 [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
 refuses it while one of the crate's objects lives.
 
@@ -77,7 +80,20 @@ environments whose Rust side is freed by the garbage collector or at
 once by
 [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md),
 and an `Err` a condition of class
-`c("<crate>_<Error>", "uniffi_error", "zuffi_error")`.
+`c("<crate>_<Error>", "uniffi_error", "zuffi_error")`. A function that
+returns `()` returns `NULL` invisibly.
+
+A string argument takes a character vector whatever its class, such as
+the result of
+[`htmltools::HTML()`](https://rstudio.github.io/htmltools/reference/HTML.html)
+or [`glue::glue()`](https://glue.tidyverse.org/reference/glue.html), and
+passes its strings. A factor is refused: its values are integer codes,
+so give [`as.character()`](https://rdrr.io/r/base/character.html) of it.
+
+A `HashMap` arrives as a named list in the order Rust's code iterated
+it, which for a `HashMap` is no particular order and may change from one
+call to the next. zuffi does not sort it: sort it by name where order
+matters, as in `x[order(names(x))]`.
 
 The bindings are R code, evaluated as
 [`source()`](https://rdrr.io/r/base/source.html) would: load only files

@@ -8,7 +8,10 @@
    the default result, in memory R never moves), the R function, the tags
    and struct layouts of its positions, the default value and the last
    result. The closure is freed by the finaliser, or by ffi_free(); one
-   made with `lib =` is preserved until ffi_close() closes that library.
+   made with `lib =` is preserved until ffi_free() frees it, or until an
+   ffi_close() with `unload = TRUE` leaves the library unloaded (D17):
+   otherwise the library's code stays loaded and may call it, so it
+   lives until R exits.
 
    Three rules hold whenever the library calls one:
 

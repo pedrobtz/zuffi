@@ -242,32 +242,28 @@ test_that("a function type, a typedef and named parameters are read as C reads t
   expect_identical(ptr_info(ffi_callback(function() NULL, "void (*)()"))$type, "void (*)(void)")
 })
 
-test_that("a callback kept by its library outlives its R object and ffi_close() (#57)", {
+test_that("a callback kept by its library outlives ffi_close(), and the kept R object frees it after (#57)", {
   lib <- callback_lib()
   live <- live_finalisers()
-  local({
-    cb <- ffi_callback(function(x) x * 2L, "int (*)(int)", lib = lib)
-    lib$fx_cb_store(cb)
-  })
-  gc()
-  gc()
-  # still alive (checked first: were it freed, the call below would crash)
-  expect_identical(live_finalisers(), live + 1L)
+  cb <- ffi_callback(function(x) x * 2L, "int (*)(int)", lib = lib)
+  lib$fx_cb_store(cb)
   # Oracle: the fixture's own call through the pointer it kept.
   expect_identical(lib$fx_cb_stored(21L), 42L)
   # ffi_close() keeps the library loaded (D16), and the pointer it kept
-  # with it: the callback stays, though nothing in R refers to it
+  # with it: the callback stays
   ffi_close(lib)
   gc()
   expect_identical(live_finalisers(), live + 1L)
+  expect_identical(ptr_info(cb)$own, "callback")
   # Oracle: the library calls the pointer it kept, from a new handle, after
   # new closures were made where a freed one would be reused
   others <- closure_churn()
   again <- callback_lib()
   expect_identical(again$fx_cb_stored(21L), 42L)
-  # it goes only when freed
+  # the documented way out: the library lets go of the pointer, then
+  # ffi_free() of the callback kept in R
   again$fx_cb_store(NULL)
-  ffi_free(lib_types(lib)$callbacks[[1]])
+  ffi_free(cb)
   rm(others)
   expect_identical(live_finalisers(), live)
 })
@@ -351,6 +347,25 @@ test_that("ffi_free() frees a callback now, and it is then unusable", {
   expect_error(ffi_cast(cb, "void *"), class = "zuffi_freed_error")
   # and closing the library after it is no problem
   expect_no_error(ffi_close(lib))
+})
+
+test_that("ffi_free() of a lib = callback lets its function go while the handle lives (#57)", {
+  lib <- callback_lib()
+  seen <- new.env()
+  local({
+    env <- new.env()
+    reg.finalizer(env, function(e) assign("collected", TRUE, envir = seen))
+    fun <- local(function(x) x, envir = env)
+    cb <- ffi_callback(fun, "int (*)(int)", lib = lib)
+    expect_identical(lib$fx_cb_run(cb, 3L), 1L + 2L + 3L)
+    ffi_free(cb)
+  })
+  gc()
+  gc()
+  # Oracle: R's own finaliser on the environment `fun` captured, run once
+  # nothing reaches it; `lib` is still referenced here
+  expect_true(isTRUE(seen$collected))
+  expect_true(is.environment(lib_types(lib)))
 })
 
 test_that("a callback cannot be freed while it runs, or owned", {

@@ -420,8 +420,11 @@ ffi_free <- function(ptr) {
     .Call(zuffi_uniffi_free, ptr)
     return(invisible(NULL))
   }
-  ptr_info(ptr)
+  info <- ptr_info(ptr)
   .Call(zuffi_ptr_free, ptr)
+  if (identical(info$own, "callback") && inherits(info$lib, "zuffi_lib")) {
+    forget_freed_callbacks(info$lib)
+  }
   invisible(NULL)
 }
 

@@ -408,8 +408,11 @@ test_that("ffi_cast() to a function-pointer type gives a function that calls it"
   h <- ffi_cast(ffi_callback(function(x) stop("inside"), "int (*)(int)"), "int (*)(int)")
   expect_error(h(1L), "inside")
   # a function-pointer member of a struct, written and called back
+  # (the callback kept in R: the struct's copy of its address does not
+  # keep it, and a collected one called through the struct crashes)
   s <- ffi_new(lib, "struct fx_fnptr")
-  s$cb <- ffi_callback(function(x, ctx) x + 1L, "int (*)(int, void *)")
+  cb <- ffi_callback(function(x, ctx) x + 1L, "int (*)(int, void *)")
+  s$cb <- cb
   k <- ffi_cast(s$cb, "int (*)(int, void *)")
   expect_identical(k(41L, NULL), 42L)
   # what cannot be called

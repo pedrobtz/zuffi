@@ -34,6 +34,17 @@
   [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
   ([\#57](https://github.com/pedrobtz/zuffi/issues/57)).
 
+- [`?ffi_callback`](https://pedrobtz.github.io/zuffi/reference/ffi_callback.md)
+  says how to free a callback made with `lib =` before R exits: keep it,
+  and call
+  [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
+  once the library has dropped the pointer.
+  [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
+  of such a callback now also lets go of its function and the
+  environment it captured, which the library’s handle kept alive until
+  the handle was collected
+  ([\#57](https://github.com/pedrobtz/zuffi/issues/57)).
+
 - A failed
   [`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
   given a library’s name or path closes the library it opened and gives
@@ -60,8 +71,9 @@
   [`uniffi_load()`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)
   returns has class `uniffi_module` and prints the crate’s name,
   library, contract version, functions with their arguments, objects
-  with their constructors and methods, and records, enums and errors. A
-  UniFFI function or method that returns `()` returns `NULL` invisibly.
+  with their constructors and methods, and records, enums, errors and
+  custom types, a custom type with the type it crosses as. A UniFFI
+  function or method that returns `()` returns `NULL` invisibly.
   [`?uniffi_load`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)
   says that a `HashMap` arrives in Rust’s iteration order, not sorted
   ([\#51](https://github.com/pedrobtz/zuffi/issues/51)).

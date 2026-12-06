@@ -51,8 +51,8 @@ uniffi_load(
 An environment of class `uniffi_module`, locked, holding the crate's
 functions and constructors. It prints the crate's name, its library, the
 contract version, how 64-bit integers arrive, and the functions, objects
-and types the bindings describe. The library's handle is in it as
-`.lib`;
+and types the bindings describe, a custom type with the type it crosses
+as. The library's handle is in it as `.lib`;
 [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
 refuses it while one of the crate's objects lives.
 

@@ -63,9 +63,13 @@ whatever happens to the R object.
 keeps the library loaded (see
 [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)),
 so the callback lives until R exits; only a close with `unload = TRUE`
-that leaves the library unloaded releases it. Without `lib`, the R
-object must be kept, and a callback collected while C still holds its
-pointer crashes the process.
+that leaves the library unloaded releases it. To free a callback made
+with `lib` sooner, keep its R object, and call `ffi_free(cb)` once the
+library has dropped the pointer (with its own unregister call, say). One
+whose R object is dropped lives until R exits, and keeps `fun` and its
+environment alive with it. Without `lib`, the R object must be kept, and
+a callback collected while C still holds its pointer crashes the
+process.
 [`ffi_free()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)
 frees one at once, with `lib` or without. `lib` is also where the type
 names in `type` are read.

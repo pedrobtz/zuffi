@@ -101,9 +101,9 @@ system unload it. Passed to <code><a href="ffi_dlopen.html">ffi_dlopen()</a></co
     <p>An environment of class <code>uniffi_module</code>, locked, holding the
 crate's functions and constructors. It prints the crate's name, its
 library, the contract version, how 64-bit integers arrive, and the
-functions, objects and types the bindings describe. The library's
-handle is in it as <code>.lib</code>; <code><a href="ffi_dlopen.html">ffi_close()</a></code> refuses it while one of the
-crate's objects lives.</p>
+functions, objects and types the bindings describe, a custom type
+with the type it crosses as. The library's handle is in it as <code>.lib</code>;
+<code><a href="ffi_dlopen.html">ffi_close()</a></code> refuses it while one of the crate's objects lives.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

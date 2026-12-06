@@ -107,6 +107,10 @@ with <code>lib</code>, the callback lives as long as that library stays loaded,
 whatever happens to the R object. <code><a href="ffi_dlopen.html">ffi_close()</a></code> keeps the library loaded
 (see <code><a href="ffi_dlopen.html">ffi_dlopen()</a></code>), so the callback lives until R exits; only a close
 with <code>unload = TRUE</code> that leaves the library unloaded releases it.
+To free a callback made with <code>lib</code> sooner, keep its R object, and call
+<code>ffi_free(cb)</code> once the library has dropped the pointer (with its own
+unregister call, say). One whose R object is dropped lives until R
+exits, and keeps <code>fun</code> and its environment alive with it.
 Without <code>lib</code>, the R object must be kept, and a callback collected while
 C still holds its pointer crashes the process. <code><a href="zuffi_ptr.html">ffi_free()</a></code> frees one at
 once, with <code>lib</code> or without. <code>lib</code> is also where the type names in

@@ -239,14 +239,16 @@ zmock_more_bindings <- function() {
 # What a bindings file describes, read from its calls by R's parser (not
 # by evaluating them), as an oracle for the module's print(): each function
 # as `name(args)`, constructors apart by object, each object's methods, and
-# the records, enums and errors (#51).
+# the records, enums and errors, and the custom types as `Name (type)`
+# (#51).
 bindings_outline <- function(file) {
   out <- list(
     functions = character(),
     objects = list(),
     record = character(),
     enum = character(),
-    error = character()
+    error = character(),
+    custom = character()
   )
   sig <- function(name, call) {
     args <- if (is.null(call$args)) {
@@ -289,7 +291,11 @@ bindings_outline <- function(file) {
       },
       uniffi_record = out$record <- c(out$record, call$name),
       uniffi_enum = out$enum <- c(out$enum, call$name),
-      uniffi_error = out$error <- c(out$error, call$name)
+      uniffi_error = out$error <- c(out$error, call$name),
+      uniffi_custom = out$custom <- c(
+        out$custom,
+        sprintf("%s (%s)", call$name, call$type)
+      )
     )
   }
   out

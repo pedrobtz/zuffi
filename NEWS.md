@@ -17,6 +17,11 @@
   that kept a callback's address and called it after the close called
   freed memory. They are released only by a close that unloads the
   library, or by `ffi_free()` (#57).
+* `?ffi_callback` says how to free a callback made with `lib =` before R
+  exits: keep it, and call `ffi_free()` once the library has dropped the
+  pointer. `ffi_free()` of such a callback now also lets go of its
+  function and the environment it captured, which the library's handle
+  kept alive until the handle was collected (#57).
 * A failed `ffi_include()` given a library's name or path closes the
   library it opened and gives it back to the system, as a failed
   `uniffi_load()` does; before, the handle was lost with its reference
@@ -31,7 +36,8 @@
 * The environment `uniffi_load()` returns has class `uniffi_module` and
   prints the crate's name, library, contract version, functions with
   their arguments, objects with their constructors and methods, and
-  records, enums and errors. A UniFFI function or method that returns
+  records, enums, errors and custom types, a custom type with the type
+  it crosses as. A UniFFI function or method that returns
   `()` returns `NULL` invisibly. `?uniffi_load` says that a `HashMap`
   arrives in Rust's iteration order, not sorted (#51).
 * Calls to scalar C functions through a vendored libffi 3.8.2: every

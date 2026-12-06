@@ -17,4 +17,5 @@
       1 record: Point
       2 enums: Color, Shape
       2 errors: MathError, ParseError
+      1 custom type: Celsius (f64)
 

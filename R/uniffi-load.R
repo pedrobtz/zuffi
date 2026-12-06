@@ -69,9 +69,9 @@
 #' @return An environment of class `uniffi_module`, locked, holding the
 #'   crate's functions and constructors. It prints the crate's name, its
 #'   library, the contract version, how 64-bit integers arrive, and the
-#'   functions, objects and types the bindings describe. The library's
-#'   handle is in it as `.lib`; [ffi_close()] refuses it while one of the
-#'   crate's objects lives.
+#'   functions, objects and types the bindings describe, a custom type
+#'   with the type it crosses as. The library's handle is in it as `.lib`;
+#'   [ffi_close()] refuses it while one of the crate's objects lives.
 #' @export
 #' @examples
 #' \dontrun{
@@ -229,6 +229,20 @@ print.uniffi_module <- function(x, ...) {
         sep = ""
       )
     }
+  }
+  # custom types, each with the type it crosses as
+  customs <- sort(names(kinds)[kinds == "custom"], method = "radix")
+  if (length(customs)) {
+    under <- vapply(customs, function(t) types[[t]]$type, "")
+    cat(
+      length(customs),
+      " custom type",
+      if (length(customs) != 1L) "s",
+      ": ",
+      paste0(customs, " (", under, ")", collapse = ", "),
+      "\n",
+      sep = ""
+    )
   }
   invisible(x)
 }

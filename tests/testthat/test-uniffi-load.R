@@ -39,6 +39,8 @@ test_that("the module prints its crate, library, contract and what it holds (#51
   expect_true("    constructors: Thing_new(slot)" %in% out)
   expect_true("    methods: slot()" %in% out)
   expect_false(any(grepl("^  Thing_new", out)))
+  # a custom type with the type it crosses as
+  expect_true("1 custom type: Celsius (f64)" %in% out)
   expect_snapshot(print(m), transform = function(x) {
     gsub(path, "<path>", x, fixed = TRUE)
   })
@@ -271,6 +273,14 @@ test_that("the fixture crate's module prints every function, object and type its
       want[[k]]
     )
   }
+  # custom types, each with the type it crosses as
+  expect_gt(length(want$custom), 0L)
+  line <- out[startsWith(out, sprintf("%d custom type", length(want$custom)))]
+  expect_length(line, 1L)
+  expect_setequal(
+    strsplit(sub("^[^:]*: ", "", line), ", ", fixed = TRUE)[[1]],
+    want$custom
+  )
 })
 
 test_that("bindings from one build refuse a library from another, naming the function", {

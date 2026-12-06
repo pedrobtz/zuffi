@@ -28,9 +28,9 @@ system unload it. Passed to \code{\link[=ffi_dlopen]{ffi_dlopen()}}.}
 An environment of class \code{uniffi_module}, locked, holding the
 crate's functions and constructors. It prints the crate's name, its
 library, the contract version, how 64-bit integers arrive, and the
-functions, objects and types the bindings describe. The library's
-handle is in it as \code{.lib}; \code{\link[=ffi_close]{ffi_close()}} refuses it while one of the
-crate's objects lives.
+functions, objects and types the bindings describe, a custom type
+with the type it crosses as. The library's handle is in it as \code{.lib};
+\code{\link[=ffi_close]{ffi_close()}} refuses it while one of the crate's objects lives.
 }
 \description{
 \code{uniffi_load()} opens a library built from a Rust crate that uses

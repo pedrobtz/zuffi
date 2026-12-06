@@ -19,7 +19,8 @@ ffi_include(
 directories.}
 
 \item{lib}{A handle from \code{\link[=ffi_dlopen]{ffi_dlopen()}}, or what \code{\link[=ffi_dlopen]{ffi_dlopen()}} takes
-to open one.}
+to open one. A library opened here is closed again, and given back to
+the system, if the header then fails to preprocess, parse or bind.}
 
 \item{include}{Directories searched for headers, before the
 preprocessor's own.}

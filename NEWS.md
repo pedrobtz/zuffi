@@ -17,6 +17,10 @@
   that kept a callback's address and called it after the close called
   freed memory. They are released only by a close that unloads the
   library, or by `ffi_free()` (#57).
+* A failed `ffi_include()` given a library's name or path closes the
+  library it opened and gives it back to the system, as a failed
+  `uniffi_load()` does; before, the handle was lost with its reference
+  (#58).
 * Calls to scalar C functions through a vendored libffi 3.8.2: every
   integer type, `float`, `double`, `bool` and `const char *`, converted
   exactly or with a classed `zuffi_error`. 64-bit and 128-bit integers can

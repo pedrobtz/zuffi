@@ -640,6 +640,14 @@ definition, `struct tag;`, a typedef name) is an unnamed member, as
 `<objidl.h>`'s `_userSTGMEDIUM` needs; elsewhere it declares nothing,
 as in C11.*
 
+*Decided 2026-12-06 (#58, C): `lib` may be a name or path, which
+`ffi_include()` opens with `ffi_dlopen()`. If the include then fails
+(preprocessing, parsing or binding), it closes that handle and gives
+its loader reference back, as a failed `uniffi_load()` does (D16):
+the caller never got the handle, so nothing else could close it, and
+the failure bound nothing that could need it. A handle the caller
+passed stays the caller's, open.*
+
 What a header cannot say, `ffi_include()` cannot know. Ownership,
 array lengths, nullability and out-parameters are not in C's types. An
 optional annotations list fills them in:

@@ -64,7 +64,12 @@ its methods (<code>obj$method()</code>).</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">uniffi_load</span><span class="op">(</span><span class="va">path</span>, bindings <span class="op">=</span> <span class="cn">NULL</span>, int64 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"double"</span>, <span class="st">"zuint"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">uniffi_load</span><span class="op">(</span></span>
+<span>  <span class="va">path</span>,</span>
+<span>  bindings <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  int64 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"double"</span>, <span class="st">"zuint"</span><span class="op">)</span>,</span>
+<span>  unload <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -83,6 +88,12 @@ library that <code>uniffi-bindgen-r</code> names after the crate.</p></dd>
 <dt id="arg-int-">int64<a class="anchor" aria-label="anchor" href="#arg-int-"></a></dt>
 <dd><p>How 64-bit integers arrive, as in <code><a href="ffi_dlopen.html">ffi_dlopen()</a></code>: as doubles
 when exact, or as zuint's types.</p></dd>
+
+
+<dt id="arg-unload">unload<a class="anchor" aria-label="anchor" href="#arg-unload"></a></dt>
+<dd><p>Whether <code><a href="ffi_dlopen.html">ffi_close()</a></code> of the library's handle unloads it:
+<code>FALSE</code>, the default, keeps it loaded until R exits; <code>TRUE</code> lets the
+system unload it. Passed to <code><a href="ffi_dlopen.html">ffi_dlopen()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -114,6 +125,19 @@ by <code><a href="zuffi_ptr.html">ffi_free()</a></code>, and an <code>Err</code>
 <code>c("&lt;crate&gt;_&lt;Error&gt;", "uniffi_error", "zuffi_error")</code>.</p>
 <p>The bindings are R code, evaluated as <code><a href="https://rdrr.io/r/base/source.html" class="external-link">source()</a></code> would: load only files
 you trust, as you would only load libraries you trust.</p>
+<p>By default the library stays loaded until R exits, even after
+<code><a href="ffi_dlopen.html">ffi_close()</a></code>: a crate that runs an async runtime such as tokio, or any
+other thread pool, keeps threads in the library's code that would crash
+the process were it unloaded, and many crates keep one in a global. On
+macOS a crate's library is never unloaded anyway, since Rust's standard
+library uses thread-local variables. <code>unload = TRUE</code> lets <code><a href="ffi_dlopen.html">ffi_close()</a></code>
+unload it, to rebuild the crate and load it again in one R session on
+Linux or Windows, for a crate that leaves no thread behind. A library
+that is still loaded and whose file has changed since (a rebuild)
+refuses to load with a <code>zuffi_load_error</code>: restart R. A load that fails
+(bindings that do not match, or that raise an error) always gives back
+what it loaded, whatever <code>unload</code> says. See the Unloading section of
+<code><a href="ffi_dlopen.html">ffi_dlopen()</a></code>.</p>
     </div>
 
     <div class="section level2">

@@ -8,7 +8,21 @@
   [`ffi_dlsym()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
   looks up a symbol and
   [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
-  unloads the library.
+  closes the handle.
+
+- [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
+  keeps the library loaded unless it was opened with `unload = TRUE`
+  ([`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md),
+  [`uniffi_load()`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)):
+  a library whose threads run on after a call, such as a C thread pool
+  or a Rust crate on tokio, crashed R when its code was unloaded under
+  them. The handle prints its setting. A library that is still loaded
+  but whose file has changed since (a rebuild) refuses to open again,
+  with a `zuffi_load_error` saying to restart R, rather than run the old
+  code; and a failed
+  [`uniffi_load()`](https://pedrobtz.github.io/zuffi/reference/uniffi_load.md)
+  always releases the library it opened
+  ([\#54](https://github.com/pedrobtz/zuffi/issues/54)).
 
 - Calls to scalar C functions through a vendored libffi 3.8.2: every
   integer type, `float`, `double`, `bool` and `const char *`, converted

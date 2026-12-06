@@ -11,7 +11,12 @@ result has its methods (`obj$method()`).
 ## Usage
 
 ``` r
-uniffi_load(path, bindings = NULL, int64 = c("double", "zuint"))
+uniffi_load(
+  path,
+  bindings = NULL,
+  int64 = c("double", "zuint"),
+  unload = FALSE
+)
 ```
 
 ## Arguments
@@ -32,6 +37,14 @@ uniffi_load(path, bindings = NULL, int64 = c("double", "zuint"))
   How 64-bit integers arrive, as in
   [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md):
   as doubles when exact, or as zuint's types.
+
+- unload:
+
+  Whether
+  [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
+  of the library's handle unloads it: `FALSE`, the default, keeps it
+  loaded until R exits; `TRUE` lets the system unload it. Passed to
+  [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md).
 
 ## Value
 
@@ -69,6 +82,22 @@ and an `Err` a condition of class
 The bindings are R code, evaluated as
 [`source()`](https://rdrr.io/r/base/source.html) would: load only files
 you trust, as you would only load libraries you trust.
+
+By default the library stays loaded until R exits, even after
+[`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md):
+a crate that runs an async runtime such as tokio, or any other thread
+pool, keeps threads in the library's code that would crash the process
+were it unloaded, and many crates keep one in a global. On macOS a
+crate's library is never unloaded anyway, since Rust's standard library
+uses thread-local variables. `unload = TRUE` lets
+[`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
+unload it, to rebuild the crate and load it again in one R session on
+Linux or Windows, for a crate that leaves no thread behind. A library
+that is still loaded and whose file has changed since (a rebuild)
+refuses to load with a `zuffi_load_error`: restart R. A load that fails
+(bindings that do not match, or that raise an error) always gives back
+what it loaded, whatever `unload` says. See the Unloading section of
+[`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md).
 
 ## Examples
 

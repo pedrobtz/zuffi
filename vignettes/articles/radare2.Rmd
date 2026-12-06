@@ -103,10 +103,11 @@ cat(cmd(core, "pd 5 @ main"))
 ## Results as R values
 
 Almost every radare2 command has a variant ending in `j` that answers in
-JSON. Here it is read with jsonlite.
+JSON. Here it is read with
+[zujson](https://github.com/pedrobtz/zujson).
 
 ```{r}
-info <- jsonlite::fromJSON(cmd(core, "ij"))
+info <- zujson::json_parse(cmd(core, "ij"))
 str(info$bin[c("arch", "bits", "os", "lang", "stripped")])
 #> List of 5
 #>  $ arch    : chr "arm"
@@ -115,7 +116,7 @@ str(info$bin[c("arch", "bits", "os", "lang", "stripped")])
 #>  $ lang    : chr "c"
 #>  $ stripped: logi TRUE
 
-imports <- jsonlite::fromJSON(cmd(core, "iij"))
+imports <- zujson::json_parse(cmd(core, "iij"), data_frame = TRUE)
 nrow(imports)
 #> [1] 90
 head(imports$name, 4)
@@ -128,7 +129,7 @@ found, one row each.
 
 ```{r}
 invisible(cmd(core, "aa"))
-fns <- jsonlite::fromJSON(cmd(core, "aflj"))
+fns <- zujson::json_parse(cmd(core, "aflj"), data_frame = TRUE)
 nrow(fns)
 #> [1] 135
 head(fns[order(-fns$size), c("name", "addr", "size", "nbbs")], 5)
@@ -140,7 +141,7 @@ head(fns[order(-fns$size), c("name", "addr", "size", "nbbs")], 5)
 #> 106 sym.func.100002d78 4294978936  812   42
 ```
 
-jsonlite reads addresses as doubles, which are exact only below 2^53.
+zujson reads addresses as doubles, which are exact only below 2^53.
 That covers user-space addresses on today's systems, but not every value
 radare2 prints.
 

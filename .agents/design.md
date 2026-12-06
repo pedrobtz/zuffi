@@ -757,6 +757,9 @@ call. A library that stores the pointer needs it for longer, and
 callback's life to the library, and is the form to use for a stored
 callback: it lives while the library stays loaded, which after
 `ffi_close()` is until R exits unless the close unloaded it (D17).
+To free one sooner, the user keeps its R object and calls `ffi_free()`
+once the library has dropped the pointer; the handle then lets go of
+it too, so its function and environment are not kept with the handle.
 Without it the R object must be kept; a collected callback that C
 still calls is a crash.
 
@@ -1375,7 +1378,8 @@ which is the maintainer's (D9):
   has class `uniffi_module` and prints the crate, its library (or that
   it is closed), the contract version, `int64`, the functions with
   their arguments, the objects with their constructors and methods,
-  and the records, enums and errors.*
+  and the records, enums and errors, and the custom types with the
+  type each crosses as (#51).*
 - **Lowering.** Every argument is converted and checked in R memory
   before anything reaches the library; then each object handle is
   cloned and each buffer is made with the crate's
@@ -1814,6 +1818,14 @@ Each item says why it is worth doing and what it costs.
 - **Guard pages, canaries and process isolation.** Past the checks of
   §4.4, memory safety is the sanitizers' job, and isolation is a
   different tool.
+- **`ffi_callbacks(lib)`**, listing the callbacks a handle keeps alive
+  (#57, D17). Only the user knows when the library has let go of a
+  pointer, so an accessor invites freeing a callback that is still
+  registered, which is the crash D17 records. The way out is to keep
+  the callback's R object and `ffi_free()` it once the library has
+  dropped the pointer, as `?ffi_callback` says. None of ctypes, cffi,
+  LuaJIT or Julia lists live callbacks, and adding the accessor later
+  is backwards-compatible.
 
 ## 14. Open questions
 

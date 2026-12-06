@@ -49,6 +49,10 @@ with \code{lib}, the callback lives as long as that library stays loaded,
 whatever happens to the R object. \code{\link[=ffi_close]{ffi_close()}} keeps the library loaded
 (see \code{\link[=ffi_dlopen]{ffi_dlopen()}}), so the callback lives until R exits; only a close
 with \code{unload = TRUE} that leaves the library unloaded releases it.
+To free a callback made with \code{lib} sooner, keep its R object, and call
+\code{ffi_free(cb)} once the library has dropped the pointer (with its own
+unregister call, say). One whose R object is dropped lives until R
+exits, and keeps \code{fun} and its environment alive with it.
 Without \code{lib}, the R object must be kept, and a callback collected while
 C still holds its pointer crashes the process. \code{\link[=ffi_free]{ffi_free()}} frees one at
 once, with \code{lib} or without. \code{lib} is also where the type names in

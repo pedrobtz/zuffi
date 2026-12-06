@@ -22,6 +22,10 @@
 #' whatever happens to the R object. [ffi_close()] keeps the library loaded
 #' (see [ffi_dlopen()]), so the callback lives until R exits; only a close
 #' with `unload = TRUE` that leaves the library unloaded releases it.
+#' To free a callback made with `lib` sooner, keep its R object, and call
+#' `ffi_free(cb)` once the library has dropped the pointer (with its own
+#' unregister call, say). One whose R object is dropped lives until R
+#' exits, and keeps `fun` and its environment alive with it.
 #' Without `lib`, the R object must be kept, and a callback collected while
 #' C still holds its pointer crashes the process. [ffi_free()] frees one at
 #' once, with `lib` or without. `lib` is also where the type names in
@@ -127,6 +131,20 @@ ffi_callback <- function(fun, type, lib = NULL, default = NULL) {
     }
     cb
   })
+}
+
+# The callbacks a handle keeps (`lib =`), less those freed: a freed one
+# left in the list would keep its function, and all that function
+# captured, as long as the handle lives (#57).
+forget_freed_callbacks <- function(lib) {
+  types <- lib_types(lib)
+  live <- vapply(
+    types$callbacks,
+    function(cb) .Call(zuffi_ptr_info, cb)$own != "freed",
+    NA
+  )
+  types$callbacks <- types$callbacks[live]
+  invisible(lib)
 }
 
 # A pointer-to-function type read against the handle's declarations:

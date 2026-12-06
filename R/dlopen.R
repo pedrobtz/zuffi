@@ -54,6 +54,11 @@
 #' loaded cannot be overwritten), and only for a library that leaves no
 #' thread or handler behind.
 #'
+#' Callbacks made with `lib` (see [ffi_callback()]) live as long as the
+#' library stays loaded, since it may have kept their addresses: a close
+#' releases them only when it leaves the library unloaded, which needs
+#' `unload = TRUE` and no other reference to the library.
+#'
 #' A library that is still loaded is what the system loader returns for
 #' its path, whatever the file holds now. So when the file has changed
 #' since it was loaded (a rebuild), `ffi_dlopen()` refuses it with a
@@ -171,12 +176,24 @@ lib_close <- function(lib, unload) {
   }
   .Call(zuffi_dlclose, handle, unload)
   if (unload) forget_loaded_file(attr(lib, "path"))
-  # callbacks made with lib = live until now (design §4.5); the library
-  # that could call them is closed
-  types <- lib_types(lib)
-  for (cb in types$callbacks) .Call(zuffi_callback_tie, cb, FALSE)
-  types$callbacks <- NULL
+  # Callbacks made with lib = live as long as the library's code can call
+  # them (design §4.5, D17, #57): released only once the library has left
+  # the process. A library kept loaded, by this handle's reference or by
+  # another, may have kept their addresses and call them after this close.
+  if (unload && !library_loaded(attr(lib, "path"))) {
+    types <- lib_types(lib)
+    for (cb in types$callbacks) {
+      .Call(zuffi_callback_tie, cb, FALSE)
+    }
+    types$callbacks <- NULL
+  }
   invisible(lib)
+}
+
+# Whether the system loader still has the library at `path` (a handle's
+# loaded path) loaded. A path that cannot be asked about counts as loaded.
+library_loaded <- function(path) {
+  !is_string(path) || !nzchar(path) || .Call(zuffi_lib_loaded, path)
 }
 
 #' @export
@@ -225,7 +242,7 @@ check_loaded_file <- function(res, candidate) {
 # open maps the file afresh, and records it then.
 forget_loaded_file <- function(path) {
   if (is_string(path) && nzchar(path) && exists(path, envir = loaded_files, inherits = FALSE) &&
-    !.Call(zuffi_lib_loaded, path)) {
+    !library_loaded(path)) {
     rm(list = path, envir = loaded_files)
   }
   invisible()

@@ -231,7 +231,8 @@ void zuffi_callback_free(SEXP x) {
   release(c, x);
 }
 
-/* lib = : preserved until ffi_close() unties it (tie = FALSE). */
+/* lib = : preserved until ffi_close() unties it (tie = FALSE), which it
+   does only once the library has left the process (#57). */
 SEXP zuffi_callback_tie(SEXP x, SEXP tie) {
   zcb *c = cb_of(x);
   if (!c)

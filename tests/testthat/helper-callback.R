@@ -51,6 +51,13 @@ live_finalisers <- function() {
   .Call(zuffi_live_finalisers)
 }
 
+# Callbacks that answer -1, kept alive in a list: made after one was freed,
+# one of them takes its closure, so a library calling the freed pointer
+# reaches -1 rather than what it stored (#57).
+closure_churn <- function(n = 10L) {
+  lapply(seq_len(n), function(i) ffi_callback(function(x) -1L, "int (*)(int)"))
+}
+
 # Fault injection: closures cannot be allocated until the calling test ends.
 local_closure_failure <- function(env = parent.frame()) {
   old <- .Call(zuffi_test_closure_fail, TRUE)

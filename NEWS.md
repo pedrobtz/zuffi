@@ -12,6 +12,11 @@
   `zuffi_load_error` saying to restart R, rather than run the old code;
   and a failed `uniffi_load()` always releases the library it opened
   (#54).
+* `ffi_close()` no longer frees the callbacks made with `lib =` while
+  the library stays loaded, which since #54 is the default: a library
+  that kept a callback's address and called it after the close called
+  freed memory. They are released only by a close that unloads the
+  library, or by `ffi_free()` (#57).
 * Calls to scalar C functions through a vendored libffi 3.8.2: every
   integer type, `float`, `double`, `bool` and `const char *`, converted
   exactly or with a classed `zuffi_error`. 64-bit and 128-bit integers can
@@ -67,7 +72,8 @@
   crate and its bindings; R needs neither.
 * `ffi_callback()` makes an R function a C function pointer, for a
   `qsort()` comparator or a handler a library keeps (`lib =` keeps it
-  until `ffi_close()`). Its arguments and result convert as a call's do.
+  while the library stays loaded). Its arguments and result convert as
+  a call's do.
   An error, interrupt or restart in it never jumps across the library's
   frames: the callback returns `default`, and the condition carries on
   once the library has returned. A callback called from another thread

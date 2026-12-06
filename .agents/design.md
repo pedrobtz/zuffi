@@ -746,9 +746,11 @@ function pointer made with libffi's closure API, through
 **Lifetime.** Passing a callback to a call keeps it alive for that
 call. A library that stores the pointer needs it for longer, and
 `zuffi` cannot see that. `ffi_callback(..., lib = lib)` ties the
-callback's life to the library handle, and is the form to use for a
-stored callback. Without it the R object must be kept; a collected
-callback that C still calls is a crash.
+callback's life to the library, and is the form to use for a stored
+callback: it lives while the library stays loaded, which after
+`ffi_close()` is until R exits unless the close unloaded it (D17).
+Without it the R object must be kept; a collected callback that C
+still calls is a crash.
 
 **Threads.** A callback may only run on R's main thread, whose
 identifier is recorded when the package loads. Called from another
@@ -813,6 +815,13 @@ Decided 2026-12-03 (Stage 7, #9), all (C):
   collected. `ffi_close()` releases the library's callbacks instead of
   refusing while they are alive: this departs from D11's "refuses while
   any is alive", as callables already do (Stage 2).
+  *Amended 2026-12-06 (#57, D17): since #54 a close keeps the library
+  loaded by default, and its code may call a callback whose address it
+  kept, so `ffi_close()` releases them only once the library has left
+  the process: `unload = TRUE`, and the loader no longer has the
+  library loaded after `dlclose()` (another handle, or the loader
+  itself, may keep it). Otherwise they stay preserved until R exits
+  or `ffi_free()`.*
 - **Function-pointer types** stay `void *` in the type grammar, for
   arguments, members and results; a callback's signature is not
   checked against the parameter it is passed to. `ffi_cast(ptr, "int
@@ -902,8 +911,10 @@ because a leaf name lets dyld fall back to the working directory.
 R itself sets `DYLD_FALLBACK_LIBRARY_PATH`, so dyld's default
 directories are appended rather than left to its fallback.
 
-`ffi_close()` is explicit and refuses while an owned pointer or a
-callback of that library is alive. The collector never unloads a
+`ffi_close()` is explicit and refuses while an owned pointer of that
+library is alive; a callback made with `lib =` it neither counts nor
+releases while the library stays loaded (§4.5, D17). The collector
+never unloads a
 library (D11): one with running threads, thread-local destructors or
 exit handlers crashes the process when unloaded, and no handle can
 know that. `zuffi`'s own shared object is unloaded only when none of
@@ -1558,6 +1569,10 @@ decides it and the maintainer may overturn it.
 - **D11 (C).** The garbage collector never unloads a library. Owned
   pointers, callables and callbacks keep their handle reachable, and
   `ffi_close()` is explicit and refuses while any is alive.
+  *As built, it refuses for owned pointers only: callables (Stage 2)
+  and callbacks (Stage 7, §4.5) are not counted. Amended 2026-12-06
+  (#57, D17): a callback made with `lib =` lives as long as the
+  library stays loaded, past the close.*
 - **D12 (C).** A construct `zuffi` cannot lay out or call makes the
   types and functions that use it incomplete, with a reason, and does
   not fail the declaration or the header. The error comes at the use.
@@ -1606,6 +1621,23 @@ decides it and the maintainer may overturn it.
   R itself do not unload by default. The cost: with `FALSE`, a rebuilt
   library cannot be loaded again in the same session, and a Windows DLL
   stays locked; `unload = TRUE` keeps that loop.
+- **D17 (M), 2026-12-06.** `ffi_close()` releases the callbacks made
+  with `lib =` only when the library has really left the process:
+  `unload = TRUE`, and the loader reports it no longer loaded after
+  `dlclose()` (#57, §4.5). Otherwise they stay preserved until R exits
+  or `ffi_free()` frees one. Why, on an expert's recommendation: since
+  D16 a close keeps the library's code loaded, and a library that kept
+  a callback's address (a registered handler, a thread pool's
+  completion function) calls it after the close; released, that is a
+  call into freed closure memory. A probe showed it: a stored
+  callback, its R object dropped, a default `ffi_close()` and `gc()`,
+  then the library calling it, crashed or reached another callback,
+  and the same with `unload = TRUE` while a second handle kept the
+  library loaded. Refusing the close while such a callback lives was
+  set aside: a close with `unload = FALSE` frees nothing a callback
+  uses, and the refusal would block closing any handle with a
+  registered handler. The cost: one closure per callback, held until
+  R exits.
 
 ## 13. Later versions, in the order they are expected
 

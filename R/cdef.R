@@ -342,10 +342,21 @@ new_enum <- function(x, enum) {
   structure(x, class = "zuffi_enum", enum = enum)
 }
 
-# An enum argument or member: an integer, or one of the enum's names.
+# An enum argument or member: an integer, or one of the enum's names (a
+# character vector whatever its class). A factor is neither: its values are
+# codes, not the names it prints (#51).
 enum_value <- function(value, enum, what) {
   if (inherits(value, "zuffi_enum")) {
     return(unclass_enum(value))
+  }
+  if (is.factor(value)) {
+    zuffi_abort(
+      sprintf(
+        "%s is a factor, whose values are codes, not names: convert it with as.character().",
+        what
+      ),
+      "type"
+    )
   }
   if (is.character(value)) {
     i <- match(value, enum$names)

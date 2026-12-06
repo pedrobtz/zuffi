@@ -129,6 +129,80 @@ test_that("strings: a length and UTF-8 bytes inside a buffer, the bytes alone at
   expect_identical(lib$zmock_live_buffers(), live)
 })
 
+test_that("a character vector with a class lowers as its strings; a factor is refused (#51)", {
+  lib <- mock_lib()
+  crate <- mock_crate(lib)
+  s <- "<b>h\u00e9</b>"
+  html <- structure(s, class = c("html", "character"))
+  glued <- structure(c("a", "bc"), class = c("glue", "character"))
+  # Oracle: the bytes the mock received, written by hand, and the same as
+  # for the string with no class
+  expect_identical(
+    lowered(crate, "string", html),
+    c(charToRaw("<b>h"), h("c3a9"), charToRaw("</b>"))
+  )
+  expect_identical(lowered(crate, "string", html), lowered(crate, "string", s))
+  expect_identical(
+    lowered(crate, "option<string>", html),
+    lowered(crate, "option<string>", s)
+  )
+  expect_identical(
+    lowered(crate, "sequence<string>", glued),
+    h("00000002 00000001 61 00000002 6263")
+  )
+  expect_identical(
+    lowered(crate, "map<string, string>", list(k = glued[1])),
+    h("00000001 00000001 6b 00000001 61")
+  )
+  expect_identical(
+    lowered(crate, "Color", structure("Blue", class = "glue")),
+    h("00000003")
+  )
+  # a factor's values are codes; classed numbers and logicals stay refused
+  freed <- lib$zmock_freed_buffers()
+  expect_error(lowered(crate, "string", factor(s)), class = "zuffi_type_error")
+  expect_error(
+    lowered(crate, "sequence<string>", factor(glued)),
+    class = "zuffi_type_error"
+  )
+  expect_error(
+    lowered(crate, "Color", factor("Blue")),
+    class = "zuffi_type_error"
+  )
+  expect_error(
+    lowered(crate, "i32", structure(1L, class = "flag")),
+    class = "zuffi_type_error"
+  )
+  expect_error(
+    lowered(crate, "f64", as.difftime(1, units = "secs")),
+    class = "zuffi_type_error"
+  )
+  expect_error(
+    lowered(crate, "bool", structure(TRUE, class = "flag")),
+    class = "zuffi_type_error"
+  )
+  expect_identical(lib$zmock_freed_buffers(), freed)
+})
+
+test_that("a UniFFI value's errors name its UniFFI type, not a C one (#51)", {
+  lib <- mock_lib()
+  crate <- mock_crate(lib)
+  take <- function(type, value) lowered(crate, type, value)
+  expect_snapshot(error = TRUE, {
+    take("string", NA_character_)
+    take("string", 1)
+    take("string", factor("a"))
+    take("sequence<string>", c("a", NA))
+    take("Color", factor("Red"))
+    take("i32", 1.5)
+    take("u8", 256L)
+    take("u64", -1)
+    take("f64", 1L)
+    take("bool", NA)
+    lifted(crate, "sequence<u64>", h("00000001 ffffffffffffffff"))
+  })
+})
+
 test_that("a string R cannot hold, or bytes that are not UTF-8, are refused as they lift", {
   lib <- mock_lib()
   crate <- mock_crate(lib)

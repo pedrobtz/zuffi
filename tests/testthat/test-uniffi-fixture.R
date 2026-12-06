@@ -73,6 +73,30 @@ test_that("strings and bytes reach Rust as UTF-8 bytes, and come back", {
   expect_identical(b$echo_bytes(h("00 ff")), h("00 ff"))
 })
 
+test_that("a character vector with a class reaches Rust as its strings (#51)", {
+  b <- fixture_crate()
+  s <- "<b>h\u00e9</b>"
+  # Oracle: the bytes Rust received, and Rust's own text of the sequence
+  expect_identical(
+    b$string_bytes(structure(s, class = c("html", "character"))),
+    b$string_bytes(s)
+  )
+  expect_identical(
+    b$string_bytes(structure(s, class = c("html", "character"))),
+    c(charToRaw("<b>h"), h("c3a9"), charToRaw("</b>"))
+  )
+  expect_identical(
+    b$echo_string(structure(s, class = c("glue", "character"))),
+    s
+  )
+  glued <- structure(c("a", s), class = c("glue", "character"))
+  expect_identical(b$vec_text(glued), b$vec_text(c("a", s)))
+  expect_identical(b$opt_text(structure("x", class = "glue")), "Some(\"x\")")
+  # a factor is codes, not text
+  expect_error(b$echo_string(factor(s)), class = "zuffi_type_error")
+  expect_error(b$vec_text(factor(c("a", s))), class = "zuffi_type_error")
+})
+
 test_that("options, sequences and maps match what Rust received", {
   b <- fixture_crate()
   expect_identical(b$opt_text(NULL), "None")

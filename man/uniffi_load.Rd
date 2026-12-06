@@ -25,9 +25,12 @@ when exact, or as zuint's types.}
 system unload it. Passed to \code{\link[=ffi_dlopen]{ffi_dlopen()}}.}
 }
 \value{
-An environment, locked, holding the crate's functions and
-constructors. The library's handle is in it as \code{.lib}; \code{\link[=ffi_close]{ffi_close()}}
-refuses it while one of the crate's objects lives.
+An environment of class \code{uniffi_module}, locked, holding the
+crate's functions and constructors. It prints the crate's name, its
+library, the contract version, how 64-bit integers arrive, and the
+functions, objects and types the bindings describe. The library's
+handle is in it as \code{.lib}; \code{\link[=ffi_close]{ffi_close()}} refuses it while one of the
+crate's objects lives.
 }
 \description{
 \code{uniffi_load()} opens a library built from a Rust crate that uses
@@ -59,7 +62,18 @@ Briefly: records are named lists, flat enums strings, enums with data
 lists with a \code{variant} field, \verb{Option<T>} \code{NULL} or the value, objects
 environments whose Rust side is freed by the garbage collector or at once
 by \code{\link[=ffi_free]{ffi_free()}}, and an \code{Err} a condition of class
-\code{c("<crate>_<Error>", "uniffi_error", "zuffi_error")}.
+\code{c("<crate>_<Error>", "uniffi_error", "zuffi_error")}. A function that
+returns \verb{()} returns \code{NULL} invisibly.
+
+A string argument takes a character vector whatever its class, such as
+the result of \code{htmltools::HTML()} or \code{glue::glue()}, and passes its
+strings. A factor is refused: its values are integer codes, so give
+\code{as.character()} of it.
+
+A \code{HashMap} arrives as a named list in the order Rust's code iterated
+it, which for a \code{HashMap} is no particular order and may change from one
+call to the next. zuffi does not sort it: sort it by name where order
+matters, as in \code{x[order(names(x))]}.
 
 The bindings are R code, evaluated as \code{\link[=source]{source()}} would: load only files
 you trust, as you would only load libraries you trust.

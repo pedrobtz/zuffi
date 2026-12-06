@@ -54,11 +54,15 @@ void *zuffi_lib_handle(SEXP xp); /* NULL once closed */
 int *zuffi_lib_owned(SEXP xp);
 
 /* Where a value goes or comes from, for messages: argument `index` (from
-   1; 0 for the result) of `fun`, or, with fun NULL, the text in `arg`. */
+   1; 0 for the result) of `fun`, or, with fun NULL, the text in `arg`.
+   `uniffi` is the UniFFI type (`string`, `i32`) of a value lowered for or
+   lifted from a UniFFI call, which messages then name instead of the C
+   type it crosses as; NULL for C (#51). */
 typedef struct {
   const char *fun;
   int index;
   const char *arg;
+  const char *uniffi;
 } zwhere;
 
 /* Conversions of one element of an R vector to C memory, and of C memory

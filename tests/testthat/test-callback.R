@@ -104,6 +104,15 @@ test_that("floats, doubles, bools, strings, pointers, structs and enums cross bo
   expect_identical(Encoding(got), "UTF-8")
   expect_identical(lib$fx_cb_string(scb, NULL), 0)
   expect_null(got)
+  # a string result with a class reaches C as its string (#51)
+  gcb <- ffi_callback(
+    function(s) structure(paste0(s, "!"), class = c("glue", "character")),
+    "const char *(*)(const char *)"
+  )
+  expect_identical(
+    format(lib$fx_cb_string(gcb, s), scientific = FALSE),
+    .Call(zuffi_test_hash, charToRaw(enc2utf8(paste0(s, "!"))))
+  )
   # a string in another encoding reaches C as UTF-8
   latin <- iconv("h\u00e9llo", "UTF-8", "latin1")
   expect_identical(Encoding(latin), "latin1")

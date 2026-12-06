@@ -212,6 +212,59 @@ test_that("bool, double and string arguments refuse NA and the wrong type", {
   expect_refused(lib, lib$fx_hash(bad), "encoding")
 })
 
+test_that("a character vector with a class or attributes crosses as its strings (#51)", {
+  skip_if_no_target()
+  lib <- fixture_lib()
+  fx_declare(lib, "fx_hash", "uint32_t", c(s = "const char *"))
+  s <- "<b>h\u00e9</b>"
+  # Oracle: the fixture's hash of the bytes it received, for the same
+  # string with no class, and computed directly
+  plain <- lib$fx_hash(s)
+  expect_identical(
+    format(plain, scientific = FALSE),
+    .Call(zuffi_test_hash, charToRaw(enc2utf8(s)))
+  )
+  # htmltools::HTML(), glue::glue() and a named string, as they store it
+  expect_identical(
+    lib$fx_hash(structure(s, class = c("html", "character"))),
+    plain
+  )
+  expect_identical(
+    lib$fx_hash(structure(s, class = c("glue", "character"))),
+    plain
+  )
+  expect_identical(lib$fx_hash(c(a = s)), plain)
+  # and through `...`: Oracle, the C library's vsnprintf() in the fixture
+  fx_declare(
+    lib,
+    "fx_format",
+    "const char *",
+    c(fmt = "const char *"),
+    variadic = TRUE
+  )
+  glued <- structure("%s|%s", class = c("glue", "character"))
+  expect_identical(
+    lib$fx_format(
+      glued,
+      ffi_arg(structure("a", class = "glue"), "const char *"),
+      ffi_arg("b", "const char *")
+    ),
+    "a|b"
+  )
+  # a factor's values are its codes, not its text; classed numbers and
+  # logicals stay refused
+  expect_refused(lib, lib$fx_hash(factor(s)), "type")
+  fx_declare(lib, "fx_bool_xor", "bool", c("bool", "bool"))
+  expect_refused(
+    lib,
+    lib$fx_bool_xor(structure(TRUE, class = "flag"), TRUE),
+    "type"
+  )
+  fx_declare(lib, "fx_sum3", "int", c(a = "int", b = "int", c = "int"))
+  expect_refused(lib, lib$fx_sum3(factor("a"), 1L, 1L), "type")
+  expect_snapshot(lib$fx_hash(factor(s)), error = TRUE)
+})
+
 test_that("a string in the session's encoding reaches C as R's iconv() makes it UTF-8", {
   skip_if_no_target()
   # #41. A string marked neither UTF-8 nor Latin-1 is the session's own

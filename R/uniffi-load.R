@@ -28,7 +28,18 @@
 #' lists with a `variant` field, `Option<T>` `NULL` or the value, objects
 #' environments whose Rust side is freed by the garbage collector or at once
 #' by [ffi_free()], and an `Err` a condition of class
-#' `c("<crate>_<Error>", "uniffi_error", "zuffi_error")`.
+#' `c("<crate>_<Error>", "uniffi_error", "zuffi_error")`. A function that
+#' returns `()` returns `NULL` invisibly.
+#'
+#' A string argument takes a character vector whatever its class, such as
+#' the result of `htmltools::HTML()` or `glue::glue()`, and passes its
+#' strings. A factor is refused: its values are integer codes, so give
+#' `as.character()` of it.
+#'
+#' A `HashMap` arrives as a named list in the order Rust's code iterated
+#' it, which for a `HashMap` is no particular order and may change from one
+#' call to the next. zuffi does not sort it: sort it by name where order
+#' matters, as in `x[order(names(x))]`.
 #'
 #' The bindings are R code, evaluated as [source()] would: load only files
 #' you trust, as you would only load libraries you trust.
@@ -55,9 +66,12 @@
 #' @param unload Whether [ffi_close()] of the library's handle unloads it:
 #'   `FALSE`, the default, keeps it loaded until R exits; `TRUE` lets the
 #'   system unload it. Passed to [ffi_dlopen()].
-#' @return An environment, locked, holding the crate's functions and
-#'   constructors. The library's handle is in it as `.lib`; [ffi_close()]
-#'   refuses it while one of the crate's objects lives.
+#' @return An environment of class `uniffi_module`, locked, holding the
+#'   crate's functions and constructors. It prints the crate's name, its
+#'   library, the contract version, how 64-bit integers arrive, and the
+#'   functions, objects and types the bindings describe. The library's
+#'   handle is in it as `.lib`; [ffi_close()] refuses it while one of the
+#'   crate's objects lives.
 #' @export
 #' @examples
 #' \dontrun{
@@ -107,9 +121,140 @@ uniffi_load <- function(path, bindings = NULL, int64 = c("double", "zuint"),
     m$.lib <- lib
     sys.source(bindings, envir = m, keep.source = FALSE, toplevel.env = asNamespace("zuffi"))
     lockEnvironment(m, bindings = TRUE)
+    class(m) <- "uniffi_module"
     loaded <- TRUE
     m
   })
+}
+
+#' @export
+print.uniffi_module <- function(x, ...) {
+  lib <- get0(".lib", envir = x, inherits = FALSE)
+  is_lib <- inherits(lib, "zuffi_lib")
+  open <- is_lib && .Call(zuffi_lib_is_open, lib_handle(lib))
+  crate <- module_crate(x)
+  types <- if (!is.null(crate)) crate$types else emptyenv()
+  cat(
+    "<uniffi_module",
+    if (!is.null(crate)) paste0(" ", crate$namespace),
+    "> ",
+    if (is_lib) attr(lib, "path") else "(no library)",
+    if (is_lib && !open) " (closed)",
+    "\n",
+    sep = ""
+  )
+  if (!is.null(crate$contract)) {
+    cat("contract: ", crate$contract, "\n", sep = "")
+  }
+  if (is_lib) {
+    cat("int64: ", attr(lib, "int64"), "\n", sep = "")
+  }
+
+  # functions, and constructors, which belong to their object
+  funs <- character()
+  ctors <- list()
+  for (name in sort(ls(x), method = "radix")) {
+    f <- get(name, envir = x, inherits = FALSE)
+    if (!is.function(f)) {
+      next
+    }
+    env <- environment(f)
+    object <- if (is.environment(env)) {
+      get0(".zuffi_object", envir = env, inherits = FALSE)
+    }
+    if (is_string(object)) {
+      ctors[[object]] <- c(ctors[[object]], signature_text(name, f))
+    } else {
+      funs <- c(funs, signature_text(name, f))
+    }
+  }
+  cat(
+    length(funs),
+    " function",
+    if (length(funs) != 1L) "s",
+    if (length(funs)) ":",
+    "\n",
+    sep = ""
+  )
+  for (f in funs) {
+    cat("  ", f, "\n", sep = "")
+  }
+
+  kinds <- vapply(ls(types), function(t) uniffi_type_kind(types[[t]]), "")
+  names(kinds) <- ls(types)
+  objects <- sort(
+    unique(c(names(kinds)[kinds == "object"], names(ctors))),
+    method = "radix"
+  )
+  if (length(objects)) {
+    cat(
+      length(objects),
+      " object",
+      if (length(objects) != 1L) "s",
+      ":\n",
+      sep = ""
+    )
+  }
+  for (o in objects) {
+    cat("  ", o, "\n", sep = "")
+    if (length(ctors[[o]])) {
+      cat(
+        "    constructors: ",
+        paste(ctors[[o]], collapse = ", "),
+        "\n",
+        sep = ""
+      )
+    }
+    methods <- types[[o]]$methods
+    if (is.environment(methods) && length(ls(methods))) {
+      ms <- vapply(
+        sort(ls(methods), method = "radix"),
+        function(m) signature_text(m, methods[[m]]),
+        ""
+      )
+      cat("    methods: ", paste(ms, collapse = ", "), "\n", sep = "")
+    }
+  }
+  for (k in c("record", "enum", "error")) {
+    these <- sort(names(kinds)[kinds == k], method = "radix")
+    if (length(these)) {
+      cat(
+        length(these),
+        " ",
+        k,
+        if (length(these) != 1L) "s",
+        ": ",
+        paste(these, collapse = ", "),
+        "\n",
+        sep = ""
+      )
+    }
+  }
+  invisible(x)
+}
+
+# The crate context the bindings made (uniffi_crate()), or NULL.
+module_crate <- function(m) {
+  for (name in ls(m, all.names = TRUE)) {
+    v <- get(name, envir = m, inherits = FALSE)
+    if (inherits(v, "zuffi_uniffi_crate")) {
+      return(v)
+    }
+  }
+  NULL
+}
+
+# What a type the bindings described is, as print() lists it.
+uniffi_type_kind <- function(desc) {
+  if (identical(desc$kind, "enum") && isTRUE(desc$error)) {
+    "error"
+  } else {
+    desc$kind %||% ""
+  }
+}
+
+signature_text <- function(name, f) {
+  paste0(name, "(", paste(names(formals(f)), collapse = ", "), ")")
 }
 
 # A library uniffi_load() could not load: what its bindings made is

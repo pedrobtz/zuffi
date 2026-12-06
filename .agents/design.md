@@ -1123,7 +1123,7 @@ zuffi_info()                            # libffi version, target, closures,
 | `double` | double; `NA_real_` crosses as the NaN it is | double |
 | `long double` | not by value in v0.1.0 | not by value in v0.1.0 |
 | `bool` | logical, no `NA` | logical |
-| `const char *` | one string, UTF-8 validated, no `NA`; `NULL` for a null pointer | a string, UTF-8 validated; `NULL` for a null pointer |
+| `const char *` | one string, UTF-8 validated, no `NA`, whatever the vector's class; `NULL` for a null pointer | a string, UTF-8 validated; `NULL` for a null pointer |
 | `char *` | `zuffi_ptr`, or a buffer with a direction | `zuffi_ptr`; `ffi_string()` copies it, and nobody has said who frees it |
 | `T *` with known element type | matching vector (no copy if `const`; a direction if not) or `zuffi_ptr` | `zuffi_ptr` |
 | `void *` | `zuffi_ptr`, raw vector, or `NULL` | `zuffi_ptr` or `NULL` |
@@ -1149,6 +1149,14 @@ Notes on the table:
   The underlying type follows the host compiler's rule.
 - **`char`** is signed or unsigned as the host ABI says: unsigned on
   Linux aarch64, signed on the other tested targets.
+- **Classes.** A character vector crosses as its strings whatever its
+  class or attributes (`htmltools::HTML()`, `glue::glue()`), for
+  `const char *` and for UniFFI's `string`, and an enum takes a name
+  that has a class. A number or logical with a class (a date, a
+  `difftime`, a factor) is refused, since the class gives the numbers a
+  meaning the library would not see; a factor's error says to use
+  `as.character()`, because its values are codes, not the text it
+  prints. *Decided 2026-12-06 by the maintainer (M), #51, D18.*
 
 ## 7. Rust through UniFFI
 
@@ -1356,6 +1364,18 @@ which is the maintainer's (D9):
   type. Strings lower as UTF-8 whatever their declared encoding, and
   a string that is not valid UTF-8 or holds a NUL is an `encoding`
   error both ways.
+  *Amended 2026-12-06 (#51, D18): a string lowers whatever the class of
+  its character vector, and a factor is refused (§6). A map lifts in
+  the order of its bytes, which is the order the crate's Rust code
+  iterated it, for a `HashMap` no particular order; zuffi does not
+  sort it, and `?uniffi_load` says to sort by name where order
+  matters. A function or method that returns `()` returns `NULL`
+  invisibly. An argument's error names its UniFFI type (`string`,
+  `i32`), not the C type it crosses as. `uniffi_load()`'s environment
+  has class `uniffi_module` and prints the crate, its library (or that
+  it is closed), the contract version, `int64`, the functions with
+  their arguments, the objects with their constructors and methods,
+  and the records, enums and errors.*
 - **Lowering.** Every argument is converted and checked in R memory
   before anything reaches the library; then each object handle is
   cloned and each buffer is made with the crate's
@@ -1646,6 +1666,24 @@ decides it and the maintainer may overturn it.
   uses, and the refusal would block closing any handle with a
   registered handler. The cost: one closure per callback, held until
   R exits.
+- **D18 (M), 2026-12-06.** Strings and the UniFFI module's surface
+  (#51, §6, §7.3), on an expert's recommendation. (1) A character
+  vector crosses as its strings whatever its class, on the C and the
+  UniFFI paths, as Rcpp, cpp11, reticulate and `.C()` pass them: a
+  class adds nothing the library could read, and refusing it made the
+  usual sources of HTML and text (`htmltools::HTML()`, `glue::glue()`,
+  `shiny::markdown()`) need `unclass()`. Numbers and logicals with a
+  class stay refused, and a factor's message suggests
+  `as.character()`. (2) Errors on the UniFFI path name the UniFFI
+  type, which is what the user's crate declares, through a `uniffi`
+  member of the C runtime's `zwhere`, and no longer offer "a zuffi_ptr
+  or NULL", which a UniFFI string does not take. (3) `uniffi_load()`'s
+  environment has a class and a print method, for discovery: it
+  printed as a bare `<environment>`. (4) A function or method that
+  returns `()` returns invisibly, as an R function called for its side
+  effect does and as a `void` C function already did. (5) A map keeps
+  Rust's iteration order and the documentation says so: sorting would
+  cost every call and claim an order the crate does not have.
 
 ## 13. Later versions, in the order they are expected
 

@@ -4,7 +4,12 @@
 \alias{uniffi_load}
 \title{Load a Rust crate built with UniFFI}
 \usage{
-uniffi_load(path, bindings = NULL, int64 = c("double", "zuint"))
+uniffi_load(
+  path,
+  bindings = NULL,
+  int64 = c("double", "zuint"),
+  unload = FALSE
+)
 }
 \arguments{
 \item{path}{The library: a path, or any name \code{\link[=ffi_dlopen]{ffi_dlopen()}} accepts.}
@@ -14,6 +19,10 @@ library that \code{uniffi-bindgen-r} names after the crate.}
 
 \item{int64}{How 64-bit integers arrive, as in \code{\link[=ffi_dlopen]{ffi_dlopen()}}: as doubles
 when exact, or as zuint's types.}
+
+\item{unload}{Whether \code{\link[=ffi_close]{ffi_close()}} of the library's handle unloads it:
+\code{FALSE}, the default, keeps it loaded until R exits; \code{TRUE} lets the
+system unload it. Passed to \code{\link[=ffi_dlopen]{ffi_dlopen()}}.}
 }
 \value{
 An environment, locked, holding the crate's functions and
@@ -54,6 +63,20 @@ by \code{\link[=ffi_free]{ffi_free()}}, and an \code{Err} a condition of class
 
 The bindings are R code, evaluated as \code{\link[=source]{source()}} would: load only files
 you trust, as you would only load libraries you trust.
+
+By default the library stays loaded until R exits, even after
+\code{\link[=ffi_close]{ffi_close()}}: a crate that runs an async runtime such as tokio, or any
+other thread pool, keeps threads in the library's code that would crash
+the process were it unloaded, and many crates keep one in a global. On
+macOS a crate's library is never unloaded anyway, since Rust's standard
+library uses thread-local variables. \code{unload = TRUE} lets \code{\link[=ffi_close]{ffi_close()}}
+unload it, to rebuild the crate and load it again in one R session on
+Linux or Windows, for a crate that leaves no thread behind. A library
+that is still loaded and whose file has changed since (a rebuild)
+refuses to load with a \code{zuffi_load_error}: restart R. A load that fails
+(bindings that do not match, or that raise an error) always gives back
+what it loaded, whatever \code{unload} says. See the Unloading section of
+\code{\link[=ffi_dlopen]{ffi_dlopen()}}.
 }
 \examples{
 \dontrun{

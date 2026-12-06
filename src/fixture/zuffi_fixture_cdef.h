@@ -125,3 +125,7 @@ int fx_cb_stored(int x);
 int fx_cb_last_value(void);
 void fx_free_calling(void *p);
 int fx_cb_thread(int (*f)(int), int x);
+int fx_spin_start(void);
+void fx_spin_stop(void);
+int fx_spin_ticks(void);
+int fx_spin_alive(void);

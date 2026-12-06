@@ -203,6 +203,12 @@ lib_mapped <- function(path) {
   .Call(zuffi_test_mapped, normalizePath(path, winslash = "/"))
 }
 
+# A skip where the system loader never unmaps a library, so that no test
+# can see an unload: musl's dlclose() does nothing (#54).
+skip_if_loader_never_unloads <- function() {
+  testthat::skip_if(grepl("musl", R.version$platform, fixed = TRUE), "musl's dlclose() never unmaps a library")
+}
+
 # The mock's hand-written bindings (bindings/zmock.R), with lines added.
 zmock_bindings <- function(...) {
   c(readLines(testthat::test_path("bindings", "zmock.R")), ...)

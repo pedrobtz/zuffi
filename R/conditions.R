@@ -9,7 +9,8 @@
 #   unsupported  a function that uses a type zuffi cannot pass here (D12)
 #   symbol       a function the library does not export
 #   variadic     a variadic argument with no type, or one C promotes
-#   load         a library that cannot be found or opened
+#   load         a library that cannot be found or opened, or one still
+#                loaded whose file has changed since (D16)
 #   closed       a library that ffi_close() closed
 #   busy         ffi_close() while owned pointers need the library (D11)
 #   freed        a pointer freed through zuffi, or one derived from it

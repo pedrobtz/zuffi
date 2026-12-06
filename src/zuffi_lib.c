@@ -1,10 +1,13 @@
 /* Opening, looking into and closing libraries (design §4.7). The name
    lookup itself is R code (R/dlopen.R); this file opens one candidate at a
-   time and reports the path that was actually loaded.
+   time and reports the path that was actually loaded, whether the loader
+   had it loaded already, and what identifies the file now.
 
    A handle is an external pointer tagged `zuffi_lib`, with no finaliser:
    the garbage collector never unloads a library (D11). ffi_close() clears
-   it, and every use checks for that. Its protected value counts the owned
+   it, and every use checks for that; it gives the loader its reference
+   back only for a handle opened with `unload = TRUE`, and otherwise keeps
+   it until the process ends (D16). Its protected value counts the owned
    pointers alive whose free function is in this library; ffi_close()
    refuses while any is (D11, §4.7). */
 #if defined(__linux__) && !defined(_GNU_SOURCE)
@@ -18,6 +21,7 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <sys/stat.h>
 #if defined(__linux__)
 #include <link.h>
 #endif
@@ -130,19 +134,88 @@ static SEXP loaded_path(void *handle, const char *given) {
 #endif
 }
 
+/* Whether the system loader has `name` (UTF-8) loaded already, asked
+   without loading it and without changing its count: RTLD_NOLOAD's
+   reference is given back at once. A loaded library is what the loader
+   returns for the name, whatever the file holds now (#54). */
+static int already_loaded(const char *name) {
+#if defined(_WIN32)
+  wchar_t *w = widen(name);
+  for (wchar_t *c = w; *c; c++)
+    if (*c == L'/')
+      *c = L'\\';
+  HMODULE h = NULL;
+  return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, w, &h) != 0;
+#else
+  void *h = dlopen(name, RTLD_LAZY | RTLD_NOLOAD);
+  if (h)
+    dlclose(h);
+  return h != NULL;
+#endif
+}
+
+/* What identifies the file at `path` (UTF-8) now, as text: device, file
+   number, modification time and size (on Windows the volume, the file ID
+   and the last-write time); "" where there is no such file, as for macOS's
+   libraries in the dyld shared cache. A rebuilt library differs in at
+   least one. */
+static SEXP file_identity(const char *path) {
+  char buf[192];
+#if defined(_WIN32)
+  int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+  if (n <= 0)
+    return Rf_mkString("");
+  wchar_t *w = (wchar_t *)R_alloc((size_t)n, sizeof(wchar_t));
+  MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, w, n);
+  HANDLE f = CreateFileW(w, FILE_READ_ATTRIBUTES,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                         OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+  if (f == INVALID_HANDLE_VALUE)
+    return Rf_mkString("");
+  BY_HANDLE_FILE_INFORMATION info;
+  BOOL ok = GetFileInformationByHandle(f, &info);
+  CloseHandle(f);
+  if (!ok)
+    return Rf_mkString("");
+  snprintf(buf, sizeof buf, "%lx:%lx.%lx:%lx.%lx:%lx.%lx",
+           (unsigned long)info.dwVolumeSerialNumber, (unsigned long)info.nFileIndexHigh,
+           (unsigned long)info.nFileIndexLow, (unsigned long)info.ftLastWriteTime.dwHighDateTime,
+           (unsigned long)info.ftLastWriteTime.dwLowDateTime, (unsigned long)info.nFileSizeHigh,
+           (unsigned long)info.nFileSizeLow);
+#else
+  struct stat st;
+  if (stat(path, &st) != 0)
+    return Rf_mkString("");
+#if defined(__APPLE__)
+  long nsec = (long)st.st_mtimespec.tv_nsec;
+#else
+  long nsec = (long)st.st_mtim.tv_nsec;
+#endif
+  snprintf(buf, sizeof buf, "%llu:%llu:%lld.%09ld:%lld", (unsigned long long)st.st_dev,
+           (unsigned long long)st.st_ino, (long long)st.st_mtime, nsec,
+           (long long)st.st_size);
+#endif
+  return Rf_mkString(buf);
+}
+
 /* Open one candidate. `as_path` is TRUE for a file the R code found (an
    absolute path), FALSE for a name the system loader searches for: on
    Windows only in the system directories, never the working directory.
-   Returns list(handle, path, error): a handle and the loaded path, or
-   NULL and the loader's message. */
+   Returns list(handle, path, error, loaded, file): a handle and the loaded
+   path, or NULL and the loader's message; whether the loader had the
+   library loaded before this call; and the identity of the file asked for
+   (file_identity(); the loaded path's for a name the loader searched
+   for), which R/dlopen.R compares with the one recorded when the library
+   was first mapped. */
 SEXP zuffi_dlopen(SEXP name_, SEXP as_path_) {
   if (TYPEOF(name_) != STRSXP || XLENGTH(name_) != 1 ||
       STRING_ELT(name_, 0) == NA_STRING)
     zuffi_abort("type", "the library name must be one string");
   const char *name = Rf_translateCharUTF8(STRING_ELT(name_, 0));
   int as_path = Rf_asLogical(as_path_) == TRUE;
-  const char *names[] = {"handle", "path", "error", ""};
+  const char *names[] = {"handle", "path", "error", "loaded", "file", ""};
   SEXP out = PROTECT(Rf_mkNamed(VECSXP, names));
+  int loaded = already_loaded(name);
 #if defined(_WIN32)
   DWORD flags = as_path ? (LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS)
                         : LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;
@@ -153,7 +226,6 @@ SEXP zuffi_dlopen(SEXP name_, SEXP as_path_) {
     return out;
   }
 #else
-  (void)as_path;
   void *handle = dlopen(name, RTLD_NOW | RTLD_LOCAL);
   if (!handle) {
     const char *err = dlerror();
@@ -165,9 +237,24 @@ SEXP zuffi_dlopen(SEXP name_, SEXP as_path_) {
   SEXP live = PROTECT(Rf_ScalarInteger(0));
   SEXP xp = PROTECT(R_MakeExternalPtr(handle, zuffi_lib_tag, live));
   SET_VECTOR_ELT(out, 0, xp);
-  SET_VECTOR_ELT(out, 1, loaded_path(handle, name));
-  UNPROTECT(3);
+  SEXP path = PROTECT(loaded_path(handle, name));
+  SET_VECTOR_ELT(out, 1, path);
+  SET_VECTOR_ELT(out, 3, Rf_ScalarLogical(loaded));
+  const char *file = name;
+  if (!as_path)
+    file = STRING_ELT(path, 0) == NA_STRING ? "" : CHAR(STRING_ELT(path, 0));
+  SET_VECTOR_ELT(out, 4, file[0] ? file_identity(file) : Rf_mkString(""));
+  UNPROTECT(4);
   return out;
+}
+
+/* Whether the loader has the library at `path` (the loaded path a handle
+   recorded) loaded, without loading it: after an unloading ffi_close(),
+   whether another reference keeps it. */
+SEXP zuffi_lib_loaded(SEXP path) {
+  if (TYPEOF(path) != STRSXP || XLENGTH(path) != 1 || STRING_ELT(path, 0) == NA_STRING)
+    zuffi_abort("type", "the library path must be one string");
+  return Rf_ScalarLogical(already_loaded(Rf_translateCharUTF8(STRING_ELT(path, 0))));
 }
 
 /* The address of a symbol, or NULL if the library has none by that name. */
@@ -196,16 +283,26 @@ SEXP zuffi_dlsym(SEXP lib, SEXP name_, SEXP libenv) {
   return zuffi_make_ptr(addr, "void", libenv, NA_REAL, R_NilValue);
 }
 
-SEXP zuffi_dlclose(SEXP lib) {
+/* Close a handle: it is cleared whatever `unload` says, so that every
+   function declared on it raises `closed`. Only with `unload` TRUE does
+   the loader get zuffi's reference back, and the library may be unmapped;
+   otherwise the reference is kept until the process ends, so that a
+   thread, a thread-local destructor or an exit handler of the library
+   never finds its code gone (D16). No RTLD_NODELETE and no pinning: a
+   reference held is the same on every system. */
+SEXP zuffi_dlclose(SEXP lib, SEXP unload) {
   void *handle = zuffi_lib_handle(lib);
   if (!handle)
     zuffi_abort("closed", "the library is already closed");
+  int give_back = Rf_asLogical(unload) == TRUE;
   R_ClearExternalPtr(lib);
+  if (give_back) {
 #if defined(_WIN32)
-  FreeLibrary((HMODULE)handle);
+    FreeLibrary((HMODULE)handle);
 #else
-  dlclose(handle);
+    dlclose(handle);
 #endif
+  }
   return R_NilValue;
 }
 

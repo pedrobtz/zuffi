@@ -2,9 +2,11 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
+  articles/rust-ammonia: rust-ammonia.html
+  articles/rust-datafusion: rust-datafusion.html
   articles/rust-regex: rust-regex.html
   zuffi: zuffi.html
-last_built: 2026-12-06T07:49Z
+last_built: 2026-12-06T07:51Z
 urls:
   reference: https://pedrobtz.github.io/zuffi/reference
   article: https://pedrobtz.github.io/zuffi/articles

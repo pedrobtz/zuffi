@@ -2,6 +2,19 @@
 
 ### All vignettes
 
+- [Safe HTML from untrusted text:
+  ammonia](https://pedrobtz.github.io/zuffi/articles/rust-ammonia.md):
+
+  Sanitise user-written HTML and Markdown with the ammonia crate,
+  something no CRAN package does, loaded through UniFFI.
+
+- [SQL over Parquet with Apache
+  DataFusion](https://pedrobtz.github.io/zuffi/articles/rust-datafusion.md):
+
+  Query a 3.5-million-row Parquet file from R with Apache DataFusion, a
+  Rust query engine no R package binds, and read the results with
+  zuarrow.
+
 - [A Rust crate from R:
   regex](https://pedrobtz.github.io/zuffi/articles/rust-regex.md):
 

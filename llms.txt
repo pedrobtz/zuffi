@@ -110,6 +110,12 @@ libraries that already exist.
 
 ### All vignettes
 
+- [A C library from R:
+  radare2](https://pedrobtz.github.io/zuffi/articles/radare2.md):
+
+  Disassemble and analyse a binary from R by calling radare2’s libr_core
+  through four declarations.
+
 - [Safe HTML from untrusted text:
   ammonia](https://pedrobtz.github.io/zuffi/articles/rust-ammonia.md):
 

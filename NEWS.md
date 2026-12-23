@@ -40,7 +40,7 @@
   it crosses as. A UniFFI function or method that returns
   `()` returns `NULL` invisibly. `?uniffi_load` says that a `HashMap`
   arrives in Rust's iteration order, not sorted (#51).
-* Calls to scalar C functions through a vendored libffi 3.8.2: every
+* Calls to scalar C functions through a vendored libffi 3.8.3: every
   integer type, `float`, `double`, `bool` and `const char *`, converted
   exactly or with a classed `zuffi_error`. 64-bit and 128-bit integers can
   arrive as zuint values (`ffi_dlopen(int64 = "zuint")`).
@@ -144,10 +144,62 @@
   dimensions, or a pointer type with the wrong depth, and stay so for
   the session, and `ffi_dlopen("./libm.so.6")` could open a library of
   that name in another directory (#49).
-
 * Callbacks no longer crash R on x86-64 Linux when the package is built
   with `-fcf-protection` in `CFLAGS` but not in the compiler's defaults, as
   CRAN's fedora-gcc flavour builds it: libffi's C and assembly disagreed
   on the size of its trampolines (#68).
+* An `ffi_out()` buffer of structs, unions or pointers comes back as an
+  R-owned `zuffi_ptr` to its `len` elements, aligned for them; before,
+  it came back as `len` raw bytes of the first element. An out buffer of
+  a type whose size zuffi does not know is refused when called (#69).
+* A length that `ffi_in(len)` or `ffi_inout(len)` fills from a buffer
+  given as a `zuffi_ptr` is now the number of elements its known size
+  holds; before, it was 1. A pointer of unknown size, or to another
+  element type, is refused before the call (#70).
+* An `ffi_out()` or `ffi_inout()` argument named `value` is refused with
+  a `zuffi_declare_error`: the call's result is `value` in the list it
+  returns, and the buffer could be reached only by position (#79).
+* A UniFFI `Option<Option<T>>`, directly or through a custom type, is
+  refused with a `zuffi_declare_error` where it is used: both `None` and
+  `Some(None)` lifted to `NULL`, and `Some(None)` could not be lowered
+  (#73).
+* Reading a 128-bit integer through a pointer or a struct member, a
+  128-bit or zuint `ffi_out()` buffer, and a UniFFI value lifted as a
+  zuint type raise a `zuffi_unsupported_error` where zuint is not
+  installed, as results and callbacks already did; before, they raised
+  a bare `packageNotFoundError`, and an out buffer did so after the
+  foreign call had run. Such an out buffer is now refused before the
+  call (#74).
+* A callback reached from a free function (`ffi_free()`, or a finaliser
+  the collector runs) or from a UniFFI call or helper runs outside any
+  call even inside another callback's R code: its error is a
+  `zuffi_callback_warning`. Before, it was held in the outer call,
+  which then raised it in place of its own result, or failed with "bad
+  target context" (#71).
+* `ffi_close()` from a callback's R code, while a call into the library
+  (or a free function or UniFFI call of it) has not returned, raises a
+  `zuffi_busy_error`; with `unload = TRUE` it unloaded the code the call
+  returned into, and R crashed (#72).
+* The vendored libffi is 3.8.3, for its advisories on x86-64 and aarch64:
+  the closure allocators, struct layout checks, stale stack in struct
+  results and x86-64 `__int128` closure arguments (#85, #47).
+* `ffi_include()` and `ffi_cdef()` give a string constant its UTF-8
+  bytes in every locale: under `LC_ALL=C`, a header's `"caf\u00e9"` or
+  declaration text in Latin-1 reached C as `caf<c3><a9>`. A header whose
+  preprocessed text is not UTF-8 is a `zuffi_encoding_error`, and a
+  callback's string result or `default` that is not valid text is one,
+  as the same string given as an argument is (#75).
+* `ffi_functions()` and `print()` of a handle no longer list as callable
+  a function that a later `#define` of the same name replaced, one whose
+  `ffi_owned()` free function is not declared (or cannot free), or any
+  function of a closed handle (#76).
+* `ffi_include()`'s cache no longer gives an old result after a header
+  is created earlier on `include`, shadowing the one read before, or
+  after `CPATH`, `C_INCLUDE_PATH` or `SDKROOT` change (#77).
+* A C parameter named `zuffi_call`, `list`, `invisible` or like another
+  name the generated function calls (or a UniFFI argument named
+  `zuffi_uniffi_call`) no longer breaks the function: before, calling it
+  raised an error with no zuffi class (#78).
+* zuffi needs R 4.5.0 or later, the oldest R it is tested on (#83).
 
 * Initial CRAN submission.

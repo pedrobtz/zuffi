@@ -385,3 +385,93 @@ test_that("a tagged struct with no member name is a member only where the compil
   expect_identical(ffi_sizeof(lib, "struct zms_b"), if (ms) 8 else 4)
   if (ms) expect_identical(ffi_offsetof(lib, "struct zms_a", "tymed"), 0)
 })
+
+test_that("declaration text in another encoding is read as UTF-8 in every locale (#75)", {
+  rlib <- installed_lib()
+  skip_if(is.null(rlib), "zuffi is not installed: run under R CMD check")
+  line <- iconv("#define GREETING \"caf\u00e9\"", "UTF-8", "latin1")
+  res <- run_child(rlib, c(
+    "suppressPackageStartupMessages(library(zuffi))",
+    "invisible(Sys.setlocale('LC_ALL', 'C'))",
+    sprintf("line <- rawToChar(%s)", deparse1(charToRaw(line))),
+    "Encoding(line) <- 'latin1'",
+    sprintf("lib <- ffi_dlopen(%s)", deparse1(fixture_path())),
+    "ffi_cdef(lib, c('#define ONE 1', line))",
+    "cat('bytes:', as.character(charToRaw(lib$GREETING)), '\\n')"
+  ))
+  expect_identical(res$status, 0L, info = paste(res$output, collapse = "\n"))
+  expect_true("bytes: 63 61 66 c3 a9 " %in% res$output, info = paste(res$output, collapse = "\n"))
+})
+
+test_that("ffi_functions() and print() list only what is callable as callable (#76)", {
+  skip_if_no_target()
+  printed <- function(lib) grep("function", utils::capture.output(print(lib)), value = TRUE)
+  lib <- fixture_lib()
+  ffi_cdef(lib, "int fx_sum3(int a, int b, int c); double fx_twice(double x);")
+  expect_identical(ffi_functions(lib)$callable, c(TRUE, TRUE))
+  # a constant that replaces a function: the function is gone from both
+  ffi_cdef(lib, "#define fx_sum3 3")
+  expect_identical(lib$fx_sum3, 3L)
+  expect_identical(ffi_functions(lib)$name, "fx_twice")
+  expect_identical(printed(lib), "1 function: fx_twice")
+  expect_identical(ffi_constants(lib)$name, "fx_sum3")
+  # declared again, it is the function once more
+  ffi_cdef(lib, "int fx_sum3(int a, int b, int c);")
+  expect_identical(ffi_functions(lib)$name, c("fx_twice", "fx_sum3"))
+  expect_identical(ffi_constants(lib)$name, character())
+
+  # an owned result whose free function is not declared is not callable
+  own <- fixture_lib()
+  ffi_cdef(own, "void *fx_alloc(size_t n);", annotate = list(fx_alloc = list(.return = ffi_owned("fx_free"))))
+  fns <- ffi_functions(own)
+  expect_false(fns$callable[fns$name == "fx_alloc"])
+  expect_false(is.na(fns$reason[fns$name == "fx_alloc"]))
+  expect_error(own$fx_alloc(8), class = "zuffi_declare_error")
+  # nor is one whose free function cannot be called
+  ffi_cdef(own, "void fx_free(void *p, int x);")
+  fns <- ffi_functions(own)
+  expect_false(fns$callable[fns$name == "fx_alloc"])
+  expect_error(own$fx_alloc(8), class = "zuffi_declare_error")
+  # declared, it is callable
+  ffi_cdef(own, "void fx_free(void *p);")
+  fns <- ffi_functions(own)
+  expect_identical(fns$callable, c(TRUE, TRUE))
+  p <- own$fx_alloc(8)
+  ffi_free(p)
+
+  # after ffi_close(), nothing is callable, and each says why
+  ffi_close(lib)
+  fns <- ffi_functions(lib)
+  expect_identical(fns$callable, c(FALSE, FALSE))
+  expect_false(anyNA(fns$reason))
+  expect_error(lib$fx_twice(1), class = "zuffi_closed_error")
+})
+
+test_that("a parameter named as a symbol the function body uses does not shadow it (#78)", {
+  skip_if_no_target()
+  # every name the generated bodies reach, as the C parameter's name
+  reserved <- c(
+    "zuffi_call", "zuffi_call_var", "zuffi_invoke", "list", "invisible",
+    "new_enum", "enum_result"
+  )
+  for (nm in reserved) {
+    lib <- typed_fixture()
+    ffi_cdef(lib, sprintf("int fx_sum3(int %s, int b, int c);", nm))
+    expect_identical(names(formals(lib$fx_sum3))[[1]], nm)
+    expect_identical(lib$fx_sum3(1L, 2L, 3L), 6L)
+    # a function given for it is refused as any other wrong type
+    expect_error(lib$fx_sum3(function(...) 1L, 2L, 3L), class = "zuffi_type_error")
+    expect_identical(ffi_functions(lib)$callable, TRUE)
+    # variadic, an enum result, an out-buffer, a void result
+    ffi_cdef(lib, sprintf("const char *fx_format(const char *%s, ...);", nm))
+    expect_identical(lib$fx_format("%d", ffi_arg(7L, "int")), "7")
+    ffi_cdef(lib, sprintf("enum fx_color fx_color_next(enum fx_color %s);", nm))
+    expect_identical(format(lib$fx_color_next("FX_GREEN")), "FX_BLUE")
+    ffi_cdef(lib, sprintf("void fx_fill_int(int *out, int %s);", nm),
+      annotate = list(fx_fill_int = setNames(list(ffi_out(len = nm)), "out"))
+    )
+    expect_identical(as.double(lib$fx_fill_int(3L)$out), .Call(zuffi_test_fill, "int", 3L))
+    ffi_cdef(lib, sprintf("void fx_free(void *%s);", nm))
+    expect_invisible(lib$fx_free(NULL))
+  }
+})

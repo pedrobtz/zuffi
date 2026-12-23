@@ -4,9 +4,9 @@
 \name{zuffi-package}
 \alias{zuffi}
 \alias{zuffi-package}
-\title{zuffi: Call C and Rust Libraries from R Without Glue Code}
+\title{zuffi: Call C and 'Rust' Libraries from 'R' Without Glue Code}
 \description{
-Calls functions in shared libraries that were never built for 'R', with no wrapper code and no compiler on the user's machine. Functions are declared from their C declarations, or read from a header, and called through 'libffi'. 'Rust' crates annotated for 'UniFFI' load with bindings generated when the crate is built. Every conversion between an 'R' value and a C value is exact or raises an error.
+Calls functions in shared libraries that were never built for 'R', with no wrapper code and no compiler needed to declare and call them. Functions are declared from their C declarations, or read from a header, and called through 'libffi'. 'Rust' crates annotated for 'UniFFI' load with bindings generated when the crate is built. Every conversion between an 'R' value and a C value is exact or raises an error.
 }
 \seealso{
 Useful links:
@@ -29,6 +29,15 @@ Other contributors:
 \itemize{
   \item Anthony Green (libffi, in src/vendor/libffi) [copyright holder]
   \item Red Hat, Inc. (libffi, in src/vendor/libffi) [copyright holder]
+  \item Free Software Foundation, Inc. (libffi, in src/vendor/libffi) [copyright holder]
+  \item Microsoft, Inc. (libffi, in src/vendor/libffi) [copyright holder]
+  \item Oracle and/or its affiliates (libffi, in src/vendor/libffi) [copyright holder]
+  \item Madhavan T. Venkataraman (libffi, in src/vendor/libffi) [copyright holder]
+  \item Plausible Labs Cooperative, Inc. (libffi, in src/vendor/libffi) [copyright holder]
+  \item The Written Word, Inc. (libffi, in src/vendor/libffi) [copyright holder]
+  \item Bo Thorsen (libffi, in src/vendor/libffi) [copyright holder]
+  \item ARM Ltd. (libffi, in src/vendor/libffi) [copyright holder]
+  \item Doug Lea (dlmalloc, in src/vendor/libffi/src/dlmalloc.c (public domain)) [contributor]
   \item libffi contributors (libffi, in src/vendor/libffi; see inst/COPYRIGHTS) [copyright holder]
   \item Meta Platforms, Inc. and affiliates (zstd's headers, a test fixture in tests/testthat/headers) [copyright holder]
   \item libuv project contributors (libuv's headers, a test fixture in tests/testthat/headers) [copyright holder]

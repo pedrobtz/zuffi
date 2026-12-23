@@ -47,14 +47,19 @@ is collected, or at \code{\link[=ffi_free]{ffi_free()}}.
 
 For \code{ffi_in()} and \code{ffi_inout()}, \code{len} names the argument that holds
 the buffer's length: the caller no longer gives it, and zuffi passes the
-vector's length. For \code{ffi_out()}, \code{len} is the number of elements, or
+vector's length or, for a \code{zuffi_ptr}, the number of elements its known
+size holds (a pointer of unknown size, or to another type, is an
+error). For \code{ffi_out()}, \code{len} is the number of elements, or
 the name of the argument the caller gives it in. Lengths count
 elements; bytes for \verb{void *}.
 
 A function with \code{ffi_out()} or \code{ffi_inout()} arguments returns a list:
-\code{value}, its result, and one element per such argument. Buffers of
+\code{value}, its result, and one element per such argument, so such an
+argument may not be named \code{value}. Buffers of
 \code{void}, \code{char}, \verb{unsigned char} and \code{uint8_t} come back as raw vectors,
-the others as their type's R vector (design §6).
+buffers of structs, unions or pointers as a \code{zuffi_ptr} to their \code{len}
+elements, in memory R owns (read them with \code{p[i]}), and the others as
+their type's R vector (design §6).
 }
 \examples{
 ffi_out(len = "n")

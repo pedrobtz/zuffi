@@ -227,6 +227,56 @@ test_that("with unload = TRUE, ffi_close() unloads the library (#54)", {
   expect_true(lib_mapped(path))
 })
 
+test_that("ffi_close() is refused while a call into the library is on the stack (#72)", {
+  skip_if_no_target()
+  skip_if_loader_never_unloads()
+  # A callback that closes the library it was called from would unload the
+  # code it returns into. Oracles: the condition's class, as the callback
+  # caught it, and the system loader's view of the library.
+  dir <- withr::local_tempdir()
+  path <- fixture_copy(dir, paste0("zub", Sys.getpid()))
+  lib <- ffi_dlopen(path, unload = TRUE)
+  withr::defer(if (.Call(zuffi_lib_is_open, attr(lib, "handle"))) ffi_close(lib))
+  ffi_cdef(lib, "int fx_cb_run(int (*f)(int), int n); void *fx_alloc(size_t n);
+                 void fx_free_calling(void *p); void fx_cb_store(int (*f)(int));")
+  got <- character()
+  try_close <- function() {
+    got <<- c(got, tryCatch({
+      ffi_close(lib)
+      "closed"
+    }, error = function(e) class(e)[[1]]))
+  }
+  closer <- ffi_callback(function(i) {
+    try_close()
+    i
+  }, "int (*)(int)")
+  expect_identical(lib$fx_cb_run(closer, 2L), 3L)
+  expect_identical(got, rep("zuffi_busy_error", 2))
+  expect_true(.Call(zuffi_lib_is_open, attr(lib, "handle")))
+  # from a callback a free function calls, too
+  lib$fx_cb_store(ffi_callback(function(x) {
+    try_close()
+    x
+  }, "int (*)(int)", lib = lib))
+  ffi_free(ffi_own(lib$fx_alloc(8), lib$fx_free_calling))
+  expect_identical(got, rep("zuffi_busy_error", 3))
+  lib$fx_cb_store(NULL)
+  expect_true(lib_mapped(path))
+  # once the calls have returned, the close unloads
+  ffi_close(lib)
+  expect_false(lib_mapped(path))
+})
+
+test_that("a handle whose native handle is gone is refused by type (#84)", {
+  # an environment of class zuffi_lib without (or with a wrong) native
+  # handle, as from a handle whose attributes were replaced
+  fake <- structure(new.env(), class = "zuffi_lib")
+  expect_error(ffi_close(fake), class = "zuffi_type_error")
+  expect_error(ffi_dlsym(fake, "fx_sum3"), class = "zuffi_type_error")
+  attr(fake, "handle") <- new.env()
+  expect_error(ffi_close(fake), class = "zuffi_type_error")
+})
+
 test_that("a library whose thread runs on survives ffi_close() (#54)", {
   skip_if_no_target()
   # The fixture's fx_spin_start() starts a thread that runs on in the

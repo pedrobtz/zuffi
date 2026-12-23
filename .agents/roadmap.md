@@ -29,7 +29,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | [#43](https://github.com/pedrobtz/zuffi/pull/43) | 2026-12-04 |
 | 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | [#67](https://github.com/pedrobtz/zuffi/pull/67) | 2026-12-23 |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness) | full | [#14](https://github.com/pedrobtz/zuffi/issues/14) | [#112](https://github.com/pedrobtz/zuffi/pull/112) | 2026-12-23 |
-| 13 | [Review](#stage-13--review) | full | [#15](https://github.com/pedrobtz/zuffi/issues/15) | | |
+| 13 | [Review](#stage-13--review) | full | [#15](https://github.com/pedrobtz/zuffi/issues/15) | [#113](https://github.com/pedrobtz/zuffi/pull/113) | 2026-12-23 |
 
 Oracles, chosen here for every boundary:
 
@@ -953,6 +953,23 @@ features.
 - `NEWS.md` reflecting any user-visible fix.
 - A full-profile run green on the default branch, whose head becomes
   the release commit.
+
+**Done 2026-12-23.** The critical review of `c0734d1` (code, behaviour
+with one R-layer hunter, tests with the framework audit, style) filed
+two blocking and fifteen required findings as sub-issues of #15
+([#69](https://github.com/pedrobtz/zuffi/issues/69) to
+[#85](https://github.com/pedrobtz/zuffi/issues/85)), fixed together in
+[#113](https://github.com/pedrobtz/zuffi/pull/113), libffi 3.8.3 (#85)
+among them; suggestions and questions are #86 to #111, after 0.1.0. The
+CRAN review then asked for libffi's copyright holders by name, `'Rust'`
+quoted in the title, `SystemRequirements` for the optional preprocessor,
+a reason on the `uniffi_load()` example, the r-universe install in the
+README and a native-code note in `cran-comments.md`, all in #113.
+`Remotes:` is the one CRAN item left, deferred to a submission
+(Stage 12's deviation). The review ran on `c0734d1` before Stage 12
+merged; Stage 12 changed no code. The behaviour pass ran one hunter, on
+the R layer: the code pass reproduced the lifecycle findings (#71, #72)
+by running them, so the lifecycle and ownership hunters were not run.
 
 **Design.** [§11](design.md#11-acceptance-criteria-for-v010).
 

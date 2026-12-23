@@ -45,6 +45,7 @@ int fx_set_errno(int value);
 int fx_set_last_error(unsigned int value); /* Windows only */
 
 uintptr_t fx_addr(const void *p);
+double fx_last_n(void);
 double fx_sum_double(const double *x, size_t n);
 double fx_sum_int(const int *x, size_t n);
 int64_t fx_sum_int64(const int64_t *x, size_t n);
@@ -55,6 +56,11 @@ size_t fx_fill_bytes(void *out, size_t n);
 __extension__ void fx_fill_int128(__int128 *out, int n, int na_at);
 __extension__ void fx_fill_uint128(unsigned __int128 *out, int n, int na_at);
 void fx_scale(double *x, size_t n, double k);
+int fx_pt_fill(fx_pt *out, int n);
+int fx_ptr_fill(int **out, int n);
+int fx_pt_written(int i, int member);
+uintptr_t fx_ptr_written(int i);
+int fx_written(void);
 int fx_pt_sum(fx_pt p);
 fx_pt fx_pt_make(int x, int y);
 int fx_pt_sum_ptr(const fx_pt *p);

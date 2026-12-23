@@ -86,6 +86,7 @@ FX_API int fx_set_last_error(unsigned int value);
 
 /* Pointers, buffers and structs (test-buffers.R, test-pointers.R). */
 FX_API uintptr_t fx_addr(const void *p);
+FX_API double fx_last_n(void);
 FX_API double fx_sum_double(const double *x, size_t n);
 FX_API double fx_sum_int(const int *x, size_t n);
 FX_API int64_t fx_sum_int64(const int64_t *x, size_t n);
@@ -98,6 +99,11 @@ FX_API void fx_fill_int128(fx_int128 *out, int n, int na_at);
 FX_API void fx_fill_uint128(fx_uint128 *out, int n, int na_at);
 #endif
 FX_API void fx_scale(double *x, size_t n, double k);
+FX_API int fx_pt_fill(fx_pt *out, int n);
+FX_API int fx_ptr_fill(int **out, int n);
+FX_API int fx_pt_written(int i, int member);
+FX_API uintptr_t fx_ptr_written(int i);
+FX_API int fx_written(void);
 FX_API int fx_pt_sum(fx_pt p);
 FX_API fx_pt fx_pt_make(int x, int y);
 FX_API int fx_pt_sum_ptr(const fx_pt *p);

@@ -469,3 +469,54 @@ test_that("a callback prints as its type", {
   named <- function(x) x
   expect_identical(.Call(zuffi_callback_info, ffi_callback(named, "int (*)(int)"))$name, "named")
 })
+
+test_that("a callback's string result and default are checked as an argument is (#75)", {
+  lib <- callback_lib()
+  ffi_cdef(lib, "uint32_t fx_hash(const char *s);")
+  invalid <- rawToChar(as.raw(c(0x63, 0xff)))
+  marked <- invalid
+  Encoding(marked) <- "UTF-8"
+  bytes <- "caf\u00e9"
+  Encoding(bytes) <- "bytes"
+  # in the session's locale and in C, where R's own translation of the
+  # invalid bytes would be valid ASCII ("c<ff>")
+  for (locale in c(Sys.getlocale("LC_CTYPE"), "C")) {
+    withr::local_locale(c(LC_CTYPE = locale))
+    # R's iconv() is the oracle for the unmarked bytes: invalid where the
+    # session's encoding is ASCII or UTF-8, text where it is a single-byte
+    # code page, as a Windows locale can be
+    native <- iconv(invalid, "", "UTF-8")
+    returns <- function(x) ffi_callback(function(s) x, "const char *(*)(const char *)")
+    for (i in 1:3) {
+      bad <- list(invalid, marked, bytes)[[i]]
+      if (i == 1 && !is.na(native)) {
+        # each path reads the bytes as that text, exactly
+        expect_identical(lib$fx_hash(bad), lib$fx_hash(native))
+        expect_identical(
+          lib$fx_cb_string(returns(bad), "x"),
+          lib$fx_cb_string(returns(native), "x")
+        )
+        expect_s3_class(
+          ffi_callback(function(s) s, "const char *(*)(const char *)", default = bad),
+          "zuffi_callback"
+        )
+        next
+      }
+      # the argument path refuses each
+      expect_error(lib$fx_hash(bad), class = "zuffi_encoding_error")
+      # so does the result path, after the call
+      expect_error(lib$fx_cb_string(returns(bad), "x"), class = "zuffi_encoding_error")
+      # and the default, when the callback is made
+      expect_error(
+        ffi_callback(function(s) s, "const char *(*)(const char *)", default = bad),
+        class = "zuffi_encoding_error"
+      )
+    }
+  }
+  # text in another encoding is a valid default
+  latin <- iconv("h\u00e9llo", "UTF-8", "latin1")
+  expect_s3_class(
+    ffi_callback(function(s) s, "const char *(*)(const char *)", default = latin),
+    "zuffi_callback"
+  )
+})

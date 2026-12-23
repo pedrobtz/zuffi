@@ -93,6 +93,10 @@ void zuffi_thread_check(void) {
 /* Frames and held jumps (D13)                                             */
 
 static zuffi_frame *current = NULL;
+/* Outside a frame entered from inside one (zuffi_outside_enter()): that
+   frame, which a callback with no continuation token reports to, so the
+   call around it still raises once it returns. */
+static zuffi_frame *reports = NULL;
 /* How many callbacks are running R code, nested; each uses the
    continuation token at its depth in `pool`, made ahead of time, so that
    a callback never allocates before its R code is protected. */
@@ -148,6 +152,19 @@ int zuffi_frame_leave(zuffi_frame *f) {
 
 void zuffi_frame_continue(zuffi_frame *f) {
   R_ContinueUnwind(f->cont);
+}
+
+void zuffi_outside_enter(zuffi_outside *o) {
+  o->current = current;
+  o->reports = reports;
+  if (current)
+    reports = current;
+  current = NULL;
+}
+
+void zuffi_outside_leave(const zuffi_outside *o) {
+  current = o->current;
+  reports = o->reports;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -381,10 +398,12 @@ static void cb_handler(ffi_cif *cif, void *ret, void **args, void *ud) {
   }
   SEXP cont = pool && hdepth < LENGTH(pool) ? VECTOR_ELT(pool, hdepth) : R_NilValue;
   if (cont == R_NilValue) {
-    /* nowhere to hold a jump: R does not run */
+    /* nowhere to hold a jump: R does not run, and the call around says so
+       when it returns (outside a frame, the one it was entered from) */
     memcpy(ret, c->dflt, c->retbytes);
-    if (f)
-      f->failed = 2;
+    zuffi_frame *r = f ? f : reports;
+    if (r && !r->failed)
+      r->failed = 2;
     return;
   }
   run_r(c, ret, args, f, cont);

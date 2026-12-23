@@ -251,6 +251,15 @@ pointer to a prepared `ffi_cif` and a conversion plan: one entry per
 argument and one for the return value, each naming an R type, a C type
 and a converter. A call:
 
+*Decided 2026-12-23 (#78): the closure's formals are the C parameter
+names, so its body reaches what it calls (`.Call`'s routine, `list`,
+`invisible`, the enum and buffer helpers) through namespace aliases
+whose names start with a dot (`.zuffi_call`, `.zuffi_list`, ...). No
+argument has such a name: a C name with a leading dot is already
+replaced by `a1`, `a2`, ..., and UniFFI bindings that give one are a
+`zuffi_declare_error`. Renaming the internals, rather than refusing
+parameter names, keeps every C header's names usable.*
+
 1. checks each argument's R type, length, range and `NA` status against
    the plan, in C, before anything native runs. Everything that can
    fail or allocate happens here, including materialising an ALTREP
@@ -405,6 +414,13 @@ Decided 2026-12-03 (Stage 4, #6), all (C):
   `callable` and `reason`, in the order declared. A function with more
   than 255 arguments is declared and not callable, with the reason
   (D12), rather than an error.
+  *Decided 2026-12-23 (#76): `callable` is what a call would do now. A
+  function a later constant replaced is not listed (as `ffi_constants()`
+  leaves out a constant a later function replaced); one whose
+  `ffi_owned()` free function is not declared, or cannot free, and every
+  function of a closed handle is listed not callable, with the reason,
+  rather than refused at declaration, because the free function may be
+  declared later.*
 - **Limits.** A type, declarator or expression nests at most 256
   levels, the outermost counting as one; an object is at most 2^53 - 1
   bytes, so every size and offset is exact in a double; an alignment,
@@ -453,6 +469,11 @@ failure is a `zuffi_preprocess_error`: a header it could not find is
 named; any other failure gives the compiler's first error. A
 declaration the parser refuses is placed in its file and line through
 the line markers.*
+
+*Decided 2026-12-23 (#75): the preprocessor's output is read as UTF-8
+bytes, not in the session's encoding, and output that is not valid
+UTF-8 is a `zuffi_encoding_error`, so a header gives the same constants
+in every locale, and a Latin-1 one fails instead of being half read.*
 
 **Why not `c2mir` on Windows.** The spike (2026-12-02, question 4) ran
 upstream `c2mir` over `sqlite3.h`, `zstd.h` and `uv.h` on every leg.
@@ -610,6 +631,13 @@ not cached: a type table belongs to one handle, and the C parser reads
 binding its 1,400 functions in R takes most of the 2 seconds a second
 `ffi_include()` of it costs (Stage 9's benchmarks measure it).*
 
+*Decided 2026-12-23 (#77): the key also holds `CPATH`,
+`C_INCLUDE_PATH` and `SDKROOT`, and the stamps cover every directory
+searched (`include`, those variables' directories) or read from, so a
+header created earlier on the search path, which shadows the one read
+before, is seen. Stamping directories, not skipping the cache, keeps a
+second `ffi_include()` of an unchanged header cheap.*
+
 *Decided 2026-12-04 (Stage 8, C), what real headers asked of the
 parser (§4.2): an Apple block pointer (`int (^cb)(int)`, in macOS's
 `<dirent.h>`, which `uv.h` reaches) is read as a pointer that makes
@@ -714,7 +742,10 @@ Decided 2026-12-03 (Stage 3, #5), all (C):
 - **Tags are strict.** Only `void *` accepts any pointer; `const`,
   `struct x` and its typedef are one tag. `const char *` also takes a
   `zuffi_ptr` to `char` or `void`.
-- **Error kinds.** `busy` (`ffi_close()` under an owned pointer),
+- **Error kinds.** `busy` (`ffi_close()` under an owned pointer, or
+  from a callback while a call into the library is on the stack: the
+  handle counts them, *decided 2026-12-23, #72*, since an unloading
+  close there unmapped the code the call returned into),
   `freed` (a pointer freed through zuffi, or derived from one) and
   `bounds` (outside a known size) join §4.6's kinds. A `zuffi_ptr`
   restored from a saved session has a null address and raises
@@ -729,6 +760,20 @@ Decided 2026-12-03 (Stage 3, #5), all (C):
   direction refuses a vector. `ffi_out()` needs `len`, a number or the
   name of another argument; a call with `out` or `inout` arguments
   returns `list(value, <name> = ...)`, and byte buffers come back raw.
+  *Decided 2026-12-23 (#69): an out buffer of structs, unions or
+  pointers comes back as an `r_owned` `zuffi_ptr` to its `len`
+  elements, aligned to the element size's lowest set bit, since such
+  elements have no R vector form and `len` raw bytes would be one
+  element's start; an out buffer of a type of unknown size is refused
+  when called (D12).* *Decided 2026-12-23 (#70): a length filled from
+  a `zuffi_ptr` given for an `ffi_in(len)` or `ffi_inout(len)` buffer
+  is its known size in elements of the declared type (bytes for
+  `void *`); one of unknown size is a `bounds` error and one to
+  another type a `type` error, before the call, since `length()` of a
+  pointer is 1.* *Decided 2026-12-23 (#79): an `out` or `inout`
+  argument named `value` is a `declare` error, since the result's
+  `value` would hide it; a `zuffi_ptr` passed with no direction does
+  the same job.*
 - **`ffi_string()`** takes `encoding = "UTF-8"` (validated),
   `"latin1"` (converted to UTF-8) or `"raw"` (the bytes). A NUL inside
   the bytes asked for is an error except as raw; the NUL scan stops at
@@ -856,6 +901,13 @@ Decided 2026-12-03 (Stage 7, #9), all (C):
   other jump (a restart, an interrupt) has no handler outside and is
   dropped. A finaliser's warning is printed at top level, as R prints
   every finaliser's.
+  *Amended 2026-12-23 (#71): this holds whatever frame is current. A
+  free function and every UniFFI call or helper run with no frame
+  current, so a finaliser run by the collector inside another
+  callback's R code, or an `ffi_free()` there, cannot hold its jump in
+  the outer call's frame, whose target would be gone by the time that
+  call returns. A callback there that finds no continuation token still
+  makes the outer call raise its `callback` error.*
 - **Threads.** The main thread is recorded in `R_init_zuffi()`. A
   callback on another thread writes `default` and stores a report with
   an atomic compare-and-swap; only the first report is kept until it is
@@ -965,7 +1017,11 @@ was reloaded, is recorded as zuffi finds it.
 - **Version.** 3.8.2 or later. Releases 3.8.1 and 3.8.2, both from
   November 2026, fixed by-value aggregate passing on x86-64 and aarch64
   under more than a dozen security advisories, so nothing older is
-  acceptable, including whatever Rtools carries.
+  acceptable, including whatever Rtools carries. *Pinned 2026-12-23 at
+  3.8.3 (#85): its advisories on the vendored targets (closure
+  allocators, struct layout checks, stale stack in struct results,
+  x86-64 __int128 closure arguments) are ones a first release should
+  not ship.*
 - **What is vendored.** `src/` for x86-64 and aarch64 only, the common
   files, and the generated headers. Not the test suite, the
   documentation or the other ports.
@@ -1066,6 +1122,15 @@ format is documented as internal.
 - the first draft's statements about `Rffi` and about rustdoc's JSON
   output, which are kept as written;
 - every figure in §9, which are targets, not measurements.
+- x86-64 macOS: no CI leg builds it (the macOS runner is arm64), so
+  libffi's `ffi64.c` and `unix64.S` under Apple's toolchain and its
+  closure path above are unverified there (#83, 2026-12-23; an Intel
+  leg is the maintainer's call, `.agents/assurance.md`).
+
+*Decided 2026-12-23 (#83): zuffi depends on R 4.5.0 or later, the
+oldest R a CI leg builds (oldrel-1), so no code path compiles only for
+an R no leg runs; the R < 4.5 fallbacks for `R_getVarEx()` and
+`R_ClosureEnv()` were deleted.*
 
 ## 5. Public R API (complete v0.1.0 surface)
 
@@ -1152,6 +1217,12 @@ Notes on the table:
   The underlying type follows the host compiler's rule.
 - **`char`** is signed or unsigned as the host ABI says: unsigned on
   Linux aarch64, signed on the other tested targets.
+- **zuint values without zuint** are an `unsupported` error wherever
+  one would be made: a declaration whose result or out or inout buffer
+  would be one is refused when called, before C runs, and a pointer
+  read, a member or a UniFFI lift raises it as it reads. *Decided
+  2026-12-23 (#74), since only results and callbacks were checked and
+  the other sites raised a bare `packageNotFoundError`.*
 - **Classes.** A character vector crosses as its strings whatever its
   class or attributes (`htmltools::HTML()`, `glue::glue()`), for
   `const char *` and for UniFFI's `string`, and an enum takes a name
@@ -1356,6 +1427,11 @@ which is the maintainer's (D9):
   described. A type that contains itself is refused when it is
   described: recursive records and enums need boxing that v0.1.0 does
   not read.
+  *Decided 2026-12-23 (#73): an option directly inside an option
+  (`option<option<T>>`, also through a custom type) is a `declare`
+  error where it is used, since `None` and `Some(None)` would both be
+  `NULL` in R; an option inside a sequence, map or record inside an
+  option is not nested directly and crosses.*
 - **Values.** A sequence of scalars, `bool` or strings is an atomic
   vector; any other sequence is a list. `NULL` is accepted as an empty
   sequence or map. A map is a named list whose names are unique and

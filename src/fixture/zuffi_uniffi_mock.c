@@ -109,9 +109,16 @@ FX_API zm_buffer ffi_zmock_rustbuffer_alloc(uint64_t size, zm_status *st) {
   return b;
 }
 
+/* A function rustbuffer_free() calls after freeing, as a library's free
+   function may call back into its host (#71); NULL for none. */
+static int (*zm_free_hook)(int) = NULL;
+static int zm_free_hook_last = INT_MIN;
+
 FX_API void ffi_zmock_rustbuffer_free(zm_buffer b, zm_status *st) {
   (void)st;
   zm_drop(b);
+  if (zm_free_hook)
+    zm_free_hook_last = zm_free_hook(9);
 }
 
 FX_API uint16_t uniffi_zmock_checksum_func_take(void) { return zm_checksum; }
@@ -288,6 +295,8 @@ FX_API void zmock_set_contract(uint32_t v) { zm_contract = v; }
 FX_API void zmock_set_checksum(uint16_t v) { zm_checksum = v; }
 FX_API void zmock_fail_alloc(int32_t n) { zm_fail_alloc_in = n; }
 FX_API void zmock_fail_clone(int32_t n) { zm_fail_clone_in = n; }
+FX_API void zmock_set_free_hook(int (*f)(int)) { zm_free_hook = f; }
+FX_API int32_t zmock_free_hook_last(void) { return zm_free_hook_last; }
 FX_API int32_t zmock_refs(int32_t slot) { return slot >= 0 && slot < ZM_SLOTS ? zm_refs[slot] : -1; }
 FX_API int32_t zmock_clones(void) { return (int32_t)zm_clones; }
 FX_API int32_t zmock_frees(void) { return (int32_t)zm_frees; }

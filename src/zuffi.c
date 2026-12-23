@@ -11,6 +11,7 @@ SEXP zuffi_dlclose(SEXP, SEXP);
 SEXP zuffi_lib_loaded(SEXP);
 SEXP zuffi_lib_is_open(SEXP);
 SEXP zuffi_lib_live(SEXP);
+SEXP zuffi_lib_active(SEXP);
 SEXP zuffi_ptr_info(SEXP);
 SEXP zuffi_ptr_addr_num(SEXP);
 SEXP zuffi_ptr_new(SEXP, SEXP, SEXP, SEXP);
@@ -65,6 +66,7 @@ SEXP zuffi_test_addr(SEXP);
 SEXP zuffi_test_fill(SEXP, SEXP);
 SEXP zuffi_test_structs(SEXP, SEXP);
 SEXP zuffi_test_abi(SEXP);
+SEXP zuffi_test_abi_255(void);
 SEXP zuffi_test_abi_ret(SEXP, SEXP, SEXP);
 SEXP zuffi_test_closure_fail(SEXP);
 SEXP zuffi_test_mapped(SEXP);
@@ -77,6 +79,7 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_lib_loaded, 1),
     CALL(zuffi_lib_is_open, 1),
     CALL(zuffi_lib_live, 1),
+    CALL(zuffi_lib_active, 1),
     CALL(zuffi_ptr_info, 1),
     CALL(zuffi_ptr_addr_num, 1),
     CALL(zuffi_ptr_new, 4),
@@ -130,6 +133,7 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_test_fill, 2),
     CALL(zuffi_test_structs, 2),
     CALL(zuffi_test_abi, 1),
+    CALL(zuffi_test_abi_255, 0),
     CALL(zuffi_test_abi_ret, 3),
     CALL(zuffi_test_closure_fail, 1),
     CALL(zuffi_test_mapped, 1),

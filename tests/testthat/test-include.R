@@ -334,3 +334,95 @@ test_that("zuffi_info() lists the compiler as a preprocessor", {
   # Oracle: R's own record of its compiler
   expect_identical(unname(pp), trimws(paste(system2(file.path(R.home("bin"), "R"), c("CMD", "config", "CC"), stdout = TRUE), collapse = " ")))
 })
+
+test_that("a header's string constants are its UTF-8 bytes in every locale (#75)", {
+  skip_if_no_cc()
+  rlib <- installed_lib()
+  skip_if(is.null(rlib), "zuffi is not installed: run under R CMD check")
+  dir <- withr::local_tempdir()
+  h <- file.path(dir, "greet.h")
+  # the header's bytes, written as bytes: "caf\u00e9" in UTF-8
+  writeBin(c(charToRaw("#define GREETING \"caf"), as.raw(c(0xc3, 0xa9)), charToRaw("\"\n")), h)
+  res <- run_child(rlib, c(
+    "suppressPackageStartupMessages(library(zuffi))",
+    "invisible(Sys.setlocale('LC_ALL', 'C'))",
+    sprintf("lib <- ffi_dlopen(%s)", deparse1(fixture_path())),
+    sprintf("ffi_include(%s, lib)", deparse1(h)),
+    "cat('bytes:', as.character(charToRaw(lib$GREETING)), '\\n')",
+    "cat('encoding:', Encoding(lib$GREETING), '\\n')"
+  ))
+  expect_identical(res$status, 0L, info = paste(res$output, collapse = "\n"))
+  expect_true("bytes: 63 61 66 c3 a9 " %in% res$output, info = paste(res$output, collapse = "\n"))
+  expect_true("encoding: UTF-8 " %in% res$output)
+})
+
+test_that("a non-ASCII define reaches the preprocessor as UTF-8 in every locale (#75)", {
+  skip_if_no_cc()
+  rlib <- installed_lib()
+  skip_if(is.null(rlib), "zuffi is not installed: run under R CMD check")
+  dir <- withr::local_tempdir()
+  h <- file.path(dir, "said.h")
+  writeLines("#define SAID WORD", h)
+  word <- iconv("\"caf\u00e9\"", "UTF-8", "latin1")
+  res <- run_child(rlib, c(
+    "suppressPackageStartupMessages(library(zuffi))",
+    "invisible(Sys.setlocale('LC_ALL', 'C'))",
+    sprintf("word <- rawToChar(%s)", deparse1(charToRaw(word))),
+    "Encoding(word) <- 'latin1'",
+    sprintf("lib <- ffi_dlopen(%s)", deparse1(fixture_path())),
+    sprintf("ffi_include(%s, lib, defines = c(WORD = word))", deparse1(h)),
+    "cat('bytes:', as.character(charToRaw(lib$SAID)), '\\n')"
+  ))
+  expect_identical(res$status, 0L, info = paste(res$output, collapse = "\n"))
+  expect_true("bytes: 63 61 66 c3 a9 " %in% res$output, info = paste(res$output, collapse = "\n"))
+})
+
+test_that("a header that is not UTF-8 is an encoding error in every locale (#75)", {
+  skip_if_no_cc()
+  dir <- withr::local_tempdir()
+  h <- file.path(dir, "latin.h")
+  # "caf\u00e9" in Latin-1: a byte that starts no UTF-8 sequence
+  writeBin(c(charToRaw("#define G \"caf"), as.raw(0xe9), charToRaw("\"\nint f(void);\n")), h)
+  for (locale in c(Sys.getlocale("LC_CTYPE"), "C")) {
+    withr::local_locale(c(LC_CTYPE = locale))
+    lib <- include_lib()
+    expect_error(ffi_include(h, lib), class = "zuffi_encoding_error")
+    expect_false("f" %in% ffi_functions(lib)$name)
+  }
+})
+
+test_that("the cache sees a header that newly shadows one, and CPATH (#77)", {
+  skip_if_no_cc()
+  include_cache$clear()
+  withr::local_envvar(CPATH = NA, C_INCLUDE_PATH = NA)
+  d1 <- withr::local_tempdir()
+  d2 <- withr::local_tempdir()
+  writeLines("#define WHO 2", file.path(d2, "who.h"))
+  a <- include_lib()
+  ffi_include("who.h", a, include = c(d1, d2))
+  expect_identical(a$WHO, 2L)
+  # a header earlier on `include` now shadows it
+  writeLines("#define WHO 1", file.path(d1, "who.h"))
+  Sys.setFileTime(d1, Sys.time() + 5)
+  b <- include_lib()
+  ffi_include("who.h", b, include = c(d1, d2))
+  expect_identical(b$WHO, 1L)
+
+  # the compiler's search path from the environment
+  d3 <- withr::local_tempdir()
+  d4 <- withr::local_tempdir()
+  writeLines("#define WHERE 3", file.path(d3, "where.h"))
+  writeLines("#define WHERE 4", file.path(d4, "where.h"))
+  for (var in c("CPATH", "C_INCLUDE_PATH")) {
+    include_cache$clear()
+    withr::local_envvar(setNames(d3, var))
+    c3 <- include_lib()
+    ffi_include("where.h", c3)
+    expect_identical(c3$WHERE, 3L)
+    withr::local_envvar(setNames(d4, var))
+    c4 <- include_lib()
+    ffi_include("where.h", c4)
+    expect_identical(c4$WHERE, 4L)
+    withr::local_envvar(setNames(NA, var))
+  }
+})

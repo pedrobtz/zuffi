@@ -22,7 +22,7 @@ concurrency:
 permissions:
   contents: read
 
-# Pull requests run the wide quick-step (700) under a 10-minute budget; past it the
+# Pull requests run the wide quick-step (1000) under a 10-minute budget; past it the
 # check fails. The schedule and a manual dispatch run step 100 (decided
 # 2026-12-03: step 20 took over an hour on this suite; 100 is the r-actions
 # README's measured ~18 minutes): dispatch it on a branch with
@@ -44,9 +44,10 @@ jobs:
       # treats 0 as false.
       test-timeout-minutes: ${{ (github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') && 10 || 0 }}
       step: 100
-      # 700, not the default 500, by the maintainer's decision of 2026-12-04:
-      # with Stage 8 the suite took 11.5 minutes at 500 (time ~ 1/step).
-      quick-step: 700
+      # 1000, by the maintainer's decision of 2026-12-23 (700 since
+      # 2026-12-04, 500 before): with Stage 13's review tests the suite took
+      # 10.5-11.5 minutes at 700. The scheduled step-100 run is unchanged.
+      quick-step: 1000
       timeout-minutes: 240
 
   # A scheduled failure otherwise notifies only whoever last edited the cron

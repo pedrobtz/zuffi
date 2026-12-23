@@ -7,9 +7,10 @@
    the garbage collector never unloads a library (D11). ffi_close() clears
    it, and every use checks for that; it gives the loader its reference
    back only for a handle opened with `unload = TRUE`, and otherwise keeps
-   it until the process ends (D16). Its protected value counts the owned
-   pointers alive whose free function is in this library; ffi_close()
-   refuses while any is (D11, §4.7). */
+   it until the process ends (D16). Its protected value, an integer
+   vector, counts the owned pointers alive whose free function is in this
+   library, and the calls into it on the stack; ffi_close() refuses while
+   either is above zero (D11, §4.7, #72). */
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE /* dlinfo() and struct link_map */
 #endif
@@ -44,18 +45,35 @@ void *zuffi_lib_handle(SEXP xp) {
 
 /* The handle's count of live owned pointers; NULL for anything else. No
    allocation and no error: finalisers call it. */
-int *zuffi_lib_owned(SEXP xp) {
+static int *lib_counts(SEXP xp) {
   if (TYPEOF(xp) != EXTPTRSXP || R_ExternalPtrTag(xp) != zuffi_lib_tag)
     return NULL;
   SEXP n = R_ExternalPtrProtected(xp);
-  if (TYPEOF(n) != INTSXP || XLENGTH(n) != 1)
+  if (TYPEOF(n) != INTSXP || XLENGTH(n) != 2)
     return NULL;
   return INTEGER(n);
+}
+
+int *zuffi_lib_owned(SEXP xp) { return lib_counts(xp); }
+
+/* The handle's count of calls into the library on the stack (a callback's
+   R code may run inside one); NULL for anything else, such as the NULL
+   handle of a callable that belongs to no library. No allocation and no
+   error. */
+int *zuffi_lib_calls(SEXP xp) {
+  int *n = lib_counts(xp);
+  return n ? n + 1 : NULL;
 }
 
 SEXP zuffi_lib_live(SEXP xp) {
   zuffi_lib_handle(xp);
   int *n = zuffi_lib_owned(xp);
+  return Rf_ScalarInteger(n ? *n : 0);
+}
+
+SEXP zuffi_lib_active(SEXP xp) {
+  zuffi_lib_handle(xp);
+  int *n = zuffi_lib_calls(xp);
   return Rf_ScalarInteger(n ? *n : 0);
 }
 
@@ -234,7 +252,9 @@ SEXP zuffi_dlopen(SEXP name_, SEXP as_path_) {
     return out;
   }
 #endif
-  SEXP live = PROTECT(Rf_ScalarInteger(0));
+  SEXP live = PROTECT(Rf_allocVector(INTSXP, 2));
+  INTEGER(live)[0] = 0;
+  INTEGER(live)[1] = 0;
   SEXP xp = PROTECT(R_MakeExternalPtr(handle, zuffi_lib_tag, live));
   SET_VECTOR_ELT(out, 0, xp);
   SEXP path = PROTECT(loaded_path(handle, name));

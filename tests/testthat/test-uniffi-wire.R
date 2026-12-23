@@ -112,6 +112,23 @@ test_that("64-bit integers cross as zuint types where the handle asks for them",
   expect_identical(lifted(crate, "sequence<u64>", h("00000001 fffffffffffffffe")), big)
 })
 
+test_that("a 64-bit value lifted as zuint without zuint is a classed error, its buffer freed (#74)", {
+  skip_if_no_target()
+  skip_if_not_installed("zuint")
+  # Oracle: the condition's class, with zuint made unavailable after the
+  # handle was opened, and the mock's count of buffers still alive.
+  lib <- ffi_dlopen(fixture_path(), int64 = "zuint")
+  withr::defer(close_quietly(lib))
+  ffi_cdef(lib, "void zmock_set_next(const uint8_t *data, int32_t len, int8_t code);
+                 int32_t zmock_live_buffers(void);")
+  crate <- mock_crate(lib)
+  local_mocked_bindings(zuint_available = function() FALSE)
+  live <- lib$zmock_live_buffers()
+  expect_error(lifted(crate, "u64", h("0000000000000001")), class = "zuffi_unsupported_error")
+  expect_error(lifted(crate, "sequence<i64>", h("00000001 0000000000000001")), class = "zuffi_unsupported_error")
+  expect_identical(lib$zmock_live_buffers(), live)
+})
+
 test_that("strings: a length and UTF-8 bytes inside a buffer, the bytes alone at the top", {
   lib <- mock_lib()
   crate <- mock_crate(lib)
@@ -249,9 +266,24 @@ test_that("Option: a 0 or 1 tag, then the value", {
   crate <- mock_crate(lib)
   expect_identical(lowered(crate, "option<i32>", NULL), h("00"))
   expect_identical(lowered(crate, "option<i32>", 7L), h("01 00000007"))
-  expect_identical(lowered(crate, "option<option<i32>>", NULL), h("00"))
   expect_identical(lifted(crate, "option<i32>", h("00")), NULL)
   expect_identical(lifted(crate, "option<i32>", h("01 00000007")), 7L)
+})
+
+test_that("an option directly inside an option is refused when described (#73)", {
+  # None and Some(None) would both be NULL in R, and Some(None) could not
+  # be lowered: the type is refused, wherever it appears.
+  lib <- mock_lib()
+  crate <- mock_crate(lib)
+  for (type in c("option<option<i32>>", "sequence<option<option<string>>>", "map<string, option<option<u8>>>")) {
+    expect_error(lowered(crate, type, NULL), class = "zuffi_declare_error", info = type)
+    expect_error(lifted(crate, type, h("00")), class = "zuffi_declare_error", info = type)
+  }
+  # through a custom type, too: it crosses as its underlying type
+  uniffi_custom(crate, "MaybeInt", "option<i32>")
+  expect_error(lifted(crate, "option<MaybeInt>", h("01 00")), class = "zuffi_declare_error")
+  # an option of a sequence of options is not directly nested
+  expect_identical(lifted(crate, "option<sequence<option<i32>>>", h("01 00000001 00")), list(NULL))
 })
 
 test_that("sequences: an i32 count, then the elements", {
@@ -570,4 +602,31 @@ test_that("lengths straddle UniFFI's 2^31 - 1 limit (memory permitting)", {
   expect_error(take(x), class = "zuffi_range_error")
   rm(x)
   gc()
+})
+
+test_that("an argument named as a symbol the function body uses does not shadow it (#78)", {
+  lib <- mock_lib()
+  crate <- mock_crate(lib)
+  for (nm in c("zuffi_uniffi_call", "list", "invisible")) {
+    f <- uniffi_fn(crate, "uniffi_zmock_fn_func_take2", setNames(c("sequence<i32>", "string"), c(nm, "y")), "bytes",
+      name = "take2"
+    )
+    lib$zmock_set_next(h("00000000"), 4L, 0L)
+    expect_identical(f(5L, "ab"), raw())
+    expect_identical(mock_seen(lib), h("00000001 00000005 6162"))
+    # as the same function with its argument named x sends it
+    g0 <- uniffi_fn(crate, "uniffi_zmock_fn_func_take_void", c(x = "string"), name = "take_void")
+    g0("ab")
+    want <- mock_seen(lib)
+    g <- uniffi_fn(crate, "uniffi_zmock_fn_func_take_void", setNames("string", nm), name = "take_void")
+    expect_invisible(g("ab"))
+    expect_identical(mock_seen(lib), want)
+  }
+  # names that start with a dot are zuffi's own
+  for (nm in c(".zuffi_plan", ".self", ".zuffi_list")) {
+    expect_error(
+      uniffi_fn(crate, "uniffi_zmock_fn_func_take_void", setNames("string", nm), name = "take_void"),
+      class = "zuffi_declare_error"
+    )
+  }
 })

@@ -502,11 +502,13 @@ static void to_c(SEXP x, const zuffi_type *t, zvalue *v, const zwhere *w) {
 }
 #endif
 
-/* zuint::zu_from_storage(payload, type), for a result. */
+/* zuint::zu_from_storage(payload, type), through zuint_from_storage() in
+   R/conditions.R, which raises a classed error where zuint is not
+   installed (#74). */
 static SEXP make_zuint(SEXP payload, const char *type) {
   PROTECT(payload);
-  SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("zuint")));
-  SEXP fun = PROTECT(Rf_findFun(Rf_install("zu_from_storage"), ns));
+  SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("zuffi")));
+  SEXP fun = PROTECT(Rf_findFun(Rf_install("zuint_from_storage"), ns));
   SEXP ty = PROTECT(Rf_mkString(type));
   SEXP call = PROTECT(Rf_lang3(fun, payload, ty));
   SEXP out = Rf_eval(call, R_GlobalEnv);
@@ -1327,7 +1329,8 @@ SEXP zuffi_free_fn_tag(SEXP d) {
 }
 
 /* Call a free function on `addr`, from a finaliser or ffi_free(): no R
-   allocation and no error. ffi_own() checked the declaration. */
+   allocation and no error. ffi_own() checked the declaration. A callback
+   it reaches runs outside any call, whatever frame is current (#71). */
 void zuffi_call_free(SEXP d, void *addr) {
 #if ZUFFI_HAVE_LIBFFI
   decl *p = decl_raw(d);
@@ -1336,7 +1339,15 @@ void zuffi_call_free(SEXP d, void *addr) {
   zvalue rv;
   void *a = addr;
   void *av[1] = {&a};
+  zuffi_outside o;
+  int *calls = zuffi_lib_calls(VECTOR_ELT(d, DECL_HANDLE));
+  if (calls)
+    (*calls)++;
+  zuffi_outside_enter(&o);
   ffi_call(&p->cif, p->fn, &rv, av);
+  zuffi_outside_leave(&o);
+  if (calls)
+    (*calls)--;
 #else
   (void)d;
   (void)addr;
@@ -1356,11 +1367,20 @@ int zuffi_decl_ok(SEXP d) {
 }
 
 /* The call itself, with argument pointers of the declared types. The caller
-   checked zuffi_decl_ok() and the signature. No allocation and no error. */
+   checked zuffi_decl_ok() and the signature. No allocation and no error.
+   It is not a frame: a callback it reaches runs outside any call (#71). */
 void zuffi_decl_invoke(SEXP d, void *rvalue, void **avalues) {
 #if ZUFFI_HAVE_LIBFFI
   decl *p = decl_raw(d);
+  zuffi_outside o;
+  int *calls = zuffi_lib_calls(VECTOR_ELT(d, DECL_HANDLE));
+  if (calls)
+    (*calls)++;
+  zuffi_outside_enter(&o);
   ffi_call(&p->cif, p->fn, rvalue, avalues);
+  zuffi_outside_leave(&o);
+  if (calls)
+    (*calls)--;
 #else
   (void)d;
   (void)rvalue;
@@ -1469,19 +1489,11 @@ static int same_layout(SEXP x, const zarg *a) {
 
 /* A variable in one frame, or R_UnboundValue. */
 static SEXP var_in(SEXP env, SEXP sym) {
-#if R_VERSION >= R_Version(4, 5, 0)
   return R_getVarEx(sym, env, FALSE, R_UnboundValue);
-#else
-  return Rf_findVarInFrame(env, sym);
-#endif
 }
 
 static SEXP closure_env(SEXP f) {
-#if R_VERSION >= R_Version(4, 5, 0)
   return R_ClosureEnv(f);
-#else
-  return CLOENV(f);
-#endif
 }
 
 /* Every argument converted, then the call, then the result (§4.1). */
@@ -1490,7 +1502,15 @@ typedef struct {
   void *buf;
   R_xlen_t n;
   SEXP given; /* a zuffi_ptr given for an inout buffer, returned as is */
+  int as_ptr; /* an out buffer of structs or pointers, in keep[index] */
 } zout;
+
+/* An out buffer whose elements have no R vector form (structs, unions,
+   pointers): it comes back as an r_owned zuffi_ptr to its `len` elements
+   (#69), so it is R memory from the start. */
+static int out_as_ptr(const zarg *a, SEXP tag) {
+  return a->code < 0 && tag != R_NilValue && strcmp(CHAR(STRING_ELT(tag, 0)), "void") != 0;
+}
 
 static const char *rtag_of(SEXP tags, int i) {
   SEXP t = VECTOR_ELT(tags, i);
@@ -1511,6 +1531,8 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
   void **av = (void **)R_alloc((size_t)(n > 0 ? n : 1), sizeof(void *));
   zout *outs = (zout *)R_alloc((size_t)(n > 0 ? n : 1), sizeof(zout));
   int nout = 0;
+  /* the raw vectors of out buffers returned as pointers */
+  SEXP keep = PROTECT(Rf_allocVector(VECSXP, n > 0 ? n : 1));
 
   /* The free function of an owned result, found and checked before the
      call, so that nothing is left unowned by a failure after it. */
@@ -1566,13 +1588,23 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
     if (a->dir == D_OUT) {
       R_xlen_t len = out_length(x, &w);
       size_t bytes = (size_t)len * (size_t)a->elsize;
-      void *buf = R_alloc(bytes ? bytes : 1, 1);
-      memset(buf, 0, bytes ? bytes : 1);
+      int as_ptr = out_as_ptr(a, VECTOR_ELT(tags, i));
+      void *buf;
+      if (as_ptr) {
+        /* aligned to the lowest set bit of the element size, which a
+           multiple of the type's alignment is at least aligned to */
+        size_t al = (size_t)a->elsize & (~(size_t)a->elsize + 1);
+        SET_VECTOR_ELT(keep, i, zuffi_alloc_raw(bytes, al, &buf));
+      } else {
+        buf = R_alloc(bytes ? bytes : 1, 1);
+        memset(buf, 0, bytes ? bytes : 1);
+      }
       vals[i].p = buf;
       outs[nout].index = i;
       outs[nout].buf = buf;
       outs[nout].n = len;
       outs[nout].given = R_NilValue;
+      outs[nout].as_ptr = as_ptr;
       nout++;
       continue;
     }
@@ -1583,6 +1615,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
         outs[nout].buf = NULL;
         outs[nout].n = 0;
         outs[nout].given = R_NilValue;
+        outs[nout].as_ptr = 0;
         nout++;
       }
       continue;
@@ -1595,6 +1628,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
         outs[nout].buf = NULL;
         outs[nout].n = 0;
         outs[nout].given = x;
+        outs[nout].as_ptr = 0;
         nout++;
       }
       continue;
@@ -1639,6 +1673,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
         outs[nout].buf = buf;
         outs[nout].n = len;
         outs[nout].given = R_NilValue;
+        outs[nout].as_ptr = 0;
         nout++;
       }
       continue;
@@ -1660,6 +1695,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
       outs[nout].buf = buf;
       outs[nout].n = len;
       outs[nout].given = R_NilValue;
+      outs[nout].as_ptr = 0;
       nout++;
     }
   }
@@ -1678,6 +1714,10 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
      continued here, once the library's frames have returned. */
   zuffi_frame frame;
   zuffi_frame_enter(&frame);
+  /* ffi_close() is refused while the library's code is on the stack */
+  int *calls = zuffi_lib_calls(VECTOR_ELT(d, DECL_HANDLE));
+  if (calls)
+    (*calls)++;
   if (p->capture_errno) {
 #if defined(_WIN32)
     SetLastError(0);
@@ -1691,6 +1731,8 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
     saved_last_error = (double)GetLastError();
 #endif
   }
+  if (calls)
+    (*calls)--;
   int failed = zuffi_frame_leave(&frame);
   if (failed) {
     /* An owned result still gets its owner, so its finaliser frees it; the
@@ -1736,7 +1778,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
     res = to_r(&rv, &zuffi_types[p->ret.code], p->zuint64, &w);
   }
   if (!p->has_out) {
-    UNPROTECT(2);
+    UNPROTECT(3);
     return res;
   }
   PROTECT(res);
@@ -1756,6 +1798,12 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
     if (!outs[k].buf) {
       continue; /* NULL given: NULL back */
     }
+    if (outs[k].as_ptr) {
+      SET_VECTOR_ELT(out, k + 1,
+                     zuffi_make_r_owned(VECTOR_ELT(keep, i), outs[k].buf, rtag_of(tags, i), lib,
+                                        (double)outs[k].n * (double)a->elsize));
+      continue;
+    }
     int as_raw = a->code < 0 || (zuffi_types[a->code].size == 1 &&
                                  zuffi_types[a->code].kind == ZK_INT &&
                                  (!zuffi_types[a->code].is_signed ||
@@ -1768,7 +1816,7 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
                    zuffi_mem_to_r(outs[k].buf, code, outs[k].n, p->zuint64, as_raw, &we));
   }
   Rf_setAttrib(out, R_NamesSymbol, nms);
-  UNPROTECT(5);
+  UNPROTECT(6);
   return out;
 }
 #endif
@@ -1826,11 +1874,7 @@ SEXP zuffi_call_var(SEXP d, SEXP fixed, SEXP var) {
 #if ZUFFI_HAVE_LIBFFI
   SEXP cache = VECTOR_ELT(d, DECL_CACHE);
   SEXP sym = Rf_install(key);
-#if R_VERSION >= R_Version(4, 5, 0)
   SEXP raw = R_getVarEx(sym, cache, FALSE, R_UnboundValue);
-#else
-  SEXP raw = Rf_findVarInFrame(cache, sym);
-#endif
   if (raw == R_UnboundValue) {
     int ntotal = p->nfixed + nvar;
     raw = PROTECT(new_decl(ntotal));

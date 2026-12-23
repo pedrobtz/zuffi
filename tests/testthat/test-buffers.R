@@ -100,6 +100,64 @@ test_that("ffi_out() buffers come back filled, as the fixture fills them", {
   expect_identical(lib$fx_fill_int(n = 3L)$out, as.integer(.Call(zuffi_test_fill, "int", 3L)))
 })
 
+test_that("ffi_out() of structs or pointers returns every element, as the fixture wrote them (#69)", {
+  skip_if_no_target()
+  # Oracle: the fixture's own record of what it wrote (fx_pt_written(),
+  # fx_ptr_written()), element by element, and the count it wrote.
+  lib <- declare_fixture_types(fixture_lib())
+  fx_declare(lib, "fx_pt_written", "int", c(i = "int", member = "int"))
+  fx_declare(lib, "fx_ptr_written", "uintptr_t", c(i = "int"))
+  fx_declare(lib, "fx_written", "int")
+  fx_declare(lib, "fx_pt_fill", "int", c(out = "fx_pt *", n = "int"),
+    annotate = list(out = ffi_out(len = "n")))
+  r <- lib$fx_pt_fill(n = 3L)
+  expect_identical(r$value, 3L)
+  expect_identical(lib$fx_written(), 3L)
+  expect_s3_class(r$out, "zuffi_ptr")
+  expect_identical(.Call(zuffi_ptr_info, r$out)$type, "struct fx_pt")
+  expect_identical(.Call(zuffi_ptr_info, r$out)$own, "r_owned")
+  pts <- r$out[]
+  expect_length(pts, 3L)
+  for (i in 1:3) {
+    expect_identical(pts[[i]]$x, lib$fx_pt_written(i - 1L, 0L))
+    expect_identical(pts[[i]]$y, lib$fx_pt_written(i - 1L, 1L))
+  }
+  expect_identical(lib$fx_pt_fill(n = 0L)$out[], list())
+  # a constant length, and a pointer pointee: borrowed pointers, each the
+  # address the fixture wrote, to the int it points to
+  fx_declare(lib, "fx_ptr_fill", "int", c(out = "int **", n = "int"),
+    annotate = list(out = ffi_out(len = 4)))
+  r <- lib$fx_ptr_fill(n = 4L)
+  expect_identical(lib$fx_written(), 4L)
+  ps <- r$out[]
+  expect_length(ps, 4L)
+  for (i in 1:4) {
+    expect_identical(.Call(zuffi_ptr_addr_num, ps[[i]]), lib$fx_ptr_written(i - 1L))
+    expect_identical(.Call(zuffi_ptr_info, ps[[i]])$own, "borrowed")
+  }
+  expect_identical(vapply(ps, function(p) p[1], 1L), c(22L, 33L, 44L, 11L))
+  # void ** too: pointers as the fixture wrote them
+  fx_declare(lib, "fx_ptr_fill", "int", c(out = "void **", n = "int"),
+    annotate = list(out = ffi_out(len = "n")))
+  r <- lib$fx_ptr_fill(n = 2L)
+  ps <- r$out[]
+  expect_identical(.Call(zuffi_ptr_addr_num, ps[[2]]), lib$fx_ptr_written(1L))
+  # a buffer of an over-aligned struct is aligned as the type is: the
+  # addresses the fixture received
+  fx_declare(lib, "fx_addr", "uintptr_t", c(p = "fx_big_al *"),
+    annotate = list(p = ffi_out(len = 2)))
+  for (k in 1:16) {
+    r <- lib$fx_addr()
+    expect_identical(r$value %% 32, 0)
+    expect_identical(r$value, .Call(zuffi_ptr_addr_num, r$p))
+    expect_identical(.Call(zuffi_ptr_info, r$p)$size, 64)
+  }
+  # an out buffer of a type zuffi cannot size is refused when called
+  ffi_cdef(lib, "struct fx_undeclared; int fx_pt_fill(struct fx_undeclared *out, int n);",
+    annotate = list(fx_pt_fill = list(out = ffi_out(len = "n"))))
+  expect_refused(lib, lib$fx_pt_fill(n = 1L), "unsupported")
+})
+
 test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by element", {
   skip_if_no_target()
   # #41. Oracle: the bytes the fixture writes, called directly
@@ -139,6 +197,26 @@ test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by 
     expect_error(lib$fx_fill_int128(n, at), sprintf("element %d has no zuint form", at), class = "zuffi_range_error")
     expect_error(lib$fx_fill_uint128(n, at), sprintf("element %d has no zuint form", at), class = "zuffi_range_error")
   }
+})
+
+test_that("a 128-bit out buffer without zuint is refused before the call (#74)", {
+  # Oracle: the fixture's call counter (expect_refused()) and the
+  # condition's class, with zuint made unavailable at declaration.
+  lib <- fixture_lib()
+  local_mocked_bindings(zuint_available = function() FALSE)
+  for (t in c("__int128 *", "unsigned __int128 *")) {
+    fx_declare(lib, "fx_fill_int128", "void", c(out = t, n = "int", na_at = "int"),
+      annotate = list(out = ffi_out(len = "n")))
+    expect_refused(lib, lib$fx_fill_int128(2L, 0L), "unsupported")
+  }
+  # and a 64-bit one from a handle opened with int64 = "zuint"
+  skip_if_not_installed("zuint")
+  local_mocked_bindings(zuint_available = function() TRUE)
+  zlib <- fixture_lib(int64 = "zuint")
+  local_mocked_bindings(zuint_available = function() FALSE)
+  fx_declare(zlib, "fx_fill_bytes", "size_t", c(out = "uint64_t *", n = "size_t"),
+    annotate = list(out = ffi_out(len = "n")))
+  expect_refused(zlib, zlib$fx_fill_bytes(8), "unsupported")
 })
 
 test_that("ffi_inout() given NULL passes a null pointer and gives NULL back", {
@@ -212,6 +290,74 @@ test_that("ffi_inout() returns the buffer and leaves the vector alone", {
   r <- lib$fx_scale(p, 2, 10)
   expect_identical(r$x, p)
   expect_identical(p[], c(50, 60))
+})
+
+test_that("a length filled from a zuffi_ptr counts its elements, as for a vector (#70)", {
+  skip_if_no_target()
+  # Oracle: the length the fixture received (fx_last_n()), for a vector
+  # and for a pointer to the same elements.
+  lib <- fixture_lib()
+  fx_declare(lib, "fx_last_n", "double")
+  fx_declare(lib, "fx_sum_int", "double", c(x = "const int *", n = "size_t"),
+    annotate = list(x = ffi_in(len = "n")))
+  fx_declare(lib, "fx_scale", "void", c(x = "double *", n = "size_t", k = "double"),
+    annotate = list(x = ffi_inout(len = "n")))
+  fx_declare(lib, "fx_fill_bytes", "size_t", c(out = "void *", n = "size_t"),
+    annotate = list(out = ffi_inout(len = "n")))
+  expect_identical(lib$fx_sum_int(1:4), 10)
+  expect_identical(lib$fx_last_n(), 4)
+  p <- ffi_new(lib, "int[4]", 1:4)
+  expect_identical(lib$fx_sum_int(p), 10)
+  expect_identical(lib$fx_last_n(), 4)
+  # inout: every element written, as for the vector
+  expect_identical(lib$fx_scale(c(1, 2, 3), k = 2)$x, c(2, 4, 6))
+  expect_identical(lib$fx_last_n(), 3)
+  d <- ffi_new(lib, "double[3]", c(1, 2, 3))
+  expect_identical(lib$fx_scale(d, k = 2)$x, d)
+  expect_identical(lib$fx_last_n(), 3)
+  expect_identical(d[], c(2, 4, 6))
+  # void * counts bytes
+  expect_identical(lib$fx_fill_bytes(p)$value, 16)
+  expect_identical(lib$fx_last_n(), 16)
+  # a pointer of unknown size, or to another element type, is refused
+  # before the call
+  fx_declare(lib, "fx_alloc", "void *", c(n = "size_t"))
+  fx_declare(lib, "fx_free", "void", c(p = "void *"))
+  q <- lib$fx_alloc(16)
+  withr::defer(lib$fx_free(q))
+  expect_refused(lib, lib$fx_sum_int(ffi_cast(q, "int *")), "bounds")
+  expect_refused(lib, lib$fx_sum_int(ffi_new(lib, "short[8]")), "type")
+  expect_refused(lib, lib$fx_scale(ffi_new(lib, "float[3]"), k = 1), "type")
+})
+
+test_that("an out or inout argument named `value` is refused, as the result's name (#79)", {
+  lib <- fixture_lib()
+  for (a in list(ffi_out(len = "n"), ffi_inout(len = "n"))) {
+    expect_error(
+      ffi_cdef(lib, "void fx_fill_int(int *value, int n);", annotate = list(fx_fill_int = list(value = a))),
+      class = "zuffi_declare_error"
+    )
+    expect_false(exists("fx_fill_int", envir = lib, inherits = FALSE))
+  }
+  # with no direction it is declared, and a pointer passes in its place
+  skip_if_no_target()
+  ffi_cdef(lib, "void fx_fill_int(int *value, int n);")
+  p <- ffi_new(lib, "int[3]")
+  expect_null(lib$fx_fill_int(p, 3L))
+  expect_identical(as.double(p[]), .Call(zuffi_test_fill, "int", 3L))
+})
+
+test_that("a vector given for a pointer to a type with no R vector form is refused (#84)", {
+  # Oracle: the fixture's call counter (expect_refused()) and the class.
+  lib <- declare_fixture_types(fixture_lib())
+  fx_declare(lib, "fx_pt_sum_ptr", "int", c(p = "const fx_pt *"))
+  expect_refused(lib, lib$fx_pt_sum_ptr(1:2), "type")
+  expect_refused(lib, lib$fx_pt_sum_ptr(as.raw(1:8)), "type")
+  # a one-byte struct takes its bytes as a raw vector, and nothing else
+  ffi_cdef(lib, "struct fx_one { uint8_t b; };")
+  fx_declare(lib, "fx_sum_bytes", "size_t", c(x = "const struct fx_one *", n = "size_t"))
+  expect_refused(lib, lib$fx_sum_bytes(1:3, 3), "type")
+  expect_identical(lib$fx_sum_bytes(as.raw(c(1, 2, 3)), 3), (1 * 31 + 2) * 31 + 3)
 })
 
 test_that("ffi_in() on a non-const pointer passes a copy C may scribble on", {

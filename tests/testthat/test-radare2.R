@@ -1,6 +1,7 @@
 # A real library that was never built for R: radare2's libr_core, driven
 # through four declarations (vignettes/articles/radare2.Rmd). Runs only
-# where radare2 is installed; CI does not install it.
+# where radare2 is installed: tools/ci/platform.sh installs it on the
+# Linux x86-64 leg and requires it there (ZUFFI_REQUIRE_RADARE2=1, #81).
 
 test_that("radare2 opens a binary and answers commands as strings", {
   lib <- r2_lib()
@@ -42,4 +43,13 @@ test_that("a binary opened with `o` is read-only", {
   expect_match(r2_cmd(lib, core, "oj"), "\"writable\":false", fixed = TRUE)
   r2_cmd(lib, core, "wx 00000000 @ 0")
   expect_identical(r2_cmd(lib, core, "p8 4 @ 0"), before)
+})
+
+test_that("r2_lib() fails rather than skips where radare2 is required (#81)", {
+  skip_if_no_target()
+  none <- function(x) setNames("", x)
+  withr::local_envvar(ZUFFI_REQUIRE_RADARE2 = NA)
+  expect_condition(r2_lib(which = none), class = "skip")
+  withr::local_envvar(ZUFFI_REQUIRE_RADARE2 = "1")
+  expect_error(r2_lib(which = none), class = "zuffi_test_requirement")
 })

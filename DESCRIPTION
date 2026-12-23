@@ -1,6 +1,6 @@
 Package: zuffi
 Title: Call C and Rust Libraries from R Without Glue Code
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R: c(
     person("Pedro", "Baltazar", , "pedrobtz@gmail.com",
            role = c("aut", "cre", "cph")),
@@ -41,6 +41,7 @@ Suggests:
     withr,
     zuint
 Config/testthat/edition: 3
+Additional_repositories: https://pedrobtz.r-universe.dev
 Remotes:
     pedrobtz/zuint
 VignetteBuilder: knitr

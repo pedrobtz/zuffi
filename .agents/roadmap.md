@@ -28,7 +28,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | [#40](https://github.com/pedrobtz/zuffi/pull/40) | 2026-12-04 |
 | 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | [#43](https://github.com/pedrobtz/zuffi/pull/43) | 2026-12-04 |
 | 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | [#67](https://github.com/pedrobtz/zuffi/pull/67) | 2026-12-23 |
-| 12 | [v0.1.0 readiness](#stage-12--v010-readiness) | full | [#14](https://github.com/pedrobtz/zuffi/issues/14) | | |
+| 12 | [v0.1.0 readiness](#stage-12--v010-readiness) | full | [#14](https://github.com/pedrobtz/zuffi/issues/14) | [#112](https://github.com/pedrobtz/zuffi/pull/112) | 2026-12-23 |
 | 13 | [Review](#stage-13--review) | full | [#15](https://github.com/pedrobtz/zuffi/issues/15) | | |
 
 Oracles, chosen here for every boundary:
@@ -907,6 +907,19 @@ place.
 
 - A full-profile r-actions run green on the merge commit.
 - `urlchecker` and `spelling` clean.
+
+**Done 2026-12-23.** `Version: 0.1.0` and its `NEWS.md` heading;
+`cran-comments.md` lists the r-actions legs; zuint, not on CRAN, is
+named in `Additional_repositories` (pedrobtz.r-universe.dev);
+`inst/WORDLIST` holds the 61 names `spelling` flagged, none a typo;
+`urlchecker` clean. Deviation, recorded the same day: 0.1.0 goes to
+r-universe first (`r-universe-plan.md` in pedrobtz/packages; CRAN
+optional since 2026-12-18), so the CRAN-only parts wait for a
+submission: no submission, tag, GitHub release or `.9000` bump, and
+`Remotes:` stays. Stage 11's merge commit (`f218b09`) has the same tree
+as the pull request head its full run and step-100 gctorture run passed
+on, so no separate dispatch was made there; the full set is dispatched
+on `main` after the Review stage's merge.
 
 **Design.** [§11](design.md#11-acceptance-criteria-for-v010).
 

@@ -166,4 +166,9 @@
   is created earlier on `include`, shadowing the one read before, or
   after `CPATH`, `C_INCLUDE_PATH` or `SDKROOT` change (#77).
 
+* A C parameter named `zuffi_call`, `list`, `invisible` or like another
+  name the generated function calls (or a UniFFI argument named
+  `zuffi_uniffi_call`) no longer breaks the function: before, calling it
+  raised an unclassed error (#78).
+
 * Initial CRAN submission.

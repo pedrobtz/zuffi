@@ -446,3 +446,32 @@ test_that("ffi_functions() and print() list only what is callable as callable (#
   expect_false(anyNA(fns$reason))
   expect_error(lib$fx_twice(1), class = "zuffi_closed_error")
 })
+
+test_that("a parameter named as a symbol the function body uses does not shadow it (#78)", {
+  skip_if_no_target()
+  # every name the generated bodies reach, as the C parameter's name
+  reserved <- c(
+    "zuffi_call", "zuffi_call_var", "zuffi_invoke", "list", "invisible",
+    "new_enum", "enum_result"
+  )
+  for (nm in reserved) {
+    lib <- typed_fixture()
+    ffi_cdef(lib, sprintf("int fx_sum3(int %s, int b, int c);", nm))
+    expect_identical(names(formals(lib$fx_sum3))[[1]], nm)
+    expect_identical(lib$fx_sum3(1L, 2L, 3L), 6L)
+    # a function given for it is refused as any other wrong type
+    expect_error(lib$fx_sum3(function(...) 1L, 2L, 3L), class = "zuffi_type_error")
+    expect_identical(ffi_functions(lib)$callable, TRUE)
+    # variadic, an enum result, an out-buffer, a void result
+    ffi_cdef(lib, sprintf("const char *fx_format(const char *%s, ...);", nm))
+    expect_identical(lib$fx_format("%d", ffi_arg(7L, "int")), "7")
+    ffi_cdef(lib, sprintf("enum fx_color fx_color_next(enum fx_color %s);", nm))
+    expect_identical(format(lib$fx_color_next("FX_GREEN")), "FX_BLUE")
+    ffi_cdef(lib, sprintf("void fx_fill_int(int *out, int %s);", nm),
+      annotate = list(fx_fill_int = setNames(list(ffi_out(len = nm)), "out"))
+    )
+    expect_identical(as.double(lib$fx_fill_int(3L)$out), .Call(zuffi_test_fill, "int", 3L))
+    ffi_cdef(lib, sprintf("void fx_free(void *%s);", nm))
+    expect_invisible(lib$fx_free(NULL))
+  }
+})

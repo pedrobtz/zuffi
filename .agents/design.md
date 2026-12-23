@@ -251,6 +251,15 @@ pointer to a prepared `ffi_cif` and a conversion plan: one entry per
 argument and one for the return value, each naming an R type, a C type
 and a converter. A call:
 
+*Decided 2026-12-23 (#78): the closure's formals are the C parameter
+names, so its body reaches what it calls (`.Call`'s routine, `list`,
+`invisible`, the enum and buffer helpers) through namespace aliases
+whose names start with a dot (`.zuffi_call`, `.zuffi_list`, ...). No
+argument has such a name: a C name with a leading dot is already
+replaced by `a1`, `a2`, ..., and UniFFI bindings that give one are a
+`zuffi_declare_error`. Renaming the internals, rather than refusing
+parameter names, keeps every C header's names usable.*
+
 1. checks each argument's R type, length, range and `NA` status against
    the plan, in C, before anything native runs. Everything that can
    fail or allocate happens here, including materialising an ALTREP

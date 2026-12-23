@@ -571,3 +571,30 @@ test_that("lengths straddle UniFFI's 2^31 - 1 limit (memory permitting)", {
   rm(x)
   gc()
 })
+
+test_that("an argument named as a symbol the function body uses does not shadow it (#78)", {
+  lib <- mock_lib()
+  crate <- mock_crate(lib)
+  for (nm in c("zuffi_uniffi_call", "list", "invisible")) {
+    f <- uniffi_fn(crate, "uniffi_zmock_fn_func_take2", setNames(c("sequence<i32>", "string"), c(nm, "y")), "bytes",
+      name = "take2"
+    )
+    lib$zmock_set_next(h("00000000"), 4L, 0L)
+    expect_identical(f(5L, "ab"), raw())
+    expect_identical(mock_seen(lib), h("00000001 00000005 6162"))
+    # as the same function with its argument named x sends it
+    g0 <- uniffi_fn(crate, "uniffi_zmock_fn_func_take_void", c(x = "string"), name = "take_void")
+    g0("ab")
+    want <- mock_seen(lib)
+    g <- uniffi_fn(crate, "uniffi_zmock_fn_func_take_void", setNames("string", nm), name = "take_void")
+    expect_invisible(g("ab"))
+    expect_identical(mock_seen(lib), want)
+  }
+  # names that start with a dot are zuffi's own
+  for (nm in c(".zuffi_plan", ".self", ".zuffi_list")) {
+    expect_error(
+      uniffi_fn(crate, "uniffi_zmock_fn_func_take_void", setNames("string", nm), name = "take_void"),
+      class = "zuffi_declare_error"
+    )
+  }
+})

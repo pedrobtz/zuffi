@@ -199,7 +199,7 @@
 * A C parameter named `zuffi_call`, `list`, `invisible` or like another
   name the generated function calls (or a UniFFI argument named
   `zuffi_uniffi_call`) no longer breaks the function: before, calling it
-  raised an unclassed error (#78).
+  raised an error with no zuffi class (#78).
 * zuffi needs R 4.5.0 or later, the oldest R it is tested on (#83).
 
 * Initial CRAN submission.

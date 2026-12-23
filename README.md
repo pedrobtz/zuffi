@@ -28,7 +28,13 @@ or compile.
 
 ## Installation
 
-zuffi is not on CRAN yet. Install the development version from GitHub:
+zuffi is not on CRAN yet. Install it from r-universe:
+
+``` r
+install.packages("zuffi", repos = c("https://pedrobtz.r-universe.dev", "https://cloud.r-project.org"))
+```
+
+or the development version from GitHub:
 
 ``` r
 # install.packages("pak")

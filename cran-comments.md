@@ -31,7 +31,17 @@ and its repository is named in `Additional_repositories`.
 ## Vendored code
 
 `src/vendor/libffi` is libffi (MIT), trimmed to its x86-64 and aarch64
-sources. Its authors are in `Authors@R` and `inst/COPYRIGHTS`.
+sources. Its copyright holders are in `Authors@R` and `inst/COPYRIGHTS`.
+
+## Native code and system calls
+
+The package installs a small test-fixture shared library
+(`zuffi_fixture`, no R API) beside its own, which the tests and examples
+call. Examples and tests open only that fixture and the C runtime
+(`libm`, `ucrtbase`). `ffi_include()` runs a C preprocessor through
+`system2()` only when the user calls it and one is found
+(`zuffi_info()$preprocessors`); its files go under `tempdir()` and are
+removed.
 
 ## Method references
 

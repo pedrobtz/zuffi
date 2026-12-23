@@ -1,5 +1,5 @@
 Package: zuffi
-Title: Call C and Rust Libraries from R Without Glue Code
+Title: Call C and 'Rust' Libraries from 'R' Without Glue Code
 Version: 0.1.0
 Authors@R: c(
     person("Pedro", "Baltazar", , "pedrobtz@gmail.com",
@@ -8,6 +8,24 @@ Authors@R: c(
            comment = "libffi, in src/vendor/libffi"),
     person("Red Hat, Inc.", role = "cph",
            comment = "libffi, in src/vendor/libffi"),
+    person("Free Software Foundation, Inc.", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("Microsoft, Inc.", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("Oracle and/or its affiliates", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("Madhavan T.", "Venkataraman", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("Plausible Labs Cooperative, Inc.", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("The Written Word, Inc.", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("Bo", "Thorsen", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("ARM Ltd.", role = "cph",
+           comment = "libffi, in src/vendor/libffi"),
+    person("Doug", "Lea", role = "ctb",
+           comment = "dlmalloc, in src/vendor/libffi/src/dlmalloc.c (public domain)"),
     person("libffi contributors", role = "cph",
            comment = "libffi, in src/vendor/libffi; see inst/COPYRIGHTS"),
     person("Meta Platforms, Inc. and affiliates", role = "cph",
@@ -20,7 +38,8 @@ Authors@R: c(
            comment = "libuv's uv/tree.h, a test fixture in tests/testthat/headers")
   )
 Description: Calls functions in shared libraries that were never built for
-    'R', with no wrapper code and no compiler on the user's machine.
+    'R', with no wrapper code and no compiler needed to declare and call
+    them.
     Functions are declared from their C declarations, or read from a
     header, and called through 'libffi'. 'Rust' crates annotated for
     'UniFFI' load with bindings generated when the crate is built. Every
@@ -43,6 +62,8 @@ Suggests:
     withr,
     zuint
 Config/testthat/edition: 3
+SystemRequirements: a C preprocessor (cc, gcc or clang), optional, for
+    ffi_include()
 Additional_repositories: https://pedrobtz.r-universe.dev
 Remotes:
     pedrobtz/zuint

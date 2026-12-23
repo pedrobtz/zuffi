@@ -1,6 +1,6 @@
 # Changelog
 
-## zuffi 0.0.0.9000
+## zuffi 0.1.0
 
 - [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
   opens a shared library by path or by stem, with each platform’s naming

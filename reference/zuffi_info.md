@@ -28,7 +28,7 @@ empty when there is none. Later versions add fields.
 ``` r
 zuffi_info()
 #> $version
-#> [1] "0.0.0.9000"
+#> [1] "0.1.0"
 #> 
 #> $libffi
 #> [1] "3.8.2"

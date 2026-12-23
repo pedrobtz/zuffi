@@ -144,6 +144,6 @@ lib
 #> unload: FALSE
 #> 0 functions
 ffi_dlsym(lib, "cos")
-#> <zuffi_ptr void * 0x7f154c38c3a0>
+#> <zuffi_ptr void * 0x7ff77e5353a0>
 ffi_close(lib)
 ```

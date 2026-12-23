@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">zuffi</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.0.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,7 +41,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.0.0.9000" id="zuffi-0009000">zuffi 0.0.0.9000<a class="anchor" aria-label="anchor" href="#zuffi-0009000"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.1.0" id="zuffi-010">zuffi 0.1.0<a class="anchor" aria-label="anchor" href="#zuffi-010"></a></h2>
 <ul><li><p><code><a href="../reference/ffi_dlopen.html">ffi_dlopen()</a></code> opens a shared library by path or by stem, with each platform’s naming and never the working directory; <code><a href="../reference/ffi_dlopen.html">ffi_dlsym()</a></code> looks up a symbol and <code><a href="../reference/ffi_dlopen.html">ffi_close()</a></code> closes the handle.</p></li>
 <li><p><code><a href="../reference/ffi_dlopen.html">ffi_close()</a></code> keeps the library loaded unless it was opened with <code>unload = TRUE</code> (<code><a href="../reference/ffi_dlopen.html">ffi_dlopen()</a></code>, <code><a href="../reference/uniffi_load.html">uniffi_load()</a></code>): a library whose threads run on after a call, such as a C thread pool or a Rust crate on tokio, crashed R when its code was unloaded under them. The handle prints its setting. A library that is still loaded but whose file has changed since (a rebuild) refuses to open again, with a <code>zuffi_load_error</code> saying to restart R, rather than run the old code; and a failed <code><a href="../reference/uniffi_load.html">uniffi_load()</a></code> always releases the library it opened (<a href="https://github.com/pedrobtz/zuffi/issues/54" class="external-link">#54</a>).</p></li>
 <li><p><code><a href="../reference/ffi_dlopen.html">ffi_close()</a></code> no longer frees the callbacks made with <code>lib =</code> while the library stays loaded, which since <a href="https://github.com/pedrobtz/zuffi/issues/54" class="external-link">#54</a> is the default: a library that kept a callback’s address and called it after the close called freed memory. They are released only by a close that unloads the library, or by <code><a href="../reference/zuffi_ptr.html">ffi_free()</a></code> (<a href="https://github.com/pedrobtz/zuffi/issues/57" class="external-link">#57</a>).</p></li>

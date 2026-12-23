@@ -79,27 +79,30 @@ ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
     plan <- call_plan(lib, argnames, infos[seq_len(n)], annotate)
     given <- argnames[plan$given]
     fixed <- lapply(given, as.name)
-    values <- as.call(c(as.name("list"), fixed))
-    var <- if (variadic) quote(list(...))
+    # The body reaches what it calls by names that start with a dot, which
+    # no argument has (argument_names()), so that no C parameter shadows
+    # them (#78): `body_aliases` below.
+    values <- as.call(c(as.name(".zuffi_list"), fixed))
+    var <- if (variadic) quote(.zuffi_list(...))
     body <- if (plan$simple) {
       if (variadic) {
-        call(".Call", as.name("zuffi_call_var"), as.name(".zuffi_decl"), values, var)
+        call(".Call", as.name(".zuffi_call_var"), as.name(".zuffi_decl"), values, var)
       } else {
-        call(".Call", as.name("zuffi_call"), as.name(".zuffi_decl"), values)
+        call(".Call", as.name(".zuffi_call"), as.name(".zuffi_decl"), values)
       }
     } else {
-      as.call(c(as.name("zuffi_invoke"), as.name(".zuffi_decl"), as.name(".zuffi_plan"), values, var))
+      as.call(c(as.name(".zuffi_invoke"), as.name(".zuffi_decl"), as.name(".zuffi_plan"), values, var))
     }
     enum <- infos[[n + 1L]]$enum
     if (!is.null(enum)) {
       body <- if (plan$has_out) {
-        call("enum_result", body, as.name(".zuffi_enum"))
+        call(".zuffi_enum_result", body, as.name(".zuffi_enum"))
       } else {
-        call("new_enum", body, as.name(".zuffi_enum"))
+        call(".zuffi_new_enum", body, as.name(".zuffi_enum"))
       }
     }
     if (infos[[n + 1L]]$kind == "void" && !plan$has_out) {
-      body <- call("invisible", body)
+      body <- call(".zuffi_invisible", body)
     }
     formals <- rep(list(quote(expr = )), length(given))
     names(formals) <- given
@@ -142,6 +145,19 @@ zuint_reason <- function(lib, infos, specs, argnames, ret, zuint64) {
   }
   sprintf("%s arrives as a zuint type, and the zuint package is not installed", what)
 }
+
+# What the bodies of generated functions (here and in R/uniffi.R) call,
+# under names that start with a dot, which no argument can have, so that a
+# C parameter named `zuffi_call` or `list` shadows nothing (#78). .onLoad()
+# (R/zzz.R) binds each in the namespace, once the native routines exist,
+# so a function saved with its library still serialises only a reference
+# to the namespace.
+body_aliases <- c(
+  .zuffi_list = "list", .zuffi_invisible = "invisible", .zuffi_call = "zuffi_call",
+  .zuffi_call_var = "zuffi_call_var", .zuffi_invoke = "zuffi_invoke",
+  .zuffi_new_enum = "new_enum", .zuffi_enum_result = "enum_result",
+  .zuffi_uniffi_call = "zuffi_uniffi_call"
+)
 
 # A result with out-buffers is list(value, ...): the enum is its value.
 enum_result <- function(x, enum) {

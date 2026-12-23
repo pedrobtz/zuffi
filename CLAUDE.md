@@ -86,7 +86,10 @@ run `regenerate`, and read the bindings' diff. Locally the Rust
 toolchain may be older than the crates need: `RUSTUP_TOOLCHAIN=1.88.0`.
 
 `tools/ci-run-tests.R` runs the installed package's tests in its
-namespace, shuffled, with the seed printed. Tests that start a child R
+namespace, shuffled, with the seed printed, `NOT_CRAN=true` unless it is
+set, and the counts of tests, expectations, skips and failures at the
+end. `tools/ci/platform.sh` runs it on every platform leg, with `R_LIBS`
+naming the library it installed into (#80). Tests that start a child R
 process (`helper-child.R`) skip under `devtools::load_all()`, where there
 is no installed copy, so run this or `devtools::check()` before claiming
 them green.
@@ -273,6 +276,9 @@ the system loader has a library loaded, asked without loading it),
 `skip_if_loader_never_unloads()` (musl). `helper-fixture.R` also has
 `spin_lib()` and `spin_stop()`: the fixture's `fx_spin_*` thread, which
 runs on after the call that started it (#54).
+`helper-radare2.R`: `r2_lib()` (radare2's `libr_core`, skipped without
+radare2 except where `ZUFFI_REQUIRE_RADARE2=1`, as on the Linux x86-64
+platform leg, which installs it), `r2_cmd()`.
 `helper-oom.R`: `regex_oom_warnings`, `local_regex_oom()` (a zuffi
 function mocked to give R's regex out-of-memory warning first). Define helpers in
 `helper-*.R`, never at a test file's top level: `tools/ci-run-tests.R`
@@ -307,7 +313,9 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
   2026-12-03: step 20 took over an hour on this suite.
 - `platforms.yaml`: `platforms.yml` running `tools/ci/platform.sh` on
   Linux x86-64 and aarch64, macOS and Windows: install, symbols, the
-  suite on the installed package, libffi's call and closure programs, the
+  suite on the installed package through `tools/ci-run-tests.R`
+  (shuffled, `NOT_CRAN=true`; on Linux x86-64 with radare2 installed and
+  required), libffi's call and closure programs, the
   parser's C test (`tools/ctest`, not on Windows), and on Linux
   `R CMD check` of a `ZUFFI_NO_LIBFFI=1` build
   (`tools/ci/check-no-libffi.sh`, as r-universe's Windows on ARM and

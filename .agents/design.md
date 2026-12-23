@@ -251,6 +251,15 @@ pointer to a prepared `ffi_cif` and a conversion plan: one entry per
 argument and one for the return value, each naming an R type, a C type
 and a converter. A call:
 
+*Decided 2026-12-23 (#78): the closure's formals are the C parameter
+names, so its body reaches what it calls (`.Call`'s routine, `list`,
+`invisible`, the enum and buffer helpers) through namespace aliases
+whose names start with a dot (`.zuffi_call`, `.zuffi_list`, ...). No
+argument has such a name: a C name with a leading dot is already
+replaced by `a1`, `a2`, ..., and UniFFI bindings that give one are a
+`zuffi_declare_error`. Renaming the internals, rather than refusing
+parameter names, keeps every C header's names usable.*
+
 1. checks each argument's R type, length, range and `NA` status against
    the plan, in C, before anything native runs. Everything that can
    fail or allocate happens here, including materialising an ALTREP
@@ -405,6 +414,13 @@ Decided 2026-12-03 (Stage 4, #6), all (C):
   `callable` and `reason`, in the order declared. A function with more
   than 255 arguments is declared and not callable, with the reason
   (D12), rather than an error.
+  *Decided 2026-12-23 (#76): `callable` is what a call would do now. A
+  function a later constant replaced is not listed (as `ffi_constants()`
+  leaves out a constant a later function replaced); one whose
+  `ffi_owned()` free function is not declared, or cannot free, and every
+  function of a closed handle is listed not callable, with the reason,
+  rather than refused at declaration, because the free function may be
+  declared later.*
 - **Limits.** A type, declarator or expression nests at most 256
   levels, the outermost counting as one; an object is at most 2^53 - 1
   bytes, so every size and offset is exact in a double; an alignment,
@@ -453,6 +469,11 @@ failure is a `zuffi_preprocess_error`: a header it could not find is
 named; any other failure gives the compiler's first error. A
 declaration the parser refuses is placed in its file and line through
 the line markers.*
+
+*Decided 2026-12-23 (#75): the preprocessor's output is read as UTF-8
+bytes, not in the session's encoding, and output that is not valid
+UTF-8 is a `zuffi_encoding_error`, so a header gives the same constants
+in every locale, and a Latin-1 one fails instead of being half read.*
 
 **Why not `c2mir` on Windows.** The spike (2026-12-02, question 4) ran
 upstream `c2mir` over `sqlite3.h`, `zstd.h` and `uv.h` on every leg.
@@ -609,6 +630,13 @@ not cached: a type table belongs to one handle, and the C parser reads
 `uv.h`'s preprocessed 34,000 lines in about 70 ms on an x86-64 Mac;
 binding its 1,400 functions in R takes most of the 2 seconds a second
 `ffi_include()` of it costs (Stage 9's benchmarks measure it).*
+
+*Decided 2026-12-23 (#77): the key also holds `CPATH`,
+`C_INCLUDE_PATH` and `SDKROOT`, and the stamps cover every directory
+searched (`include`, those variables' directories) or read from, so a
+header created earlier on the search path, which shadows the one read
+before, is seen. Stamping directories, not skipping the cache, keeps a
+second `ffi_include()` of an unchanged header cheap.*
 
 *Decided 2026-12-04 (Stage 8, C), what real headers asked of the
 parser (§4.2): an Apple block pointer (`int (^cb)(int)`, in macOS's
@@ -1094,6 +1122,15 @@ format is documented as internal.
 - the first draft's statements about `Rffi` and about rustdoc's JSON
   output, which are kept as written;
 - every figure in §9, which are targets, not measurements.
+- x86-64 macOS: no CI leg builds it (the macOS runner is arm64), so
+  libffi's `ffi64.c` and `unix64.S` under Apple's toolchain and its
+  closure path above are unverified there (#83, 2026-12-23; an Intel
+  leg is the maintainer's call, `.agents/assurance.md`).
+
+*Decided 2026-12-23 (#83): zuffi depends on R 4.5.0 or later, the
+oldest R a CI leg builds (oldrel-1), so no code path compiles only for
+an R no leg runs; the R < 4.5 fallbacks for `R_getVarEx()` and
+`R_ClosureEnv()` were deleted.*
 
 ## 5. Public R API (complete v0.1.0 surface)
 

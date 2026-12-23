@@ -185,4 +185,27 @@
   the closure allocators, struct layout checks, stale stack in struct
   results and x86-64 `__int128` closure arguments (#85, #47).
 
+* `ffi_include()` and `ffi_cdef()` give a string constant its UTF-8
+  bytes in every locale: under `LC_ALL=C`, a header's `"caf\u00e9"` or
+  declaration text in Latin-1 reached C as `caf<c3><a9>`. A header whose
+  preprocessed text is not UTF-8 is a `zuffi_encoding_error`, and a
+  callback's string result or `default` that is not valid text is one,
+  as the same string given as an argument is (#75).
+
+* `ffi_functions()` and `print()` of a handle no longer list as callable
+  a function that a later `#define` of the same name replaced, one whose
+  `ffi_owned()` free function is not declared (or cannot free), or any
+  function of a closed handle (#76).
+
+* `ffi_include()`'s cache no longer gives an old result after a header
+  is created earlier on `include`, shadowing the one read before, or
+  after `CPATH`, `C_INCLUDE_PATH` or `SDKROOT` change (#77).
+
+* A C parameter named `zuffi_call`, `list`, `invisible` or like another
+  name the generated function calls (or a UniFFI argument named
+  `zuffi_uniffi_call`) no longer breaks the function: before, calling it
+  raised an unclassed error (#78).
+
+* zuffi needs R 4.5.0 or later, the oldest R it is tested on (#83).
+
 * Initial CRAN submission.

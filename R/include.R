@@ -36,8 +36,10 @@
 #' [ffi_constants()] lists them with the reason.
 #'
 #' The preprocessor's output is cached for the session, by header, include
-#' directories, `defines` and preprocessor, and used again while no file
-#' it read has changed.
+#' directories, `defines`, preprocessor and the environment variables that
+#' add to its search path (`CPATH`, `C_INCLUDE_PATH`, `SDKROOT`), and used
+#' again while no file it read, and no directory it searched or read from,
+#' has changed.
 #'
 #' What a header cannot say, `annotate` adds: which pointer arguments are
 #' buffers and of what length, and which results the caller owns (see
@@ -122,7 +124,7 @@ ffi_include <- function(header, lib, include = character(), defines = character(
     # a macro with the name of a function the handle declares stays the
     # function (a C library may define one to itself, as glibc does)
     funs <- c(
-      ls(lib_types(lib)$functions),
+      declared_functions(lib),
       vapply(res$changes, function(e) if (e$kind == "function") e$name else "", "")
     )
     keep <- !pp$constants$name %in% funs
@@ -226,13 +228,18 @@ preprocess <- function(header, include, defines, preprocessor) {
   cc <- find_preprocessor(preprocessor)
   path <- if (file.exists(header) && !dir.exists(header)) normalize(header) else NA_character_
   include <- normalize(include)
-  key <- paste(c(cc, header, path, include, "\001", names(defines), "\001", defines), collapse = "\002")
+  # the compiler's own search path from the environment is part of the key
+  # (#77)
+  env <- Sys.getenv(cc_env_vars)
+  key <- paste(c(cc, header, path, include, "\001", names(defines), "\001", defines, "\001", env),
+    collapse = "\002"
+  )
   hit <- include_cache$get(key)
-  if (!is.null(hit) && identical(file_stamps(hit$files), hit$stamps)) {
+  if (!is.null(hit) && identical(file_stamps(hit$watched), hit$stamps)) {
     return(hit)
   }
   unit <- c(
-    sprintf("#define %s %s", names(defines), unname(defines)),
+    sprintf("#define %s %s", names(defines), enc2utf8(unname(defines))),
     if (is.na(path)) sprintf("#include <%s>", header) else sprintf("#include \"%s\"", path)
   )
   first <- run_cc(cc, unit, include, c("-E", "-dD"), header)
@@ -249,7 +256,13 @@ preprocess <- function(header, include, defines, preprocessor) {
     refused = probed$refused,
     files = scan$files
   )
-  out$stamps <- file_stamps(out$files)
+  # every file read, and every directory searched or read from: a header
+  # created in one changes its time, and may shadow one read before (#77)
+  paths <- env[nzchar(env) & names(env) != "SDKROOT"]
+  env_dirs <- as.character(unlist(strsplit(paths, .Platform$path.sep, fixed = TRUE)))
+  dirs <- unique(c(include, normalize(env_dirs[nzchar(env_dirs)]), dirname(out$files)))
+  out$watched <- c(out$files, dirs)
+  out$stamps <- file_stamps(out$watched)
   include_cache$set(key, out)
   out
 }
@@ -321,6 +334,10 @@ include_cache <- local({
     clear = function() rm(list = ls(env, all.names = TRUE), envir = env)
   )
 })
+
+# The environment variables that change where the compiler looks for
+# headers (gcc and clang alike; SDKROOT for Apple's clang).
+cc_env_vars <- c("CPATH", "C_INCLUDE_PATH", "SDKROOT")
 
 file_stamps <- function(files) {
   info <- file.info(files, extra_cols = FALSE)
@@ -419,7 +436,16 @@ run_cc <- function(cc, unit, include, flags, header, fail = FALSE) {
   args <- c(cc$args, flags, if (length(include)) paste0("-I", include), src)
   writeLines(rsp_quote(args), rsp, useBytes = TRUE)
   status <- suppressWarnings(system2(cc$program, paste0("@", shQuote(normalize(rsp))), stdout = out, stderr = err))
-  lines <- if (file.exists(out)) readLines(out, warn = FALSE) else character()
+  # the output is the header's bytes, which C reads as UTF-8: read in the
+  # session's encoding, they would be translated on the way (#75)
+  lines <- if (file.exists(out)) readLines(out, warn = FALSE, encoding = "UTF-8") else character()
+  bad <- which(!validUTF8(lines))
+  if (length(bad)) {
+    zuffi_abort(sprintf(
+      "The preprocessed `%s` is not valid UTF-8 at line %d: zuffi reads headers as UTF-8.",
+      header, bad[[1]]
+    ), "encoding")
+  }
   if (!identical(as.integer(status), 0L)) {
     msg <- if (file.exists(err)) readLines(err, warn = FALSE) else character()
     if (fail) {

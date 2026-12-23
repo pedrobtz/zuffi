@@ -440,15 +440,24 @@ uniffi_method <- function(crate, object, name, symbol, args = character(), ret =
 }
 
 wrapper <- function(plan, argnames, self, object = NULL) {
+  dotted <- argnames[startsWith(as.character(argnames), ".")]
+  if (length(dotted)) {
+    zuffi_abort(sprintf(
+      "The argument `%s` starts with a dot, which zuffi keeps for its own names: rename it in the bindings.",
+      dotted[[1]]
+    ), "declare")
+  }
   formals <- rep(list(quote(expr = )), length(argnames))
   names(formals) <- argnames
-  values <- as.call(c(as.name("list"), lapply(argnames, as.name)))
-  body <- call(".Call", as.name("zuffi_uniffi_call"), as.name(".zuffi_plan"), values,
+  # names that start with a dot, which no argument has (R/declare.R's
+  # `body_aliases`, #78)
+  values <- as.call(c(as.name(".zuffi_list"), lapply(argnames, as.name)))
+  body <- call(".Call", as.name(".zuffi_uniffi_call"), as.name(".zuffi_plan"), values,
                if (self) as.name(".self"))
   # a function or method that returns () is called for its side effect,
   # and returns invisibly, as a void C function does (R/declare.R, #51)
   if (is.null(plan[[3]])) {
-    body <- call("invisible", body)
+    body <- call(".zuffi_invisible", body)
   }
   env <- new.env(parent = environment(uniffi_fn), size = 3L)
   env$.zuffi_plan <- plan

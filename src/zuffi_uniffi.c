@@ -280,11 +280,7 @@ static SEXP wrap_object(SEXP node, uint64_t h, int *unowned, int *count) {
 static SEXP obj_xptr(SEXP x) {
   if (TYPEOF(x) != ENVSXP || !Rf_inherits(x, "uniffi_object"))
     return NULL;
-#if R_VERSION >= R_Version(4, 5, 0)
   SEXP xp = R_getVarEx(sym_handle(), x, FALSE, R_UnboundValue);
-#else
-  SEXP xp = Rf_findVarInFrame(x, sym_handle());
-#endif
   if (TYPEOF(xp) != EXTPTRSXP || R_ExternalPtrTag(xp) != uniffi_tag ||
       TYPEOF(R_ExternalPtrProtected(xp)) != VECSXP ||
       XLENGTH(R_ExternalPtrProtected(xp)) != O_N)

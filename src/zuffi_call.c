@@ -1489,19 +1489,11 @@ static int same_layout(SEXP x, const zarg *a) {
 
 /* A variable in one frame, or R_UnboundValue. */
 static SEXP var_in(SEXP env, SEXP sym) {
-#if R_VERSION >= R_Version(4, 5, 0)
   return R_getVarEx(sym, env, FALSE, R_UnboundValue);
-#else
-  return Rf_findVarInFrame(env, sym);
-#endif
 }
 
 static SEXP closure_env(SEXP f) {
-#if R_VERSION >= R_Version(4, 5, 0)
   return R_ClosureEnv(f);
-#else
-  return CLOENV(f);
-#endif
 }
 
 /* Every argument converted, then the call, then the result (§4.1). */
@@ -1882,11 +1874,7 @@ SEXP zuffi_call_var(SEXP d, SEXP fixed, SEXP var) {
 #if ZUFFI_HAVE_LIBFFI
   SEXP cache = VECTOR_ELT(d, DECL_CACHE);
   SEXP sym = Rf_install(key);
-#if R_VERSION >= R_Version(4, 5, 0)
   SEXP raw = R_getVarEx(sym, cache, FALSE, R_UnboundValue);
-#else
-  SEXP raw = Rf_findVarInFrame(cache, sym);
-#endif
   if (raw == R_UnboundValue) {
     int ntotal = p->nfixed + nvar;
     raw = PROTECT(new_decl(ntotal));

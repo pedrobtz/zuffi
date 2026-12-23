@@ -209,7 +209,7 @@ library_loaded <- function(path) {
 #' @export
 print.zuffi_lib <- function(x, ...) {
   open <- .Call(zuffi_lib_is_open, lib_handle(x))
-  funs <- sort(ls(lib_types(x)$functions))
+  funs <- sort(declared_functions(x))
   cat("<zuffi_lib> ", attr(x, "path"), if (!open) " (closed)", "\n", sep = "")
   cat("int64: ", attr(x, "int64"), "\n", sep = "")
   cat("unload: ", isTRUE(attr(x, "unload")), "\n", sep = "")

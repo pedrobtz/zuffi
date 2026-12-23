@@ -179,7 +179,7 @@ callback_adapter <- function(fun, infos, lib) {
     if (!is.null(ret$enum)) {
       v <- enum_value(v, ret$enum, "the callback's result")
     } else if (string_ret && is.character(v)) {
-      v <- enc2utf8(v)
+      v <- utf8_text(v, "the callback's result")
     } else if (struct_ret && is.list(v) && !inherits(v, "zuffi_ptr")) {
       v <- new_value(lib, ret$text, v, "the callback's result")
     }
@@ -197,7 +197,31 @@ callback_default <- function(default, info, lib) {
   if (info$kind %in% c("struct", "union") && is.list(default) && !inherits(default, "zuffi_ptr")) {
     return(new_value(lib, info$text, default, "default"))
   }
-  if (is.character(default)) enc2utf8(default) else default
+  if (is.character(default)) utf8_text(default, "`default`") else default
+}
+
+# A string's text as UTF-8, checked as an argument's is (utf8_of() in
+# src/zuffi_call.c): bytes are refused, and native text that is not valid
+# in the session's encoding is an error, where enc2utf8() would write
+# "<ff>" for the byte it cannot translate (#75). The result is a UTF-8
+# string, which C reads in place.
+utf8_text <- function(x, what) {
+  if (any(Encoding(x) == "bytes")) {
+    zuffi_abort(sprintf("%s is marked \"bytes\"; give it as UTF-8 text.", what), "encoding")
+  }
+  out <- enc2utf8(x)
+  native <- which(!is.na(x) & Encoding(x) == "unknown" & !is_ascii(x))
+  out[native] <- iconv(x[native], "", "UTF-8")
+  if (anyNA(out[native]) || !all(validUTF8(out))) {
+    zuffi_abort(sprintf("%s is not valid text in the session's encoding.", what), "encoding")
+  }
+  out
+}
+
+# Whether each string is ASCII, by its bytes (no regular expression: this
+# runs on the call path).
+is_ascii <- function(x) {
+  vapply(x, function(s) is.na(s) || all(charToRaw(s) < as.raw(0x80)), NA, USE.NAMES = FALSE)
 }
 
 # Called from C (src/zuffi_callback.c) for a callback that failed outside

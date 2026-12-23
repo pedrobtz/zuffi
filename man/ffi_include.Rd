@@ -62,8 +62,10 @@ expand to a type, a function call or nothing) are skipped, and
 \code{\link[=ffi_constants]{ffi_constants()}} lists them with the reason.
 
 The preprocessor's output is cached for the session, by header, include
-directories, \code{defines} and preprocessor, and used again while no file
-it read has changed.
+directories, \code{defines}, preprocessor and the environment variables that
+add to its search path (\code{CPATH}, \code{C_INCLUDE_PATH}, \code{SDKROOT}), and used
+again while no file it read, and no directory it searched or read from,
+has changed.
 
 What a header cannot say, \code{annotate} adds: which pointer arguments are
 buffers and of what length, and which results the caller owns (see

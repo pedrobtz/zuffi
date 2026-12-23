@@ -17,7 +17,9 @@ A data frame with one row per function, in the order declared:
 \description{
 Lists what \code{\link[=ffi_cdef]{ffi_cdef()}} declared in a library handle, with whether
 zuffi can call each one and, if not, why (D12): a type it cannot pass,
-a symbol the library does not export, a body it skipped.
+a symbol the library does not export, a body it skipped, an owned
+result whose free function is not declared, a closed handle. A function
+that a later constant of the same name replaced is not listed.
 \code{\link[=ffi_constants]{ffi_constants()}} lists the constants.
 }
 \examples{

@@ -12,6 +12,8 @@
 # commit tools/uniffi-bindgen.sh pins; Stage 7 libffi's closure programs
 # (roadmap); Stage 8 requires libzstd on Linux for ffi_include()'s round
 # trip; Stage 10 the UDL fixture crate (tools/uniffi-udl-fixture, #29).
+# #80 runs the suite through tools/ci-run-tests.R, shuffled; #81 requires
+# radare2 on the Linux x86-64 leg.
 set -euo pipefail
 os=${1:?usage: tools/ci/platform.sh <macos|windows|ubuntu>}
 profile=${R_ACTIONS_PROFILE:-quick}
@@ -119,10 +121,20 @@ if [ "$os" = ubuntu ]; then
   sudo locale-gen en_US >/dev/null
   export ZUFFI_REQUIRE_LATIN1=1
 fi
+# radare2 for test-radare2.R, a real library never built for R, on one
+# leg (#81): there its tests fail rather than skip without it.
+if [ "$os" = ubuntu ] && [ "$(uname -m)" = x86_64 ]; then
+  sudo apt-get install -y --no-install-recommends radare2 >/dev/null
+  r2 -v | head -1
+  export ZUFFI_REQUIRE_RADARE2=1
+fi
 echo "::endgroup::"
 
 echo "::group::Tests on the installed package"
-NOT_CRAN=true "$Rscript" -e ".libPaths(c('$lib', .libPaths())); testthat::test_dir('tests/testthat', package = 'zuffi', load_package = 'installed', stop_on_failure = TRUE)"
+# The suite as tools/ci-run-tests.R runs it (#80): shuffled within each
+# file, with the seed printed (ZUFFI_TEST_SEED replays it), NOT_CRAN set,
+# and the counts at the end.
+R_LIBS="$lib" NOT_CRAN=true "$Rscript" tools/ci-run-tests.R
 echo "::endgroup::"
 
 tools/ci/libffi-tests.sh

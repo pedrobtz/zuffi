@@ -27,6 +27,8 @@ Description: Calls functions in shared libraries that were never built for
     conversion between an 'R' value and a C value is exact or raises an
     error.
 License: MIT + file LICENSE
+Depends:
+    R (>= 4.5.0)
 Copyright: See inst/COPYRIGHTS.
 URL: https://pedrobtz.github.io/zuffi/, https://github.com/pedrobtz/zuffi
 BugReports: https://github.com/pedrobtz/zuffi/issues

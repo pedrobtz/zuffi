@@ -371,7 +371,9 @@ lookup_plan <- function(name, version, path, os,
       }
       # each directory of `path` in turn, both spellings in each; the
       # system's directories last (#105)
-      files <- unlist(lapply(path, function(d) file.path(d, names)))
+      # as.character(): with no `path`, unlist() gives NULL, which
+      # file.exists() refuses
+      files <- as.character(unlist(lapply(path, function(d) file.path(d, names))))
       return(rbind(out(files[exists(files)], TRUE), out(names, FALSE)))
     }
     search <- unique(c(path, dirs))

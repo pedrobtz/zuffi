@@ -58,6 +58,9 @@ test_that("Windows: each `path` directory in turn, <stem>.dll then lib<stem>.dll
   plan <- lookup_plan("zstd", NULL, "C:/y", "windows",
     dirs = character(), exists = fs$exists, list = fs$list)
   expect_identical(plan$candidate, c("C:/y/libzstd.dll", "zstd.dll", "libzstd.dll"))
+  # no `path`: the system's names only, with file.exists() as the file system
+  plan <- lookup_plan("zstd", NULL, NULL, "windows", dirs = character(), exists = file.exists)
+  expect_identical(plan$candidate, c("zstd.dll", "libzstd.dll"))
   plan <- lookup_plan("zstd", "1", NULL, "windows",
     dirs = character(), exists = fs$exists, list = fs$list)
   expect_identical(plan$candidate, c("zstd-1.dll", "libzstd-1.dll"))

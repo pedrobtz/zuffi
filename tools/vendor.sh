@@ -164,6 +164,13 @@ cat > "$cfg/fficonfig.h" <<EOF
    five supported targets, merged. */
 #include "zuffi_target.h"
 
+/* configure's AC_USE_SYSTEM_EXTENSIONS. tramp.c sets _GNU_SOURCE itself,
+   but after this file has pulled in <stdlib.h>, so glibc's <link.h> would
+   hide dl_iterate_phdr, which 3.8.3's tramp.c calls. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+# define _GNU_SOURCE 1
+#endif
+
 #define EH_FRAME_FLAGS "a"
 #define HAVE_INT128 1
 #define HAVE_INTTYPES_H 1

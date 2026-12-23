@@ -277,7 +277,13 @@ type_node <- function(crate, text, active = character()) {
     if (inner == "borrowed_bytes") {
       zuffi_abort("Borrowed bytes are an argument only, not inside another type.", "declare")
     }
-    list(uniffi_kinds[[outer]], type_node(crate, inner, active))
+    inner_node <- type_node(crate, inner, active)
+    # None and Some(None) would both lift to NULL, and Some(None) has no R
+    # form to lower from (#73): refused, through a custom type too
+    if (outer == "option" && identical(inner_node[[1]], uniffi_kinds[["option"]])) {
+      zuffi_abort(sprintf("`%s`: an option directly inside an option has no R form (design 7.3).", text), "declare")
+    }
+    list(uniffi_kinds[[outer]], inner_node)
   } else if (grepl("^map<.+>$", text)) {
     args <- split_type_args(sub("^map<(.*)>$", "\\1", text))
     if (length(args) != 2L || args[[1]] != "string") {

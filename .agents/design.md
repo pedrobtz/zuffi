@@ -1370,6 +1370,11 @@ which is the maintainer's (D9):
   described. A type that contains itself is refused when it is
   described: recursive records and enums need boxing that v0.1.0 does
   not read.
+  *Decided 2026-12-23 (#73): an option directly inside an option
+  (`option<option<T>>`, also through a custom type) is a `declare`
+  error where it is used, since `None` and `Some(None)` would both be
+  `NULL` in R; an option inside a sequence, map or record inside an
+  option is not nested directly and crosses.*
 - **Values.** A sequence of scalars, `bool` or strings is an atomic
   vector; any other sequence is a list. `NULL` is accepted as an empty
   sequence or map. A map is a named list whose names are unique and

@@ -249,9 +249,24 @@ test_that("Option: a 0 or 1 tag, then the value", {
   crate <- mock_crate(lib)
   expect_identical(lowered(crate, "option<i32>", NULL), h("00"))
   expect_identical(lowered(crate, "option<i32>", 7L), h("01 00000007"))
-  expect_identical(lowered(crate, "option<option<i32>>", NULL), h("00"))
   expect_identical(lifted(crate, "option<i32>", h("00")), NULL)
   expect_identical(lifted(crate, "option<i32>", h("01 00000007")), 7L)
+})
+
+test_that("an option directly inside an option is refused when described (#73)", {
+  # None and Some(None) would both be NULL in R, and Some(None) could not
+  # be lowered: the type is refused, wherever it appears.
+  lib <- mock_lib()
+  crate <- mock_crate(lib)
+  for (type in c("option<option<i32>>", "sequence<option<option<string>>>", "map<string, option<option<u8>>>")) {
+    expect_error(lowered(crate, type, NULL), class = "zuffi_declare_error", info = type)
+    expect_error(lifted(crate, type, h("00")), class = "zuffi_declare_error", info = type)
+  }
+  # through a custom type, too: it crosses as its underlying type
+  uniffi_custom(crate, "MaybeInt", "option<i32>")
+  expect_error(lifted(crate, "option<MaybeInt>", h("01 00")), class = "zuffi_declare_error")
+  # an option of a sequence of options is not directly nested
+  expect_identical(lifted(crate, "option<sequence<option<i32>>>", h("01 00000001 00")), list(NULL))
 })
 
 test_that("sequences: an i32 count, then the elements", {

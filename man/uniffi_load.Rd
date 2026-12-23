@@ -63,7 +63,9 @@ lists with a \code{variant} field, \verb{Option<T>} \code{NULL} or the value, ob
 environments whose Rust side is freed by the garbage collector or at once
 by \code{\link[=ffi_free]{ffi_free()}}, and an \code{Err} a condition of class
 \code{c("<crate>_<Error>", "uniffi_error", "zuffi_error")}. A function that
-returns \verb{()} returns \code{NULL} invisibly.
+returns \verb{()} returns \code{NULL} invisibly. An \verb{Option<Option<T>>} is refused
+with a \code{zuffi_declare_error}, as \code{None} and \code{Some(None)} would both be
+\code{NULL}.
 
 A string argument takes a character vector whatever its class, such as
 the result of \code{htmltools::HTML()} or \code{glue::glue()}, and passes its

@@ -160,5 +160,9 @@
 * An `ffi_out()` or `ffi_inout()` argument named `value` is refused with
   a `zuffi_declare_error`: the call's result is `value` in the list it
   returns, and the buffer could be reached only by position (#79).
+* A UniFFI `Option<Option<T>>`, directly or through a custom type, is
+  refused with a `zuffi_declare_error` where it is used: both `None` and
+  `Some(None)` lifted to `NULL`, and `Some(None)` could not be lowered
+  (#73).
 
 * Initial CRAN submission.

@@ -29,7 +29,9 @@
 #' environments whose Rust side is freed by the garbage collector or at once
 #' by [ffi_free()], and an `Err` a condition of class
 #' `c("<crate>_<Error>", "uniffi_error", "zuffi_error")`. A function that
-#' returns `()` returns `NULL` invisibly.
+#' returns `()` returns `NULL` invisibly. An `Option<Option<T>>` is refused
+#' with a `zuffi_declare_error`, as `None` and `Some(None)` would both be
+#' `NULL`.
 #'
 #' A string argument takes a character vector whatever its class, such as
 #' the result of `htmltools::HTML()` or `glue::glue()`, and passes its

@@ -33,7 +33,17 @@ FIXTURE = zuffi_fixture.so
 # The first rule is make's default target: keep it the shared objects.
 all: $(SHLIB) $(FIXTURE)
 
-ffi/unix64.o: ffi/unix64.S
+# The assembly does not get CFLAGS, so a CET flag there (-fcf-protection,
+# as CRAN's fedora-gcc flavour sets it) would reach only the C side, and
+# libffi's C and assembly would disagree on the static trampolines' size:
+# a callback then jumps into data (#68). ffi/zuffi_cet.h carries the C
+# compiler's __CET__, if it has one, to the assembly.
+ffi/zuffi_cet.h: zuffi.c
+	$(CC) $(ALL_CPPFLAGS) $(ALL_CFLAGS) -dM -E zuffi.c > ffi/zuffi_cet.tmp
+	sed -n '/^#define __CET__ /p' ffi/zuffi_cet.tmp > $@
+	rm -f ffi/zuffi_cet.tmp
+
+ffi/unix64.o: ffi/unix64.S ffi/zuffi_cet.h
 	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c ffi/unix64.S -o $@
 ffi/win64.o: ffi/win64.S
 	$(CC) $(ALL_CPPFLAGS) $(CPICFLAGS) -c ffi/win64.S -o $@

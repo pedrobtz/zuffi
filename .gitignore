@@ -18,6 +18,10 @@
 *.dylib
 *.a
 
+# Written by src/Makevars at install (#68)
+src/ffi/zuffi_cet.h
+src/ffi/zuffi_cet.tmp
+
 # R CMD build / check output
 /*.tar.gz
 /*.Rcheck/

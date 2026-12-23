@@ -870,6 +870,11 @@ failures, 669 of them reaching the parser's "out of memory". `mutation`:
 860 of 1629 parser mutants survive `tools/ctest/cdef_test`, which is
 filed as [#66](https://github.com/pedrobtz/zuffi/issues/66). Mutation is
 reported and never gated, so #66 is not a gate for 0.1.0.
+The first `nosuggests` run found two defects, fixed here:
+`tests/testthat.R` loaded testthat unguarded, and every callback
+segfaulted on that leg, because `-fcf-protection` in `CFLAGS` reached
+libffi's C but not its assembly, which then disagreed on the trampolines'
+size ([#68](https://github.com/pedrobtz/zuffi/issues/68)).
 
 **Design.** [§11](design.md#11-acceptance-criteria-for-v010).
 

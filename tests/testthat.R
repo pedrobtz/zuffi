@@ -5,8 +5,13 @@
 # Learn more about the roles of various files in:
 # * https://r-pkgs.org/testing-design.html#sec-tests-files-overview
 # * https://testthat.r-lib.org/articles/special-files.html
+#
+# testthat is suggested, not imported: CRAN's NOSUGGESTS check runs this
+# file without it (#13).
 
-library(testthat)
-library(zuffi)
+if (requireNamespace("testthat", quietly = TRUE)) {
+  library(testthat)
+  library(zuffi)
 
-test_check("zuffi")
+  test_check("zuffi")
+}

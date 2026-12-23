@@ -3,6 +3,14 @@
 # callback returned compared with the leg's compiler (fx_<id>_xor through
 # zuffi_test.c), and the fixture's counters.
 
+test_that("libffi's C and assembly agree on CET, so trampolines line up (#68)", {
+  # Under CFLAGS += -fcf-protection (CRAN's fedora-gcc flags) only the C
+  # side saw __CET__, and every callback jumped into the trampolines' data.
+  cet <- .Call(zuffi_test_cet)
+  skip_if(is.null(cet), "no x86-64 System V assembly on this platform")
+  expect_identical(cet[[2]], cet[[1]])
+})
+
 test_that("qsort with an R comparator sorts as order() does", {
   withr::local_seed(20261203)
   lib <- callback_lib()

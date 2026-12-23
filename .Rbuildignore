@@ -26,3 +26,4 @@
 ^tools/uniffi-bindgen\.sh$
 ^README\.Rmd$
 ^tools/run-benchmarks$
+^src/ffi/zuffi_cet\.(h|tmp)$

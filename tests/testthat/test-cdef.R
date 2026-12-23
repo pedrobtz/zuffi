@@ -385,3 +385,20 @@ test_that("a tagged struct with no member name is a member only where the compil
   expect_identical(ffi_sizeof(lib, "struct zms_b"), if (ms) 8 else 4)
   if (ms) expect_identical(ffi_offsetof(lib, "struct zms_a", "tymed"), 0)
 })
+
+test_that("declaration text in another encoding is read as UTF-8 in every locale (#75)", {
+  rlib <- installed_lib()
+  skip_if(is.null(rlib), "zuffi is not installed: run under R CMD check")
+  line <- iconv("#define GREETING \"caf\u00e9\"", "UTF-8", "latin1")
+  res <- run_child(rlib, c(
+    "suppressPackageStartupMessages(library(zuffi))",
+    "invisible(Sys.setlocale('LC_ALL', 'C'))",
+    sprintf("line <- rawToChar(%s)", deparse1(charToRaw(line))),
+    "Encoding(line) <- 'latin1'",
+    sprintf("lib <- ffi_dlopen(%s)", deparse1(fixture_path())),
+    "ffi_cdef(lib, c('#define ONE 1', line))",
+    "cat('bytes:', as.character(charToRaw(lib$GREETING)), '\\n')"
+  ))
+  expect_identical(res$status, 0L, info = paste(res$output, collapse = "\n"))
+  expect_true("bytes: 63 61 66 c3 a9 " %in% res$output, info = paste(res$output, collapse = "\n"))
+})

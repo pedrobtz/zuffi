@@ -150,4 +150,11 @@
   CRAN's fedora-gcc flavour builds it: libffi's C and assembly disagreed
   on the size of its trampolines (#68).
 
+* `ffi_include()` and `ffi_cdef()` give a string constant its UTF-8
+  bytes in every locale: under `LC_ALL=C`, a header's `"caf\u00e9"` or
+  declaration text in Latin-1 reached C as `caf<c3><a9>`. A header whose
+  preprocessed text is not UTF-8 is a `zuffi_encoding_error`, and a
+  callback's string result or `default` that is not valid text is one,
+  as the same string given as an argument is (#75).
+
 * Initial CRAN submission.

@@ -454,6 +454,11 @@ named; any other failure gives the compiler's first error. A
 declaration the parser refuses is placed in its file and line through
 the line markers.*
 
+*Decided 2026-12-23 (#75): the preprocessor's output is read as UTF-8
+bytes, not in the session's encoding, and output that is not valid
+UTF-8 is a `zuffi_encoding_error`, so a header gives the same constants
+in every locale, and a Latin-1 one fails instead of being half read.*
+
 **Why not `c2mir` on Windows.** The spike (2026-12-02, question 4) ran
 upstream `c2mir` over `sqlite3.h`, `zstd.h` and `uv.h` on every leg.
 Under MinGW, any header that reaches `<windows.h>` fails: `vadefs.h`

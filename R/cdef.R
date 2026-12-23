@@ -68,7 +68,9 @@ ffi_cdef <- function(lib, text, errno = FALSE, annotate = list()) {
     zuffi_abort("`errno` must be TRUE or FALSE.", "type")
   }
   check_annotate(annotate)
-  text <- enc2utf8(paste(text, collapse = "\n"))
+  # each line made UTF-8 first: paste() of text in two encodings
+  # translates it to the session's, which C cannot hold (#75)
+  text <- paste(enc2utf8(text), collapse = "\n")
   res <- .Call(zuffi_cdef_parse, cdef_table(lib), text)
   if (!is.null(res$error)) {
     cdef_abort(res)

@@ -232,7 +232,7 @@ preprocess <- function(header, include, defines, preprocessor) {
     return(hit)
   }
   unit <- c(
-    sprintf("#define %s %s", names(defines), unname(defines)),
+    sprintf("#define %s %s", names(defines), enc2utf8(unname(defines))),
     if (is.na(path)) sprintf("#include <%s>", header) else sprintf("#include \"%s\"", path)
   )
   first <- run_cc(cc, unit, include, c("-E", "-dD"), header)
@@ -419,7 +419,16 @@ run_cc <- function(cc, unit, include, flags, header, fail = FALSE) {
   args <- c(cc$args, flags, if (length(include)) paste0("-I", include), src)
   writeLines(rsp_quote(args), rsp, useBytes = TRUE)
   status <- suppressWarnings(system2(cc$program, paste0("@", shQuote(normalize(rsp))), stdout = out, stderr = err))
-  lines <- if (file.exists(out)) readLines(out, warn = FALSE) else character()
+  # the output is the header's bytes, which C reads as UTF-8: read in the
+  # session's encoding, they would be translated on the way (#75)
+  lines <- if (file.exists(out)) readLines(out, warn = FALSE, encoding = "UTF-8") else character()
+  bad <- which(!validUTF8(lines))
+  if (length(bad)) {
+    zuffi_abort(sprintf(
+      "The preprocessed `%s` is not valid UTF-8 at line %d: zuffi reads headers as UTF-8.",
+      header, bad[[1]]
+    ), "encoding")
+  }
   if (!identical(as.integer(status), 0L)) {
     msg <- if (file.exists(err)) readLines(err, warn = FALSE) else character()
     if (fail) {

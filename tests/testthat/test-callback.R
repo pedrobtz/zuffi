@@ -482,12 +482,30 @@ test_that("a callback's string result and default are checked as an argument is 
   # invalid bytes would be valid ASCII ("c<ff>")
   for (locale in c(Sys.getlocale("LC_CTYPE"), "C")) {
     withr::local_locale(c(LC_CTYPE = locale))
-    for (bad in list(invalid, marked, bytes)) {
+    # R's iconv() is the oracle for the unmarked bytes: invalid where the
+    # session's encoding is ASCII or UTF-8, text where it is a single-byte
+    # code page, as a Windows locale can be
+    native <- iconv(invalid, "", "UTF-8")
+    returns <- function(x) ffi_callback(function(s) x, "const char *(*)(const char *)")
+    for (i in 1:3) {
+      bad <- list(invalid, marked, bytes)[[i]]
+      if (i == 1 && !is.na(native)) {
+        # each path reads the bytes as that text, exactly
+        expect_identical(lib$fx_hash(bad), lib$fx_hash(native))
+        expect_identical(
+          lib$fx_cb_string(returns(bad), "x"),
+          lib$fx_cb_string(returns(native), "x")
+        )
+        expect_s3_class(
+          ffi_callback(function(s) s, "const char *(*)(const char *)", default = bad),
+          "zuffi_callback"
+        )
+        next
+      }
       # the argument path refuses each
       expect_error(lib$fx_hash(bad), class = "zuffi_encoding_error")
       # so does the result path, after the call
-      cb <- ffi_callback(function(s) bad, "const char *(*)(const char *)")
-      expect_error(lib$fx_cb_string(cb, "x"), class = "zuffi_encoding_error")
+      expect_error(lib$fx_cb_string(returns(bad), "x"), class = "zuffi_encoding_error")
       # and the default, when the callback is made
       expect_error(
         ffi_callback(function(s) s, "const char *(*)(const char *)", default = bad),

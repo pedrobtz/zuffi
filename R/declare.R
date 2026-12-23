@@ -239,6 +239,14 @@ call_plan <- function(lib, argnames, infos, annotate) {
     if (!is.null(infos[[i]]$enum)) enums <- c(enums, i)
     if (is.null(a) || a$dir == "owned") next
     has_out <- has_out || a$dir %in% c("out", "inout")
+    # the result is list(value, <out names>): one named `value` would be
+    # reachable only by position (#79)
+    if (a$dir %in% c("out", "inout") && argnames[[i]] == "value") {
+      zuffi_abort(sprintf(
+        "`%s` is an %s buffer named `value`, which is the name of the call's result; pass a zuffi_ptr with no direction instead.",
+        argnames[[i]], a$dir
+      ), "declare")
+    }
     if (a$dir == "out") {
       given[[i]] <- FALSE
       out <- c(out, i)
@@ -376,7 +384,8 @@ zuffi_invoke <- function(decl, plan, values, var = NULL) {
 #' elements; bytes for `void *`.
 #'
 #' A function with `ffi_out()` or `ffi_inout()` arguments returns a list:
-#' `value`, its result, and one element per such argument. Buffers of
+#' `value`, its result, and one element per such argument, so such an
+#' argument may not be named `value`. Buffers of
 #' `void`, `char`, `unsigned char` and `uint8_t` come back as raw vectors,
 #' buffers of structs, unions or pointers as a `zuffi_ptr` to their `len`
 #' elements, in memory R owns (read them with `p[i]`), and the others as

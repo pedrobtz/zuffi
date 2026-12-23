@@ -157,5 +157,8 @@
   given as a `zuffi_ptr` is now the number of elements its known size
   holds; before, it was 1. A pointer of unknown size, or to another
   element type, is refused before the call (#70).
+* An `ffi_out()` or `ffi_inout()` argument named `value` is refused with
+  a `zuffi_declare_error`: the call's result is `value` in the list it
+  returns, and the buffer could be reached only by position (#79).
 
 * Initial CRAN submission.

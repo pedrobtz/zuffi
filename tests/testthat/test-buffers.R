@@ -310,6 +310,23 @@ test_that("a length filled from a zuffi_ptr counts its elements, as for a vector
   expect_refused(lib, lib$fx_scale(ffi_new(lib, "float[3]"), k = 1), "type")
 })
 
+test_that("an out or inout argument named `value` is refused, as the result's name (#79)", {
+  lib <- fixture_lib()
+  for (a in list(ffi_out(len = "n"), ffi_inout(len = "n"))) {
+    expect_error(
+      ffi_cdef(lib, "void fx_fill_int(int *value, int n);", annotate = list(fx_fill_int = list(value = a))),
+      class = "zuffi_declare_error"
+    )
+    expect_false(exists("fx_fill_int", envir = lib, inherits = FALSE))
+  }
+  # with no direction it is declared, and a pointer passes in its place
+  skip_if_no_target()
+  ffi_cdef(lib, "void fx_fill_int(int *value, int n);")
+  p <- ffi_new(lib, "int[3]")
+  expect_null(lib$fx_fill_int(p, 3L))
+  expect_identical(as.double(p[]), .Call(zuffi_test_fill, "int", 3L))
+})
+
 test_that("ffi_in() on a non-const pointer passes a copy C may scribble on", {
   skip_if_no_target()
   lib <- fixture_lib()

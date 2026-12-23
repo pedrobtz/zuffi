@@ -739,7 +739,10 @@ Decided 2026-12-03 (Stage 3, #5), all (C):
   is its known size in elements of the declared type (bytes for
   `void *`); one of unknown size is a `bounds` error and one to
   another type a `type` error, before the call, since `length()` of a
-  pointer is 1.*
+  pointer is 1.* *Decided 2026-12-23 (#79): an `out` or `inout`
+  argument named `value` is a `declare` error, since the result's
+  `value` would hide it; a `zuffi_ptr` passed with no direction does
+  the same job.*
 - **`ffi_string()`** takes `encoding = "UTF-8"` (validated),
   `"latin1"` (converted to UTF-8) or `"raw"` (the bytes). A NUL inside
   the bytes asked for is an error except as raw; the NUL scan stops at

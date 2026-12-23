@@ -81,7 +81,9 @@ After \code{ffi_close()}, every function of the handle raises a
 \code{zuffi_closed_error}. \code{ffi_close()} refuses, with a \code{zuffi_busy_error},
 while a pointer whose free function is in the library is still owned
 (see \code{\link[=ffi_own]{ffi_own()}}): it collects garbage once first, so a pointer nothing
-refers to any more is freed rather than counted (design D11).
+refers to any more is freed rather than counted (design D11). It also
+refuses from a callback's R code while a call into the library has not
+returned, as closing would unload the code that call returns into.
 }
 \section{Unloading}{
 

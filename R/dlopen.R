@@ -33,7 +33,9 @@
 #' `zuffi_closed_error`. `ffi_close()` refuses, with a `zuffi_busy_error`,
 #' while a pointer whose free function is in the library is still owned
 #' (see [ffi_own()]): it collects garbage once first, so a pointer nothing
-#' refers to any more is freed rather than counted (design D11).
+#' refers to any more is freed rather than counted (design D11). It also
+#' refuses from a callback's R code while a call into the library has not
+#' returned, as closing would unload the code that call returns into.
 #'
 #' @section Unloading:
 #' By default (`unload = FALSE`) a library stays loaded until R exits:
@@ -162,6 +164,14 @@ ffi_close <- function(lib) {
 # whatever the handle says (#54).
 lib_close <- function(lib, unload) {
   handle <- lib_handle(lib)
+  # a callback's R code inside a call into the library: closing would
+  # unload the code that call returns into (#72)
+  if (.Call(zuffi_lib_is_open, handle) && .Call(zuffi_lib_active, handle) > 0L) {
+    zuffi_abort(sprintf(
+      "Cannot close `%s` from a callback it called: a call into it has not returned.",
+      basename(attr(lib, "path"))
+    ), "busy")
+  }
   if (.Call(zuffi_lib_is_open, handle) && .Call(zuffi_lib_live, handle) > 0L) {
     # a pointer nothing refers to is freed by its finaliser, not counted
     gc(verbose = FALSE)

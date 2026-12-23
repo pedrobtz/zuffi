@@ -1340,9 +1340,14 @@ void zuffi_call_free(SEXP d, void *addr) {
   void *a = addr;
   void *av[1] = {&a};
   zuffi_outside o;
+  int *calls = zuffi_lib_calls(VECTOR_ELT(d, DECL_HANDLE));
+  if (calls)
+    (*calls)++;
   zuffi_outside_enter(&o);
   ffi_call(&p->cif, p->fn, &rv, av);
   zuffi_outside_leave(&o);
+  if (calls)
+    (*calls)--;
 #else
   (void)d;
   (void)addr;
@@ -1368,9 +1373,14 @@ void zuffi_decl_invoke(SEXP d, void *rvalue, void **avalues) {
 #if ZUFFI_HAVE_LIBFFI
   decl *p = decl_raw(d);
   zuffi_outside o;
+  int *calls = zuffi_lib_calls(VECTOR_ELT(d, DECL_HANDLE));
+  if (calls)
+    (*calls)++;
   zuffi_outside_enter(&o);
   ffi_call(&p->cif, p->fn, rvalue, avalues);
   zuffi_outside_leave(&o);
+  if (calls)
+    (*calls)--;
 #else
   (void)d;
   (void)rvalue;
@@ -1712,6 +1722,10 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
      continued here, once the library's frames have returned. */
   zuffi_frame frame;
   zuffi_frame_enter(&frame);
+  /* ffi_close() is refused while the library's code is on the stack */
+  int *calls = zuffi_lib_calls(VECTOR_ELT(d, DECL_HANDLE));
+  if (calls)
+    (*calls)++;
   if (p->capture_errno) {
 #if defined(_WIN32)
     SetLastError(0);
@@ -1725,6 +1739,8 @@ static SEXP do_call(SEXP d, decl *p, ffi_cif *cif, const zarg *args, SEXP fixed,
     saved_last_error = (double)GetLastError();
 #endif
   }
+  if (calls)
+    (*calls)--;
   int failed = zuffi_frame_leave(&frame);
   if (failed) {
     /* An owned result still gets its owner, so its finaliser frees it; the

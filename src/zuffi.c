@@ -11,6 +11,7 @@ SEXP zuffi_dlclose(SEXP, SEXP);
 SEXP zuffi_lib_loaded(SEXP);
 SEXP zuffi_lib_is_open(SEXP);
 SEXP zuffi_lib_live(SEXP);
+SEXP zuffi_lib_active(SEXP);
 SEXP zuffi_ptr_info(SEXP);
 SEXP zuffi_ptr_addr_num(SEXP);
 SEXP zuffi_ptr_new(SEXP, SEXP, SEXP, SEXP);
@@ -77,6 +78,7 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_lib_loaded, 1),
     CALL(zuffi_lib_is_open, 1),
     CALL(zuffi_lib_live, 1),
+    CALL(zuffi_lib_active, 1),
     CALL(zuffi_ptr_info, 1),
     CALL(zuffi_ptr_addr_num, 1),
     CALL(zuffi_ptr_new, 4),

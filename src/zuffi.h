@@ -47,11 +47,13 @@ extern const int zuffi_ntypes;
 int zuffi_type_code(const char *name);
 
 /* The library handle's external pointer tag. Its protected value is an
-   integer vector of length 1: how many owned pointers whose free function
-   is in this library are alive (D11). */
+   integer vector of length 2: how many owned pointers whose free function
+   is in this library are alive (D11), and how many calls into it are on
+   the stack (#72). */
 extern SEXP zuffi_lib_tag;
 void *zuffi_lib_handle(SEXP xp); /* NULL once closed */
 int *zuffi_lib_owned(SEXP xp);
+int *zuffi_lib_calls(SEXP xp);
 
 /* Where a value goes or comes from, for messages: argument `index` (from
    1; 0 for the result) of `fun`, or, with fun NULL, the text in `arg`.

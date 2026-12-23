@@ -714,7 +714,10 @@ Decided 2026-12-03 (Stage 3, #5), all (C):
 - **Tags are strict.** Only `void *` accepts any pointer; `const`,
   `struct x` and its typedef are one tag. `const char *` also takes a
   `zuffi_ptr` to `char` or `void`.
-- **Error kinds.** `busy` (`ffi_close()` under an owned pointer),
+- **Error kinds.** `busy` (`ffi_close()` under an owned pointer, or
+  from a callback while a call into the library is on the stack: the
+  handle counts them, *decided 2026-12-23, #72*, since an unloading
+  close there unmapped the code the call returned into),
   `freed` (a pointer freed through zuffi, or derived from one) and
   `bounds` (outside a known size) join §4.6's kinds. A `zuffi_ptr`
   restored from a saved session has a null address and raises

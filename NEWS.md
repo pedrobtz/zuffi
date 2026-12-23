@@ -177,5 +177,9 @@
   `zuffi_callback_warning`. Before, it was held in the outer call,
   which then raised it in place of its own result, or failed with "bad
   target context" (#71).
+* `ffi_close()` from a callback's R code, while a call into the library
+  (or a free function or UniFFI call of it) has not returned, raises a
+  `zuffi_busy_error`; with `unload = TRUE` it unloaded the code the call
+  returned into, and R crashed (#72).
 
 * Initial CRAN submission.

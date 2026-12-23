@@ -47,7 +47,9 @@ is collected, or at \code{\link[=ffi_free]{ffi_free()}}.
 
 For \code{ffi_in()} and \code{ffi_inout()}, \code{len} names the argument that holds
 the buffer's length: the caller no longer gives it, and zuffi passes the
-vector's length. For \code{ffi_out()}, \code{len} is the number of elements, or
+vector's length or, for a \code{zuffi_ptr}, the number of elements its known
+size holds (a pointer of unknown size, or to another type, is an
+error). For \code{ffi_out()}, \code{len} is the number of elements, or
 the name of the argument the caller gives it in. Lengths count
 elements; bytes for \verb{void *}.
 

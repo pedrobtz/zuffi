@@ -145,8 +145,14 @@ FX_API uintptr_t fx_addr(const void *p) {
   return (uintptr_t)p;
 }
 
+/* The length the buffer functions below were last given (#70): the
+   oracle for what a length filled from a buffer passed. */
+static size_t fx_n_seen = 0;
+FX_API double fx_last_n(void) { return (double)fx_n_seen; }
+
 FX_API double fx_sum_double(const double *x, size_t n) {
   fx_calls++;
+  fx_n_seen = n;
   double s = 0;
   for (size_t i = 0; i < n; i++)
     s += x[i];
@@ -155,6 +161,7 @@ FX_API double fx_sum_double(const double *x, size_t n) {
 
 FX_API double fx_sum_int(const int *x, size_t n) {
   fx_calls++;
+  fx_n_seen = n;
   double s = 0;
   for (size_t i = 0; i < n; i++)
     s += x[i];
@@ -163,6 +170,7 @@ FX_API double fx_sum_int(const int *x, size_t n) {
 
 FX_API int64_t fx_sum_int64(const int64_t *x, size_t n) {
   fx_calls++;
+  fx_n_seen = n;
   int64_t s = 0;
   for (size_t i = 0; i < n; i++)
     s += x[i];
@@ -171,6 +179,7 @@ FX_API int64_t fx_sum_int64(const int64_t *x, size_t n) {
 
 FX_API size_t fx_sum_bytes(const uint8_t *x, size_t n) {
   fx_calls++;
+  fx_n_seen = n;
   size_t s = 0;
   for (size_t i = 0; i < n; i++)
     s = s * 31 + x[i];
@@ -192,6 +201,7 @@ FX_API void fx_fill_double(double *out, int n) {
 
 FX_API size_t fx_fill_bytes(void *out, size_t n) {
   fx_calls++;
+  fx_n_seen = n;
   unsigned char *b = (unsigned char *)out;
   for (size_t i = 0; i < n; i++)
     b[i] = (unsigned char)((i * 37 + 11) & 0xFF);
@@ -238,6 +248,7 @@ FX_API void fx_fill_uint128(fx_uint128 *out, int n, int na_at) {
 
 FX_API void fx_scale(double *x, size_t n, double k) {
   fx_calls++;
+  fx_n_seen = n;
   for (size_t i = 0; i < n; i++)
     x[i] *= k;
 }

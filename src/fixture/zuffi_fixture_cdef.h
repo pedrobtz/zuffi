@@ -45,6 +45,7 @@ int fx_set_errno(int value);
 int fx_set_last_error(unsigned int value); /* Windows only */
 
 uintptr_t fx_addr(const void *p);
+double fx_last_n(void);
 double fx_sum_double(const double *x, size_t n);
 double fx_sum_int(const int *x, size_t n);
 int64_t fx_sum_int64(const int64_t *x, size_t n);

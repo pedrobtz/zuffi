@@ -153,5 +153,9 @@
   R-owned `zuffi_ptr` to its `len` elements, aligned for them; before,
   it came back as `len` raw bytes of the first element. An out buffer of
   a type whose size zuffi does not know is refused when called (#69).
+* A length that `ffi_in(len)` or `ffi_inout(len)` fills from a buffer
+  given as a `zuffi_ptr` is now the number of elements its known size
+  holds; before, it was 1. A pointer of unknown size, or to another
+  element type, is refused before the call (#70).
 
 * Initial CRAN submission.

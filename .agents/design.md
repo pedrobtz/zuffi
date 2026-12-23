@@ -734,7 +734,12 @@ Decided 2026-12-03 (Stage 3, #5), all (C):
   elements, aligned to the element size's lowest set bit, since such
   elements have no R vector form and `len` raw bytes would be one
   element's start; an out buffer of a type of unknown size is refused
-  when called (D12).*
+  when called (D12).* *Decided 2026-12-23 (#70): a length filled from
+  a `zuffi_ptr` given for an `ffi_in(len)` or `ffi_inout(len)` buffer
+  is its known size in elements of the declared type (bytes for
+  `void *`); one of unknown size is a `bounds` error and one to
+  another type a `type` error, before the call, since `length()` of a
+  pointer is 1.*
 - **`ffi_string()`** takes `encoding = "UTF-8"` (validated),
   `"latin1"` (converted to UTF-8) or `"raw"` (the bytes). A NUL inside
   the bytes asked for is an error except as raw; the NUL scan stops at

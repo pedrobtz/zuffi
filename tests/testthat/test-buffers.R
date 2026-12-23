@@ -272,6 +272,44 @@ test_that("ffi_inout() returns the buffer and leaves the vector alone", {
   expect_identical(p[], c(50, 60))
 })
 
+test_that("a length filled from a zuffi_ptr counts its elements, as for a vector (#70)", {
+  skip_if_no_target()
+  # Oracle: the length the fixture received (fx_last_n()), for a vector
+  # and for a pointer to the same elements.
+  lib <- fixture_lib()
+  fx_declare(lib, "fx_last_n", "double")
+  fx_declare(lib, "fx_sum_int", "double", c(x = "const int *", n = "size_t"),
+    annotate = list(x = ffi_in(len = "n")))
+  fx_declare(lib, "fx_scale", "void", c(x = "double *", n = "size_t", k = "double"),
+    annotate = list(x = ffi_inout(len = "n")))
+  fx_declare(lib, "fx_fill_bytes", "size_t", c(out = "void *", n = "size_t"),
+    annotate = list(out = ffi_inout(len = "n")))
+  expect_identical(lib$fx_sum_int(1:4), 10)
+  expect_identical(lib$fx_last_n(), 4)
+  p <- ffi_new(lib, "int[4]", 1:4)
+  expect_identical(lib$fx_sum_int(p), 10)
+  expect_identical(lib$fx_last_n(), 4)
+  # inout: every element written, as for the vector
+  expect_identical(lib$fx_scale(c(1, 2, 3), k = 2)$x, c(2, 4, 6))
+  expect_identical(lib$fx_last_n(), 3)
+  d <- ffi_new(lib, "double[3]", c(1, 2, 3))
+  expect_identical(lib$fx_scale(d, k = 2)$x, d)
+  expect_identical(lib$fx_last_n(), 3)
+  expect_identical(d[], c(2, 4, 6))
+  # void * counts bytes
+  expect_identical(lib$fx_fill_bytes(p)$value, 16)
+  expect_identical(lib$fx_last_n(), 16)
+  # a pointer of unknown size, or to another element type, is refused
+  # before the call
+  fx_declare(lib, "fx_alloc", "void *", c(n = "size_t"))
+  fx_declare(lib, "fx_free", "void", c(p = "void *"))
+  q <- lib$fx_alloc(16)
+  withr::defer(lib$fx_free(q))
+  expect_refused(lib, lib$fx_sum_int(ffi_cast(q, "int *")), "bounds")
+  expect_refused(lib, lib$fx_sum_int(ffi_new(lib, "short[8]")), "type")
+  expect_refused(lib, lib$fx_scale(ffi_new(lib, "float[3]"), k = 1), "type")
+})
+
 test_that("ffi_in() on a non-const pointer passes a copy C may scribble on", {
   skip_if_no_target()
   lib <- fixture_lib()

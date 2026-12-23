@@ -227,6 +227,7 @@ call_plan <- function(lib, argnames, infos, annotate) {
   given <- rep(TRUE, n)
   fill <- integer()
   fill_from <- integer()
+  fill_elem <- list()
   out <- integer()
   out_len <- list()
   structs <- integer()
@@ -262,6 +263,7 @@ call_plan <- function(lib, argnames, infos, annotate) {
       given[[j]] <- FALSE
       fill <- c(fill, j)
       fill_from <- c(fill_from, i)
+      fill_elem[[length(fill_elem) + 1L]] <- buffer_element(lib, infos[[i]])
     }
   }
   for (k in seq_along(out)) {
@@ -273,11 +275,47 @@ call_plan <- function(lib, argnames, infos, annotate) {
   list(
     simple = !length(fill) && !length(out) && !length(structs) && !length(enums),
     has_out = has_out, n = n, names = argnames, given = which(given),
-    fill = fill, fill_from = fill_from, out = out, out_len = out_len,
+    fill = fill, fill_from = fill_from, fill_elem = fill_elem, out = out, out_len = out_len,
     structs = structs, struct_types = lapply(infos[structs], function(x) x$text),
     enums = enums, enum_types = lapply(infos[enums], function(x) x$enum),
     lib = lib
   )
+}
+
+# A buffer argument's element, for the length filled from it: its tag (as
+# a zuffi_ptr to it carries) and size, "void" and 1 for `void *`.
+buffer_element <- function(lib, info) {
+  if (info$kind == "array") {
+    return(list(tag = info$elem$text, size = info$elem$size))
+  }
+  pointee <- pointee_info(lib, info)
+  if (is.null(pointee)) {
+    return(list(tag = "void", size = 1))
+  }
+  list(tag = info$to, size = pointee$size)
+}
+
+# The element count of a buffer given for an ffi_in(len) or ffi_inout(len)
+# argument: a vector's length, or a zuffi_ptr's known size in elements of
+# the declared type (#70).
+buffer_length <- function(x, elem, name) {
+  if (is.null(x)) {
+    return(0L)
+  }
+  if (!inherits(x, "zuffi_ptr")) {
+    return(length(x))
+  }
+  p <- ptr_info(x)
+  if (elem$tag != "void" && p$type != elem$tag) {
+    zuffi_abort(sprintf("Argument `%s` is a pointer to `%s`, not to `%s`; convert it with ffi_cast().", name, p$type, elem$tag), "type")
+  }
+  if (is.na(p$size)) {
+    zuffi_abort(sprintf("zuffi does not know how many elements argument `%s` points to, so it cannot pass its length.", name), "bounds")
+  }
+  if (is.na(elem$size %||% NA)) {
+    zuffi_abort(sprintf("Argument `%s` points to C `%s`, whose size zuffi does not know, so it cannot pass its length.", name, elem$tag), "bounds")
+  }
+  p$size %/% elem$size
 }
 
 # The call of a declaration whose arguments need work in R first: lengths
@@ -286,8 +324,8 @@ zuffi_invoke <- function(decl, plan, values, var = NULL) {
   full <- vector("list", plan$n)
   full[plan$given] <- values
   for (k in seq_along(plan$fill)) {
-    x <- full[[plan$fill_from[[k]]]]
-    full[plan$fill[[k]]] <- list(if (is.null(x)) 0L else length(x))
+    i <- plan$fill_from[[k]]
+    full[plan$fill[[k]]] <- list(buffer_length(full[[i]], plan$fill_elem[[k]], plan$names[[i]]))
   }
   for (k in seq_along(plan$out)) {
     l <- plan$out_len[[k]]
@@ -331,7 +369,9 @@ zuffi_invoke <- function(decl, plan, values, var = NULL) {
 #'
 #' For `ffi_in()` and `ffi_inout()`, `len` names the argument that holds
 #' the buffer's length: the caller no longer gives it, and zuffi passes the
-#' vector's length. For `ffi_out()`, `len` is the number of elements, or
+#' vector's length or, for a `zuffi_ptr`, the number of elements its known
+#' size holds (a pointer of unknown size, or to another type, is an
+#' error). For `ffi_out()`, `len` is the number of elements, or
 #' the name of the argument the caller gives it in. Lengths count
 #' elements; bytes for `void *`.
 #'

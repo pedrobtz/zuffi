@@ -100,6 +100,64 @@ test_that("ffi_out() buffers come back filled, as the fixture fills them", {
   expect_identical(lib$fx_fill_int(n = 3L)$out, as.integer(.Call(zuffi_test_fill, "int", 3L)))
 })
 
+test_that("ffi_out() of structs or pointers returns every element, as the fixture wrote them (#69)", {
+  skip_if_no_target()
+  # Oracle: the fixture's own record of what it wrote (fx_pt_written(),
+  # fx_ptr_written()), element by element, and the count it wrote.
+  lib <- declare_fixture_types(fixture_lib())
+  fx_declare(lib, "fx_pt_written", "int", c(i = "int", member = "int"))
+  fx_declare(lib, "fx_ptr_written", "uintptr_t", c(i = "int"))
+  fx_declare(lib, "fx_written", "int")
+  fx_declare(lib, "fx_pt_fill", "int", c(out = "fx_pt *", n = "int"),
+    annotate = list(out = ffi_out(len = "n")))
+  r <- lib$fx_pt_fill(n = 3L)
+  expect_identical(r$value, 3L)
+  expect_identical(lib$fx_written(), 3L)
+  expect_s3_class(r$out, "zuffi_ptr")
+  expect_identical(.Call(zuffi_ptr_info, r$out)$type, "struct fx_pt")
+  expect_identical(.Call(zuffi_ptr_info, r$out)$own, "r_owned")
+  pts <- r$out[]
+  expect_length(pts, 3L)
+  for (i in 1:3) {
+    expect_identical(pts[[i]]$x, lib$fx_pt_written(i - 1L, 0L))
+    expect_identical(pts[[i]]$y, lib$fx_pt_written(i - 1L, 1L))
+  }
+  expect_identical(lib$fx_pt_fill(n = 0L)$out[], list())
+  # a constant length, and a pointer pointee: borrowed pointers, each the
+  # address the fixture wrote, to the int it points to
+  fx_declare(lib, "fx_ptr_fill", "int", c(out = "int **", n = "int"),
+    annotate = list(out = ffi_out(len = 4)))
+  r <- lib$fx_ptr_fill(n = 4L)
+  expect_identical(lib$fx_written(), 4L)
+  ps <- r$out[]
+  expect_length(ps, 4L)
+  for (i in 1:4) {
+    expect_identical(.Call(zuffi_ptr_addr_num, ps[[i]]), lib$fx_ptr_written(i - 1L))
+    expect_identical(.Call(zuffi_ptr_info, ps[[i]])$own, "borrowed")
+  }
+  expect_identical(vapply(ps, function(p) p[1], 1L), c(22L, 33L, 44L, 11L))
+  # void ** too: pointers as the fixture wrote them
+  fx_declare(lib, "fx_ptr_fill", "int", c(out = "void **", n = "int"),
+    annotate = list(out = ffi_out(len = "n")))
+  r <- lib$fx_ptr_fill(n = 2L)
+  ps <- r$out[]
+  expect_identical(.Call(zuffi_ptr_addr_num, ps[[2]]), lib$fx_ptr_written(1L))
+  # a buffer of an over-aligned struct is aligned as the type is: the
+  # addresses the fixture received
+  fx_declare(lib, "fx_addr", "uintptr_t", c(p = "fx_big_al *"),
+    annotate = list(p = ffi_out(len = 2)))
+  for (k in 1:16) {
+    r <- lib$fx_addr()
+    expect_identical(r$value %% 32, 0)
+    expect_identical(r$value, .Call(zuffi_ptr_addr_num, r$p))
+    expect_identical(.Call(zuffi_ptr_info, r$p)$size, 64)
+  }
+  # an out buffer of a type zuffi cannot size is refused when called
+  ffi_cdef(lib, "struct fx_undeclared; int fx_pt_fill(struct fx_undeclared *out, int n);",
+    annotate = list(fx_pt_fill = list(out = ffi_out(len = "n"))))
+  expect_refused(lib, lib$fx_pt_fill(n = 1L), "unsupported")
+})
+
 test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by element", {
   skip_if_no_target()
   # #41. Oracle: the bytes the fixture writes, called directly

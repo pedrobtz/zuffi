@@ -248,6 +248,9 @@ element_index <- function(i, t) {
 fetch_elems <- function(x, e, i) {
   scalar <- e$kind == "scalar" && e$text != "const char *"
   if (!length(i)) {
+    if (!scalar) {
+      return(list())
+    }
     return(as_enum(.Call(zuffi_ptr_read, x, 0, e$code, 0, "the elements"), e))
   }
   if (scalar && length(i) > 1L && all(diff(i) == 1)) {

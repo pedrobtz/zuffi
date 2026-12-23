@@ -242,6 +242,52 @@ FX_API void fx_scale(double *x, size_t n, double k) {
     x[i] *= k;
 }
 
+/* Out buffers whose elements are structs or pointers (#69): the fixture
+   keeps what it wrote, the oracle for what the call returns. */
+#define FX_WRITTEN_MAX 16
+static fx_pt fx_pts_written[FX_WRITTEN_MAX];
+static uintptr_t fx_ptrs_written[FX_WRITTEN_MAX];
+static int fx_written_n = 0;
+static int fx_targets[4] = {11, 22, 33, 44};
+
+FX_API int fx_pt_fill(fx_pt *out, int n) {
+  fx_calls++;
+  fx_written_n = n < FX_WRITTEN_MAX ? n : FX_WRITTEN_MAX;
+  for (int i = 0; i < n; i++) {
+    out[i].x = 3 * i + 1;
+    out[i].y = -i - 100;
+    if (i < FX_WRITTEN_MAX)
+      fx_pts_written[i] = out[i];
+  }
+  return n;
+}
+
+FX_API int fx_ptr_fill(int **out, int n) {
+  fx_calls++;
+  fx_written_n = n < FX_WRITTEN_MAX ? n : FX_WRITTEN_MAX;
+  for (int i = 0; i < n; i++) {
+    out[i] = &fx_targets[(i + 1) % 4];
+    if (i < FX_WRITTEN_MAX)
+      fx_ptrs_written[i] = (uintptr_t)out[i];
+  }
+  return n;
+}
+
+/* Member `member` (0 for x, 1 for y) of struct `i` (from 0) that
+   fx_pt_fill() last wrote; the address fx_ptr_fill() last wrote at `i`;
+   how many it wrote. */
+FX_API int fx_pt_written(int i, int member) {
+  if (i < 0 || i >= fx_written_n)
+    return INT_MIN;
+  return member ? fx_pts_written[i].y : fx_pts_written[i].x;
+}
+
+FX_API uintptr_t fx_ptr_written(int i) {
+  return i < 0 || i >= fx_written_n ? 0 : fx_ptrs_written[i];
+}
+
+FX_API int fx_written(void) { return fx_written_n; }
+
 FX_API int fx_pt_sum(fx_pt p) {
   fx_calls++;
   return p.x * 1000 + p.y;

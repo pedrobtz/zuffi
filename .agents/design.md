@@ -729,6 +729,12 @@ Decided 2026-12-03 (Stage 3, #5), all (C):
   direction refuses a vector. `ffi_out()` needs `len`, a number or the
   name of another argument; a call with `out` or `inout` arguments
   returns `list(value, <name> = ...)`, and byte buffers come back raw.
+  *Decided 2026-12-23 (#69): an out buffer of structs, unions or
+  pointers comes back as an `r_owned` `zuffi_ptr` to its `len`
+  elements, aligned to the element size's lowest set bit, since such
+  elements have no R vector form and `len` raw bytes would be one
+  element's start; an out buffer of a type of unknown size is refused
+  when called (D12).*
 - **`ffi_string()`** takes `encoding = "UTF-8"` (validated),
   `"latin1"` (converted to UTF-8) or `"raw"` (the bytes). A NUL inside
   the bytes asked for is an error except as raw; the NUL scan stops at

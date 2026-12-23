@@ -149,5 +149,9 @@
   with `-fcf-protection` in `CFLAGS` but not in the compiler's defaults, as
   CRAN's fedora-gcc flavour builds it: libffi's C and assembly disagreed
   on the size of its trampolines (#68).
+* An `ffi_out()` buffer of structs, unions or pointers comes back as an
+  R-owned `zuffi_ptr` to its `len` elements, aligned for them; before,
+  it came back as `len` raw bytes of the first element. An out buffer of
+  a type whose size zuffi does not know is refused when called (#69).
 
 * Initial CRAN submission.

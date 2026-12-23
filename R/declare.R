@@ -185,6 +185,11 @@ spec_of <- function(lib, info, annotation, name, is_result) {
     if (!is.null(pointee)) {
       if (pointee$kind == "scalar") code <- pointee$code
       if (!is.na(pointee$size %||% NA)) elsize <- as.integer(pointee$size)
+      # an out buffer is `len` elements, which a type of no known size
+      # does not give (#69, D12: refused when called)
+      if (!is.null(annotation) && annotation$dir == "out" && is.na(pointee$size %||% NA)) {
+        reason <- sprintf("`%s` is an out buffer of C `%s`, whose size zuffi does not know", name, pointee$text)
+      }
     }
     dir <- if (!is.null(annotation) && annotation$dir != "owned") {
       dirs[[annotation$dir]]
@@ -333,7 +338,9 @@ zuffi_invoke <- function(decl, plan, values, var = NULL) {
 #' A function with `ffi_out()` or `ffi_inout()` arguments returns a list:
 #' `value`, its result, and one element per such argument. Buffers of
 #' `void`, `char`, `unsigned char` and `uint8_t` come back as raw vectors,
-#' the others as their type's R vector (design §6).
+#' buffers of structs, unions or pointers as a `zuffi_ptr` to their `len`
+#' elements, in memory R owns (read them with `p[i]`), and the others as
+#' their type's R vector (design §6).
 #'
 #' @param len For `ffi_in()` and `ffi_inout()`, the name of the length
 #'   argument, or `NULL`. For `ffi_out()`, a number of elements, or the

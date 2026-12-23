@@ -54,7 +54,9 @@ elements; bytes for \verb{void *}.
 A function with \code{ffi_out()} or \code{ffi_inout()} arguments returns a list:
 \code{value}, its result, and one element per such argument. Buffers of
 \code{void}, \code{char}, \verb{unsigned char} and \code{uint8_t} come back as raw vectors,
-the others as their type's R vector (design §6).
+buffers of structs, unions or pointers as a \code{zuffi_ptr} to their \code{len}
+elements, in memory R owns (read them with \code{p[i]}), and the others as
+their type's R vector (design §6).
 }
 \examples{
 ffi_out(len = "n")

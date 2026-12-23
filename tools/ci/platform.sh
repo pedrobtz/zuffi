@@ -12,7 +12,8 @@
 # commit tools/uniffi-bindgen.sh pins; Stage 7 libffi's closure programs
 # (roadmap); Stage 8 requires libzstd on Linux for ffi_include()'s round
 # trip; Stage 10 the UDL fixture crate (tools/uniffi-udl-fixture, #29).
-# #80 runs the suite through tools/ci-run-tests.R, shuffled.
+# #80 runs the suite through tools/ci-run-tests.R, shuffled; #81 requires
+# radare2 on the Linux x86-64 leg.
 set -euo pipefail
 os=${1:?usage: tools/ci/platform.sh <macos|windows|ubuntu>}
 profile=${R_ACTIONS_PROFILE:-quick}
@@ -119,6 +120,13 @@ export ZUFFI_UNIFFI_BINDGEN=$(native "$bindgen")
 if [ "$os" = ubuntu ]; then
   sudo locale-gen en_US >/dev/null
   export ZUFFI_REQUIRE_LATIN1=1
+fi
+# radare2 for test-radare2.R, a real library never built for R, on one
+# leg (#81): there its tests fail rather than skip without it.
+if [ "$os" = ubuntu ] && [ "$(uname -m)" = x86_64 ]; then
+  sudo apt-get install -y --no-install-recommends radare2 >/dev/null
+  r2 -v | head -1
+  export ZUFFI_REQUIRE_RADARE2=1
 fi
 echo "::endgroup::"
 

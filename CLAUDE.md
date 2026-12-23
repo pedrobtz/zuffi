@@ -276,6 +276,9 @@ the system loader has a library loaded, asked without loading it),
 `skip_if_loader_never_unloads()` (musl). `helper-fixture.R` also has
 `spin_lib()` and `spin_stop()`: the fixture's `fx_spin_*` thread, which
 runs on after the call that started it (#54).
+`helper-radare2.R`: `r2_lib()` (radare2's `libr_core`, skipped without
+radare2 except where `ZUFFI_REQUIRE_RADARE2=1`, as on the Linux x86-64
+platform leg, which installs it), `r2_cmd()`.
 `helper-oom.R`: `regex_oom_warnings`, `local_regex_oom()` (a zuffi
 function mocked to give R's regex out-of-memory warning first). Define helpers in
 `helper-*.R`, never at a test file's top level: `tools/ci-run-tests.R`
@@ -311,7 +314,8 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
 - `platforms.yaml`: `platforms.yml` running `tools/ci/platform.sh` on
   Linux x86-64 and aarch64, macOS and Windows: install, symbols, the
   suite on the installed package through `tools/ci-run-tests.R`
-  (shuffled, `NOT_CRAN=true`), libffi's call and closure programs, the
+  (shuffled, `NOT_CRAN=true`; on Linux x86-64 with radare2 installed and
+  required), libffi's call and closure programs, the
   parser's C test (`tools/ctest`, not on Windows), and on Linux
   `R CMD check` of a `ZUFFI_NO_LIBFFI=1` build
   (`tools/ci/check-no-libffi.sh`, as r-universe's Windows on ARM and

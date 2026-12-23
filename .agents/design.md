@@ -251,6 +251,18 @@ pointer to a prepared `ffi_cif` and a conversion plan: one entry per
 argument and one for the return value, each naming an R type, a C type
 and a converter. A call:
 
+*Amended 2026-12-23 (#107): `zuffi_lib` and `uniffi_module` have `$`
+and `[[` methods after all. Each returns the binding through
+`.subset2()`, so an active binding (a constant) still raises its own
+error, and raises a `zuffi_symbol_error` where an environment would give
+`NULL`: a misspelt name was `NULL`, and calling it "attempt to apply
+non-function". The message gives the reason ffi_constants() records for
+a macro ffi_include() skipped, says that a `defines` name is an input,
+or says the handle binds no such name. `exists()` and `get0()` still ask
+without an error. The method costs a dispatch per lookup, so the
+documentation advises taking `f <- lib$f` out of a hot loop. Binding
+`defines` names is left for 0.1.x.*
+
 *Decided 2026-12-23 (#78): the closure's formals are the C parameter
 names, so its body reaches what it calls (`.Call`'s routine, `list`,
 `invisible`, the enum and buffer helpers) through namespace aliases

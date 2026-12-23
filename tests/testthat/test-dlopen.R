@@ -378,3 +378,41 @@ test_that("ffi_dlopen() checks its arguments", {
   }
   expect_error(ffi_dlopen(file.path(tempdir(), "no-such-library.so")), class = "zuffi_load_error")
 })
+
+test_that("`$` and `[[` on a handle refuse a name it does not bind (#107)", {
+  skip_if_no_target()
+  lib <- fixture_lib()
+  fx_declare(lib, "fx_sum3", "int", c("int", "int", "int"))
+  expect_identical(lib$fx_sum3(1L, 2L, 3L), 6L)
+  expect_identical(lib[["fx_sum3"]](1L, 2L, 3L), 6L)
+  # a misspelt name was NULL, and calling it "attempt to apply non-function"
+  expect_error(lib$fx_sum, class = "zuffi_symbol_error")
+  expect_error(lib[["fx_sum"]], class = "zuffi_symbol_error")
+  expect_snapshot(lib$fx_sum, error = TRUE)
+  # exists() and get0() still ask without an error
+  expect_false(exists("fx_sum", envir = lib, inherits = FALSE))
+  expect_null(get0("fx_sum", envir = lib, inherits = FALSE))
+  # a constant that cannot be read raises its own error, not this one
+  ffi_cdef(lib, "#define BIG 9007199254740993")
+  expect_error(lib$BIG, class = "zuffi_range_error")
+  expect_error(lib[["BIG"]], class = "zuffi_range_error")
+})
+
+test_that("`$` on a handle says why a macro is not bound (#107)", {
+  skip_on_cran()
+  skip_if_no_cc()
+  lib <- include_lib()
+  dir <- withr::local_tempdir()
+  header <- file.path(dir, "zq.h")
+  writeLines(c("#define ZQ_TYPE unsigned int", "#define ZQ_N ZQ_IN", "int fx_sum3(int a, int b, int c);"), header)
+  ffi_include(header, lib, defines = c(ZQ_IN = "4"))
+  expect_identical(lib$ZQ_N, 4L)
+  # a skipped macro: the reason ffi_constants() records
+  sk <- ffi_constants(lib)
+  err <- tryCatch(lib$ZQ_TYPE, zuffi_symbol_error = identity)
+  expect_s3_class(err, "zuffi_symbol_error")
+  expect_true(grepl(sk$reason[sk$name == "ZQ_TYPE"], conditionMessage(err), fixed = TRUE))
+  # a name given in `defines` is an input, not bound
+  expect_error(lib$ZQ_IN, class = "zuffi_symbol_error")
+  expect_snapshot(lib$ZQ_IN, error = TRUE)
+})

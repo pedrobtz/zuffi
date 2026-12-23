@@ -80,6 +80,14 @@ and then in the system directories.
 The working directory is never searched. The handle records the path of
 the file that was opened and prints it.
 
+\code{lib$name} and \code{lib[[name]]} raise a \code{zuffi_symbol_error} for a name the
+handle does not bind, saying why where zuffi knows: a macro
+\code{\link[=ffi_include]{ffi_include()}} skipped, with the reason \code{\link[=ffi_constants]{ffi_constants()}} lists, or a
+name given in its \code{defines}, which is an input and not bound. \code{exists()}
+and \code{get0()} ask without an error. \code{$} is a method, so a loop that calls
+one function many times is faster with the function taken out first:
+\code{f <- lib$f}, then \code{f(x)} in the loop.
+
 After \code{ffi_close()}, every function of the handle raises a
 \code{zuffi_closed_error}. \code{ffi_close()} refuses, with a \code{zuffi_busy_error},
 while a pointer whose free function is in the library is still owned

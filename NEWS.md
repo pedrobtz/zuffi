@@ -208,5 +208,10 @@
   are compared exactly, without a warning; `FOO.DLL` and `libfoo.DYLIB`
   are file names, not stems; and an empty `path` is a `zuffi_type_error`
   (#105).
+* `lib$name` and `lib[[name]]` on a library handle, and `m$name` on a
+  `uniffi_module`, raise a `zuffi_symbol_error` for a name they do not
+  bind, rather than give `NULL`. For a macro `ffi_include()` skipped the
+  error gives the reason, and for a name given in `defines` it says that
+  the name is an input (#107).
 
 * Initial CRAN submission.

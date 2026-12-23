@@ -1,3 +1,11 @@
+# `$` and `[[` on a module refuse a name it does not bind (#107)
+
+    Code
+      m$scalar_i31
+    Condition
+      Error:
+      ! The module binds no `scalar_i31`.
+
 # the module prints its crate, library, contract and what it holds (#51)
 
     Code

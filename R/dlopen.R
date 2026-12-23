@@ -32,6 +32,14 @@
 #' The working directory is never searched. The handle records the path of
 #' the file that was opened and prints it.
 #'
+#' `lib$name` and `lib[[name]]` raise a `zuffi_symbol_error` for a name the
+#' handle does not bind, saying why where zuffi knows: a macro
+#' [ffi_include()] skipped, with the reason [ffi_constants()] lists, or a
+#' name given in its `defines`, which is an input and not bound. `exists()`
+#' and `get0()` ask without an error. `$` is a method, so a loop that calls
+#' one function many times is faster with the function taken out first:
+#' `f <- lib$f`, then `f(x)` in the loop.
+#'
 #' After `ffi_close()`, every function of the handle raises a
 #' `zuffi_closed_error`. `ffi_close()` refuses, with a `zuffi_busy_error`,
 #' while a pointer whose free function is in the library is still owned
@@ -201,6 +209,38 @@ lib_close <- function(lib, unload) {
     types$callbacks <- NULL
   }
   invisible(lib)
+}
+
+#' @export
+`$.zuffi_lib` <- function(x, name) {
+  lib_binding(x, name)
+}
+
+#' @export
+`[[.zuffi_lib` <- function(x, i, ...) {
+  lib_binding(x, i)
+}
+
+# What `lib$name` gives: the binding, read with .subset2() so that an active
+# binding (a constant) raises its own error, or a zuffi_symbol_error saying
+# why there is none, where an environment would give NULL (design §4.1, #107).
+lib_binding <- function(x, name) {
+  value <- .subset2(x, name)
+  if (!is.null(value) || !is_string(name) || exists(name, envir = x, inherits = FALSE)) {
+    return(value)
+  }
+  types <- attr(x, "types")
+  skipped <- if (is.environment(types) && is.environment(types$constants)) {
+    get0(name, envir = types$constants, inherits = FALSE)
+  }
+  why <- if (!is.null(skipped) && is.na(skipped$kind)) {
+    sprintf(", a macro ffi_include() skipped: %s", skipped$reason)
+  } else if (is.environment(types) && name %in% types$defines) {
+    ": it is a macro given in `defines`, an input to the header, which zuffi does not bind"
+  } else {
+    ""
+  }
+  zuffi_abort(sprintf("The handle binds no `%s`%s.", name, why), "symbol")
 }
 
 # Whether the system loader still has the library at `path` (a handle's

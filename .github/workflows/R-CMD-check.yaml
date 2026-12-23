@@ -46,3 +46,8 @@ jobs:
          {"os": "windows-latest", "r": "devel"},
          {"os": "ubuntu-latest", "r": "release"},
          {"os": "ubuntu-latest", "r": "oldrel-1"}]
+      # CRAN's NOSUGGESTS and NOLD flavors (Stage 11, roadmap): the check
+      # without zuint installed, and on an R built without long double.
+      # Both are full-profile only.
+      nosuggests: true
+      nold: true

@@ -52,14 +52,19 @@ An annotation, of class `zuffi_annotation`.
 
 For `ffi_in()` and `ffi_inout()`, `len` names the argument that holds
 the buffer's length: the caller no longer gives it, and zuffi passes the
-vector's length. For `ffi_out()`, `len` is the number of elements, or
-the name of the argument the caller gives it in. Lengths count elements;
-bytes for `void *`.
+vector's length or, for a `zuffi_ptr`, the number of elements its known
+size holds (a pointer of unknown size, or to another type, is an error).
+For `ffi_out()`, `len` is the number of elements, or the name of the
+argument the caller gives it in. Lengths count elements; bytes for
+`void *`.
 
 A function with `ffi_out()` or `ffi_inout()` arguments returns a list:
-`value`, its result, and one element per such argument. Buffers of
-`void`, `char`, `unsigned char` and `uint8_t` come back as raw vectors,
-the others as their type's R vector (design §6).
+`value`, its result, and one element per such argument, so such an
+argument may not be named `value`. Buffers of `void`, `char`,
+`unsigned char` and `uint8_t` come back as raw vectors, buffers of
+structs, unions or pointers as a `zuffi_ptr` to their `len` elements, in
+memory R owns (read them with `p[i]`), and the others as their type's R
+vector (design §6).
 
 ## Examples
 

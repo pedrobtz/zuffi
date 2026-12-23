@@ -142,7 +142,9 @@ the file that was opened and prints it.</p>
 <code>zuffi_closed_error</code>. <code>ffi_close()</code> refuses, with a <code>zuffi_busy_error</code>,
 while a pointer whose free function is in the library is still owned
 (see <code><a href="zuffi_ptr.html">ffi_own()</a></code>): it collects garbage once first, so a pointer nothing
-refers to any more is freed rather than counted (design D11).</p>
+refers to any more is freed rather than counted (design D11). It also
+refuses from a callback's R code while a call into the library has not
+returned, as closing would unload the code that call returns into.</p>
     </div>
     <div class="section level2">
     <h2 id="unloading">Unloading<a class="anchor" aria-label="anchor" href="#unloading"></a></h2>
@@ -184,7 +186,7 @@ new file.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> unload: FALSE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 0 functions</span>
 <span class="r-in"><span><span class="fu">ffi_dlsym</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"cos"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zuffi_ptr void * 0x7ff77e5353a0&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zuffi_ptr void * 0x7fe9a858c3a0&gt;</span>
 <span class="r-in"><span><span class="fu">ffi_close</span><span class="op">(</span><span class="va">lib</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

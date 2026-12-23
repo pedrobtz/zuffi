@@ -4,7 +4,9 @@ Lists what
 [`ffi_cdef()`](https://pedrobtz.github.io/zuffi/reference/ffi_cdef.md)
 declared in a library handle, with whether zuffi can call each one and,
 if not, why (D12): a type it cannot pass, a symbol the library does not
-export, a body it skipped.
+export, a body it skipped, an owned result whose free function is not
+declared, a closed handle. A function that a later constant of the same
+name replaced is not listed.
 [`ffi_constants()`](https://pedrobtz.github.io/zuffi/reference/ffi_constants.md)
 lists the constants.
 

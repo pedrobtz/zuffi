@@ -98,13 +98,18 @@ function of the same library, frees: zuffi frees it when the pointer
 is collected, or at <code><a href="zuffi_ptr.html">ffi_free()</a></code>.</p></li>
 </ul><p>For <code>ffi_in()</code> and <code>ffi_inout()</code>, <code>len</code> names the argument that holds
 the buffer's length: the caller no longer gives it, and zuffi passes the
-vector's length. For <code>ffi_out()</code>, <code>len</code> is the number of elements, or
+vector's length or, for a <code>zuffi_ptr</code>, the number of elements its known
+size holds (a pointer of unknown size, or to another type, is an
+error). For <code>ffi_out()</code>, <code>len</code> is the number of elements, or
 the name of the argument the caller gives it in. Lengths count
 elements; bytes for <code>void *</code>.</p>
 <p>A function with <code>ffi_out()</code> or <code>ffi_inout()</code> arguments returns a list:
-<code>value</code>, its result, and one element per such argument. Buffers of
+<code>value</code>, its result, and one element per such argument, so such an
+argument may not be named <code>value</code>. Buffers of
 <code>void</code>, <code>char</code>, <code>unsigned char</code> and <code>uint8_t</code> come back as raw vectors,
-the others as their type's R vector (design §6).</p>
+buffers of structs, unions or pointers as a <code>zuffi_ptr</code> to their <code>len</code>
+elements, in memory R owns (read them with <code>p[i]</code>), and the others as
+their type's R vector (design §6).</p>
     </div>
 
     <div class="section level2">

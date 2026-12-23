@@ -99,7 +99,9 @@ while a pointer whose free function is in the library is still owned
 (see
 [`ffi_own()`](https://pedrobtz.github.io/zuffi/reference/zuffi_ptr.md)):
 it collects garbage once first, so a pointer nothing refers to any more
-is freed rather than counted (design D11).
+is freed rather than counted (design D11). It also refuses from a
+callback's R code while a call into the library has not returned, as
+closing would unload the code that call returns into.
 
 ## Unloading
 
@@ -144,6 +146,6 @@ lib
 #> unload: FALSE
 #> 0 functions
 ffi_dlsym(lib, "cos")
-#> <zuffi_ptr void * 0x7ff77e5353a0>
+#> <zuffi_ptr void * 0x7fe9a858c3a0>
 ffi_close(lib)
 ```

@@ -89,8 +89,10 @@ call or nothing) are skipped, and
 lists them with the reason.
 
 The preprocessor's output is cached for the session, by header, include
-directories, `defines` and preprocessor, and used again while no file it
-read has changed.
+directories, `defines`, preprocessor and the environment variables that
+add to its search path (`CPATH`, `C_INCLUDE_PATH`, `SDKROOT`), and used
+again while no file it read, and no directory it searched or read from,
+has changed.
 
 What a header cannot say, `annotate` adds: which pointer arguments are
 buffers and of what length, and which results the caller owns (see

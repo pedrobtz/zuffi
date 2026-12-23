@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="Call C and Rust Libraries from R Without Glue Code">
-<meta name="description" content="Calls functions in shared libraries that were never built for R, with no wrapper code and no compiler on the users machine. Functions are declared from their C declarations, or read from a header, and called through libffi. Rust crates annotated for UniFFI load with bindings generated when the crate is built. Every conversion between an R' value and a C value is exact or raises an error.">
-<meta property="og:description" content="Calls functions in shared libraries that were never built for R, with no wrapper code and no compiler on the users machine. Functions are declared from their C declarations, or read from a header, and called through libffi. Rust crates annotated for UniFFI load with bindings generated when the crate is built. Every conversion between an R' value and a C value is exact or raises an error.">
+<meta name="description" content="Calls functions in shared libraries that were never built for R, with no wrapper code and no compiler needed to declare and call them. Functions are declared from their C declarations, or read from a header, and called through libffi. Rust crates annotated for UniFFI load with bindings generated when the crate is built. Every conversion between an R value and a C value is exact or raises an error.">
+<meta property="og:description" content="Calls functions in shared libraries that were never built for R, with no wrapper code and no compiler needed to declare and call them. Functions are declared from their C declarations, or read from a header, and called through libffi. Rust crates annotated for UniFFI load with bindings generated when the crate is built. Every conversion between an R value and a C value is exact or raises an error.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -70,8 +70,11 @@
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<p>zuffi is not on CRAN yet. Install the development version from GitHub:</p>
+<p>zuffi is not on CRAN yet. Install it from r-universe:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"zuffi"</span>, repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://pedrobtz.r-universe.dev"</span>, <span class="st">"https://cloud.r-project.org"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>or the development version from GitHub:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
 <span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"pedrobtz/zuffi"</span><span class="op">)</span></span></code></pre></div>
 </div>
@@ -79,7 +82,7 @@
 <h2 id="usage">Usage<a class="anchor" aria-label="anchor" href="#usage"></a>
 </h2>
 <p>Open a library, declare the functions you need as C text, and call them from the handle. Here, the C maths library:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://pedrobtz.github.io/zuffi/">zuffi</a></span><span class="op">)</span></span>
 <span><span class="va">lib</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/ffi_dlopen.html">ffi_dlopen</a></span><span class="op">(</span><span class="kw">if</span> <span class="op">(</span><span class="va">.Platform</span><span class="op">$</span><span class="va">OS.type</span> <span class="op">==</span> <span class="st">"windows"</span><span class="op">)</span> <span class="st">"ucrtbase"</span> <span class="kw">else</span> <span class="st">"m"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="reference/ffi_cdef.html">ffi_cdef</a></span><span class="op">(</span><span class="va">lib</span>, <span class="st">"double cos(double); double ldexp(double x, int exp);"</span><span class="op">)</span></span>

@@ -870,6 +870,13 @@ Decided 2026-12-03 (Stage 7, #9), all (C):
   other jump (a restart, an interrupt) has no handler outside and is
   dropped. A finaliser's warning is printed at top level, as R prints
   every finaliser's.
+  *Amended 2026-12-23 (#71): this holds whatever frame is current. A
+  free function and every UniFFI call or helper run with no frame
+  current, so a finaliser run by the collector inside another
+  callback's R code, or an `ffi_free()` there, cannot hold its jump in
+  the outer call's frame, whose target would be gone by the time that
+  call returns. A callback there that finds no continuation token still
+  makes the outer call raise its `callback` error.*
 - **Threads.** The main thread is recorded in `R_init_zuffi()`. A
   callback on another thread writes `default` and stores a report with
   an atomic compare-and-swap; only the first report is kept until it is

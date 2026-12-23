@@ -1329,7 +1329,8 @@ SEXP zuffi_free_fn_tag(SEXP d) {
 }
 
 /* Call a free function on `addr`, from a finaliser or ffi_free(): no R
-   allocation and no error. ffi_own() checked the declaration. */
+   allocation and no error. ffi_own() checked the declaration. A callback
+   it reaches runs outside any call, whatever frame is current (#71). */
 void zuffi_call_free(SEXP d, void *addr) {
 #if ZUFFI_HAVE_LIBFFI
   decl *p = decl_raw(d);
@@ -1338,7 +1339,10 @@ void zuffi_call_free(SEXP d, void *addr) {
   zvalue rv;
   void *a = addr;
   void *av[1] = {&a};
+  zuffi_outside o;
+  zuffi_outside_enter(&o);
   ffi_call(&p->cif, p->fn, &rv, av);
+  zuffi_outside_leave(&o);
 #else
   (void)d;
   (void)addr;
@@ -1358,11 +1362,15 @@ int zuffi_decl_ok(SEXP d) {
 }
 
 /* The call itself, with argument pointers of the declared types. The caller
-   checked zuffi_decl_ok() and the signature. No allocation and no error. */
+   checked zuffi_decl_ok() and the signature. No allocation and no error.
+   It is not a frame: a callback it reaches runs outside any call (#71). */
 void zuffi_decl_invoke(SEXP d, void *rvalue, void **avalues) {
 #if ZUFFI_HAVE_LIBFFI
   decl *p = decl_raw(d);
+  zuffi_outside o;
+  zuffi_outside_enter(&o);
   ffi_call(&p->cif, p->fn, rvalue, avalues);
+  zuffi_outside_leave(&o);
 #else
   (void)d;
   (void)rvalue;

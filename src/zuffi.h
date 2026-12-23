@@ -157,6 +157,15 @@ void zuffi_frame_continue(zuffi_frame *f)
     __attribute__((noreturn))
 #endif
     ;
+/* Around a foreign call that is not a frame (a free function, UniFFI's
+   calls and helpers): a callback it reaches runs outside any call, never
+   in the frame of a call further down the stack (#71). No allocation and
+   no error. */
+typedef struct {
+  zuffi_frame *current, *reports;
+} zuffi_outside;
+void zuffi_outside_enter(zuffi_outside *o);
+void zuffi_outside_leave(const zuffi_outside *o);
 void zuffi_thread_check(void); /* raises a callback's report from another thread */
 void zuffi_callback_init(void);
 int zuffi_is_callback(SEXP x);

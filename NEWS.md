@@ -171,5 +171,11 @@
   a bare `packageNotFoundError`, and an out buffer did so after the
   foreign call had run. Such an out buffer is now refused before the
   call (#74).
+* A callback reached from a free function (`ffi_free()`, or a finaliser
+  the collector runs) or from a UniFFI call or helper runs outside any
+  call even inside another callback's R code: its error is a
+  `zuffi_callback_warning`. Before, it was held in the outer call,
+  which then raised it in place of its own result, or failed with "bad
+  target context" (#71).
 
 * Initial CRAN submission.

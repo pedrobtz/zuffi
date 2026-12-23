@@ -214,6 +214,85 @@ test_that("a callback failing outside any call warns and returns default", {
   lib$fx_cb_store(NULL)
 })
 
+test_that("a free function's failing callback, run inside another callback, warns and leaves the call alone (#71)", {
+  # A free function called while a foreign call's frame is current (by
+  # ffi_free() or a finaliser in a callback's R code) has no frame of its
+  # own: the callback it reaches runs outside any call. Oracles: the
+  # fixture's frame counters and its log of what each call of the outer
+  # callback returned, the value fx_free_calling() received, its block
+  # counter, and the classes of the conditions.
+  lib <- callback_lib()
+  ffi_cdef(lib, "void fx_free_calling(void *p);")
+  withr::defer(lib$fx_cb_store(NULL))
+  bad <- ffi_callback(function(x) stop("from a free function"), "int (*)(int)", lib = lib, default = -5L)
+  lib$fx_cb_store(bad)
+  live <- lib$fx_live()
+  ps <- lapply(1:3, function(i) ffi_own(lib$fx_alloc(8), lib$fx_free_calling))
+  warned <- character()
+  outer <- ffi_callback(function(i) {
+    withCallingHandlers(ffi_free(ps[[i]]), zuffi_callback_warning = function(w) {
+      warned <<- c(warned, class(w)[[1]])
+      invokeRestart("muffleWarning")
+    })
+    i * 10L
+  }, "int (*)(int)")
+  before <- cb_frames(lib)
+  expect_identical(lib$fx_cb_run(outer, 3L), 60L)
+  expect_identical(cb_frames(lib) - before, c(entered = 1L, returned = 1L))
+  expect_identical(cb_log(lib), c(10L, 20L, 30L))
+  expect_identical(warned, rep("zuffi_callback_warning", 3))
+  expect_identical(lib$fx_cb_last_value(), -5L)
+  expect_identical(lib$fx_live(), live)
+  # the outer callback's own error is the one the call raises
+  p <- ffi_own(lib$fx_alloc(8), lib$fx_free_calling)
+  failing <- ffi_callback(function(i) {
+    suppressWarnings(ffi_free(p))
+    stop(structure(class = c("zuffi_test_outer", "error", "condition"), list(message = "outer", call = NULL)))
+  }, "int (*)(int)", default = -1L)
+  expect_error(lib$fx_cb_run(failing, 2L), class = "zuffi_test_outer")
+  expect_identical(cb_log(lib), c(-1L, -1L))
+  # from a finaliser the collector runs inside the outer callback
+  lib$fx_cb_store(ffi_callback(function(x) x * 5L, "int (*)(int)", lib = lib))
+  local(ffi_own(lib$fx_alloc(8), lib$fx_free_calling))
+  collecting <- ffi_callback(function(i) {
+    gc()
+    i
+  }, "int (*)(int)")
+  expect_identical(lib$fx_cb_run(collecting, 2L), 3L)
+  expect_identical(lib$fx_cb_last_value(), 35L)
+  expect_identical(lib$fx_live(), live)
+})
+
+test_that("a UniFFI helper's failing callback, run inside another callback, warns and leaves the call alone (#71)", {
+  # rustbuffer_free() of the mock calls its hook (zmock_set_free_hook()):
+  # the callback runs outside any call. Oracles: the fixture's frame
+  # counters and log, the value the mock's hook received, and the mock's
+  # buffer counter.
+  lib <- mock_lib()
+  crate <- mock_crate(lib)
+  ffi_cdef(lib, "void zmock_set_free_hook(int (*f)(int)); int32_t zmock_free_hook_last(void);
+                 int fx_cb_run(int (*f)(int), int n); int fx_cb_frames(int which); int fx_cb_logged(int i);")
+  withr::defer(lib$zmock_set_free_hook(NULL))
+  hook <- ffi_callback(function(x) stop("from rustbuffer_free"), "int (*)(int)", lib = lib, default = -7L)
+  lib$zmock_set_free_hook(hook)
+  live <- lib$zmock_live_buffers()
+  warned <- 0L
+  outer <- ffi_callback(function(i) {
+    v <- withCallingHandlers(lifted(crate, "string", h("6869")), zuffi_callback_warning = function(w) {
+      warned <<- warned + 1L
+      invokeRestart("muffleWarning")
+    })
+    i + nchar(v)
+  }, "int (*)(int)")
+  before <- cb_frames(lib)
+  expect_identical(lib$fx_cb_run(outer, 2L), 7L)
+  expect_identical(cb_frames(lib) - before, c(entered = 1L, returned = 1L))
+  expect_identical(cb_log(lib), c(3L, 4L))
+  expect_identical(warned, 2L)
+  expect_identical(lib$zmock_free_hook_last(), -7L)
+  expect_identical(lib$zmock_live_buffers(), live)
+})
+
 test_that("a callback with nowhere to hold a jump returns default, and the call raises after it returns", {
   # #41. A callback holds a continuation token for its depth, reserved by
   # the foreign call around it; callbacks nested through free functions

@@ -4,7 +4,7 @@ zuffi
 The package's own code: Copyright (c) 2026 Pedro Baltazar, MIT licence
 (see LICENSE).
 
-libffi 3.8.2 (src/vendor/libffi)
+libffi 3.8.3 (src/vendor/libffi)
 ================================
 
 Upstream: https://github.com/libffi/libffi. Licence: MIT, the text in

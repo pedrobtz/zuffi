@@ -40,7 +40,7 @@
   it crosses as. A UniFFI function or method that returns
   `()` returns `NULL` invisibly. `?uniffi_load` says that a `HashMap`
   arrives in Rust's iteration order, not sorted (#51).
-* Calls to scalar C functions through a vendored libffi 3.8.2: every
+* Calls to scalar C functions through a vendored libffi 3.8.3: every
   integer type, `float`, `double`, `bool` and `const char *`, converted
   exactly or with a classed `zuffi_error`. 64-bit and 128-bit integers can
   arrive as zuint values (`ffi_dlopen(int64 = "zuint")`).
@@ -181,5 +181,8 @@
   (or a free function or UniFFI call of it) has not returned, raises a
   `zuffi_busy_error`; with `unload = TRUE` it unloaded the code the call
   returned into, and R crashed (#72).
+* The vendored libffi is 3.8.3, for its advisories on x86-64 and aarch64:
+  the closure allocators, struct layout checks, stale stack in struct
+  results and x86-64 `__int128` closure arguments (#85, #47).
 
 * Initial CRAN submission.

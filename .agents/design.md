@@ -989,7 +989,11 @@ was reloaded, is recorded as zuffi finds it.
 - **Version.** 3.8.2 or later. Releases 3.8.1 and 3.8.2, both from
   November 2026, fixed by-value aggregate passing on x86-64 and aarch64
   under more than a dozen security advisories, so nothing older is
-  acceptable, including whatever Rtools carries.
+  acceptable, including whatever Rtools carries. *Pinned 2026-12-23 at
+  3.8.3 (#85): its advisories on the vendored targets (closure
+  allocators, struct layout checks, stale stack in struct results,
+  x86-64 __int128 closure arguments) are ones a first release should
+  not ship.*
 - **What is vendored.** `src/` for x86-64 and aarch64 only, the common
   files, and the generated headers. Not the test suite, the
   documentation or the other ports.

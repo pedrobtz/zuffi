@@ -9,7 +9,7 @@ test_that("the libffi target is the one this machine should have", {
   info <- zuffi_info()
   expect_identical(info$target, expected_target())
   expect_identical(is.na(info$libffi), is.na(expected_target()))
-  if (!is.na(info$libffi)) expect_identical(info$libffi, "3.8.2")
+  if (!is.na(info$libffi)) expect_identical(info$libffi, "3.8.3")
 })
 
 test_that("without a target, declarations work and calls are refused", {

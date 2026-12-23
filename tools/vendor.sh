@@ -28,8 +28,8 @@
 #   Linux aarch64 and Windows x86-64 mingw (Debian trixie gcc and cross
 #   compilers), and maps abort() to zuffi_libffi_abort().
 set -euo pipefail
-VERSION=3.8.2
-SHA256=a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92
+VERSION=3.8.3
+SHA256=ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2
 URL="https://github.com/libffi/libffi/releases/download/v$VERSION/libffi-$VERSION.tar.gz"
 
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -197,6 +197,8 @@ cat > "$cfg/fficonfig.h" <<EOF
 # define HAVE_AS_CFI_PSEUDO_OP 1
 # define HAVE_DLFCN_H 1
 # define HAVE_HIDDEN_VISIBILITY_ATTRIBUTE 1
+  /* configure's check new in 3.8.3: glibc, musl and macOS have it */
+# define HAVE_MKOSTEMP 1
 # if defined(__APPLE__)
 #  define SYMBOL_UNDERSCORE 1
 #  if defined(__x86_64__)

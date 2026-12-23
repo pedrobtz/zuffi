@@ -1,10 +1,12 @@
 Vendored dependency: libffi, a portable foreign function interface library
 
   Upstream:      https://github.com/libffi/libffi
-  Version:       3.8.2 (released 2026-11-25)
-  Archive:       https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz
-  SHA-256:       a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92
-  Imported:      2026-12-02
+  Version:       3.8.3 (released 2026-12-04)
+  Tag:           v3.8.3, commit 0051b11c99779f8aa9ea912919c8421dea3e7a24
+  Archive:       https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz
+  SHA-256:       ec4eced49619165c5a18a66b00a0a501250e74eb1b0e7b6547c8beabf95a98e2
+                 (the digest GitHub records for the release asset)
+  Imported:      2026-12-23 (3.8.2 from 2026-12-02)
   License:       MIT (src/vendor/libffi/LICENSE), Copyright (c) 1996-2026
                  Anthony Green, Red Hat, Inc and others; dlmalloc.c is
                  Doug Lea's, released to the public domain. Every holder is
@@ -33,7 +35,17 @@ The patches, each with its reason in its header:
   0001  dlmalloc.c's TOP_FOOT_SIZE without arithmetic on a null pointer
         (clang -pedantic, -Wgnu-null-pointer-arithmetic, 12 sites).
   0002  tramp.c: a char * cast instead of arithmetic on void *
-        (gcc and clang -pedantic, -Wpointer-arith).
+        (gcc and clang -pedantic, -Wpointer-arith). Rebased onto 3.8.3,
+        where the line moved.
+
+3.8.3 adds one configure check, mkostemp(); tools/vendor.sh defines
+HAVE_MKOSTEMP on Linux and macOS, as configure finds it there, and not on
+Windows. The advisories 3.8.3 fixes that reach the vendored targets
+(x86-64 and aarch64), as its README lists them: the static trampoline and
+dual-mapped closure allocators (fork, exec, descriptor reuse; no fallback
+to writable and executable memory), struct layout checks in ffi_prep_cif
+and the raw API, stale stack bytes in struct results, and __int128
+closure arguments on x86-64.
 
 Besides the patches, the build maps abort() to zuffi_libffi_abort(), which
 raises an R error, in C and in assembly (fficonfig.h), and compiles every

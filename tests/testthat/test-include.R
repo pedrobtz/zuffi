@@ -390,3 +390,39 @@ test_that("a header that is not UTF-8 is an encoding error in every locale (#75)
     expect_false("f" %in% ffi_functions(lib)$name)
   }
 })
+
+test_that("the cache sees a header that newly shadows one, and CPATH (#77)", {
+  skip_if_no_cc()
+  include_cache$clear()
+  withr::local_envvar(CPATH = NA, C_INCLUDE_PATH = NA)
+  d1 <- withr::local_tempdir()
+  d2 <- withr::local_tempdir()
+  writeLines("#define WHO 2", file.path(d2, "who.h"))
+  a <- include_lib()
+  ffi_include("who.h", a, include = c(d1, d2))
+  expect_identical(a$WHO, 2L)
+  # a header earlier on `include` now shadows it
+  writeLines("#define WHO 1", file.path(d1, "who.h"))
+  Sys.setFileTime(d1, Sys.time() + 5)
+  b <- include_lib()
+  ffi_include("who.h", b, include = c(d1, d2))
+  expect_identical(b$WHO, 1L)
+
+  # the compiler's search path from the environment
+  d3 <- withr::local_tempdir()
+  d4 <- withr::local_tempdir()
+  writeLines("#define WHERE 3", file.path(d3, "where.h"))
+  writeLines("#define WHERE 4", file.path(d4, "where.h"))
+  for (var in c("CPATH", "C_INCLUDE_PATH")) {
+    include_cache$clear()
+    withr::local_envvar(setNames(d3, var))
+    c3 <- include_lib()
+    ffi_include("where.h", c3)
+    expect_identical(c3$WHERE, 3L)
+    withr::local_envvar(setNames(d4, var))
+    c4 <- include_lib()
+    ffi_include("where.h", c4)
+    expect_identical(c4$WHERE, 4L)
+    withr::local_envvar(setNames(NA, var))
+  }
+})

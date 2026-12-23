@@ -622,6 +622,13 @@ not cached: a type table belongs to one handle, and the C parser reads
 binding its 1,400 functions in R takes most of the 2 seconds a second
 `ffi_include()` of it costs (Stage 9's benchmarks measure it).*
 
+*Decided 2026-12-23 (#77): the key also holds `CPATH`,
+`C_INCLUDE_PATH` and `SDKROOT`, and the stamps cover every directory
+searched (`include`, those variables' directories) or read from, so a
+header created earlier on the search path, which shadows the one read
+before, is seen. Stamping directories, not skipping the cache, keeps a
+second `ffi_include()` of an unchanged header cheap.*
+
 *Decided 2026-12-04 (Stage 8, C), what real headers asked of the
 parser (§4.2): an Apple block pointer (`int (^cb)(int)`, in macOS's
 `<dirent.h>`, which `uv.h` reaches) is read as a pointer that makes

@@ -36,8 +36,10 @@
 #' [ffi_constants()] lists them with the reason.
 #'
 #' The preprocessor's output is cached for the session, by header, include
-#' directories, `defines` and preprocessor, and used again while no file
-#' it read has changed.
+#' directories, `defines`, preprocessor and the environment variables that
+#' add to its search path (`CPATH`, `C_INCLUDE_PATH`, `SDKROOT`), and used
+#' again while no file it read, and no directory it searched or read from,
+#' has changed.
 #'
 #' What a header cannot say, `annotate` adds: which pointer arguments are
 #' buffers and of what length, and which results the caller owns (see
@@ -226,9 +228,14 @@ preprocess <- function(header, include, defines, preprocessor) {
   cc <- find_preprocessor(preprocessor)
   path <- if (file.exists(header) && !dir.exists(header)) normalize(header) else NA_character_
   include <- normalize(include)
-  key <- paste(c(cc, header, path, include, "\001", names(defines), "\001", defines), collapse = "\002")
+  # the compiler's own search path from the environment is part of the key
+  # (#77)
+  env <- Sys.getenv(cc_env_vars)
+  key <- paste(c(cc, header, path, include, "\001", names(defines), "\001", defines, "\001", env),
+    collapse = "\002"
+  )
   hit <- include_cache$get(key)
-  if (!is.null(hit) && identical(file_stamps(hit$files), hit$stamps)) {
+  if (!is.null(hit) && identical(file_stamps(hit$watched), hit$stamps)) {
     return(hit)
   }
   unit <- c(
@@ -249,7 +256,13 @@ preprocess <- function(header, include, defines, preprocessor) {
     refused = probed$refused,
     files = scan$files
   )
-  out$stamps <- file_stamps(out$files)
+  # every file read, and every directory searched or read from: a header
+  # created in one changes its time, and may shadow one read before (#77)
+  paths <- env[nzchar(env) & names(env) != "SDKROOT"]
+  env_dirs <- as.character(unlist(strsplit(paths, .Platform$path.sep, fixed = TRUE)))
+  dirs <- unique(c(include, normalize(env_dirs[nzchar(env_dirs)]), dirname(out$files)))
+  out$watched <- c(out$files, dirs)
+  out$stamps <- file_stamps(out$watched)
   include_cache$set(key, out)
   out
 }
@@ -321,6 +334,10 @@ include_cache <- local({
     clear = function() rm(list = ls(env, all.names = TRUE), envir = env)
   )
 })
+
+# The environment variables that change where the compiler looks for
+# headers (gcc and clang alike; SDKROOT for Apple's clang).
+cc_env_vars <- c("CPATH", "C_INCLUDE_PATH", "SDKROOT")
 
 file_stamps <- function(files) {
   info <- file.info(files, extra_cols = FALSE)

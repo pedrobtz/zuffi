@@ -162,4 +162,8 @@
   `ffi_owned()` free function is not declared (or cannot free), or any
   function of a closed handle (#76).
 
+* `ffi_include()`'s cache no longer gives an old result after a header
+  is created earlier on `include`, shadowing the one read before, or
+  after `CPATH`, `C_INCLUDE_PATH` or `SDKROOT` change (#77).
+
 * Initial CRAN submission.

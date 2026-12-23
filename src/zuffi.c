@@ -65,6 +65,7 @@ SEXP zuffi_test_addr(SEXP);
 SEXP zuffi_test_fill(SEXP, SEXP);
 SEXP zuffi_test_structs(SEXP, SEXP);
 SEXP zuffi_test_abi(SEXP);
+SEXP zuffi_test_abi_255(void);
 SEXP zuffi_test_abi_ret(SEXP, SEXP, SEXP);
 SEXP zuffi_test_closure_fail(SEXP);
 SEXP zuffi_test_mapped(SEXP);
@@ -130,6 +131,7 @@ static const R_CallMethodDef calls[] = {
     CALL(zuffi_test_fill, 2),
     CALL(zuffi_test_structs, 2),
     CALL(zuffi_test_abi, 1),
+    CALL(zuffi_test_abi_255, 0),
     CALL(zuffi_test_abi_ret, 3),
     CALL(zuffi_test_closure_fail, 1),
     CALL(zuffi_test_mapped, 1),

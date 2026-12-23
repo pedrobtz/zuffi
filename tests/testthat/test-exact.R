@@ -356,3 +356,32 @@ test_that("a call takes at most 255 arguments, fixed and variadic together", {
   expect_identical(do.call(lib$fx_format, c(list("%d"), ints(254))), "1")
   expect_refused(lib, do.call(lib$fx_format, c(list("%d"), ints(255))), "variadic")
 })
+
+test_that("a 255-argument call reaches C whole, and 256 is refused (#82)", {
+  skip_if_no_target()
+  lib <- fixture_lib()
+  # the oracle: the same function called directly, with 1 to 255
+  fx_declare(lib, "fx_abi_255", "uint32_t", rep("int32_t", 255))
+  expect_identical(do.call(lib$fx_abi_255, as.list(1:255)), .Call(zuffi_test_abi_255))
+  callable <- function(name) ffi_functions(lib)$callable[ffi_functions(lib)$name == name]
+  # the limit straddled: declarations of 254, 255 and 256 fixed arguments
+  for (n in c(254, 255, 256)) {
+    ffi_cdef(lib, sprintf("uint32_t fx_abi_255(%s);", paste(rep("int32_t", n), collapse = ", ")))
+    expect_identical(callable("fx_abi_255"), n <= 255, info = n)
+  }
+  # fixed and variadic together: 254 + 1 is a call, 255 + 1 is refused.
+  # The format has no conversion, so fx_format reads only `fmt`, the same
+  # register on every ABI whether the rest are fixed or variadic.
+  for (n in c(254, 255)) {
+    ffi_cdef(lib, sprintf(
+      "const char *fx_format(const char *fmt, %s, ...);",
+      paste(rep("int", n - 1), collapse = ", ")
+    ))
+    args <- c(list("plain"), as.list(seq_len(n - 1)), list(ffi_arg(1L, "int")))
+    if (n == 254) {
+      expect_identical(do.call(lib$fx_format, args), "plain")
+    } else {
+      expect_refused(lib, do.call(lib$fx_format, args), "variadic")
+    }
+  }
+})

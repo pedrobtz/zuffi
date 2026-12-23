@@ -15,6 +15,10 @@
 # register count of each target (x86-64 SysV: 6 integer, 8 vector; Win64:
 # 4; AArch64: 8 and 8).
 #
+# fx_abi_255 takes 255 `int32_t`, the most a call may have (design §4.2),
+# and folds them in order, so that a call at the limit is compared with the
+# direct call on 1 to 255 (#82).
+#
 # The values are seeded, so the files change only when this script does.
 # tests/testthat/test-abi.R checks that they are what this script writes.
 
@@ -214,6 +218,11 @@ generate_abi <- function(root = ".") {
     sprintf("FX_API uint32_t fx_abi_%d(%s)", k, paste(args, collapse = ", "))
   }
   for (k in seq_len(nsig)) h <- c(h, paste0(proto(k), ";"))
+  proto255 <- sprintf(
+    "FX_API uint32_t fx_abi_255(%s)",
+    paste(sprintf("int32_t a%d", 1:255), collapse = ", ")
+  )
+  h <- c(h, paste0(proto255, ";"))
   for (cls in classes) {
     h <- c(h, sprintf("FX_API %s fx_abi_ret_%s(int32_t seed);", ctype(cls), cls))
     h <- c(h, sprintf("FX_API %s fx_abi_echo_%s(%s x, int32_t k);", ctype(cls), cls, ctype(cls)))
@@ -267,6 +276,10 @@ generate_abi <- function(root = ".") {
     }
     cc <- c(cc, "  return h;", "}", "")
   }
+  cc <- c(cc, paste0(proto255, " {"), "  uint32_t h = 2166136261u;", "  fx_calls++;",
+    vapply(1:255, function(i) fold_line(sprintf("a%d", i), "int32_t"), ""),
+    "  return h;", "}", ""
+  )
   # Results by value: member j of the flat list from the seed, in range for
   # its type; echo adds k to every member.
   member_from_seed <- function(type, j) {
@@ -314,6 +327,10 @@ generate_abi <- function(root = ".") {
   }
   o <- c(o, "  default: Rf_error(\"no ABI signature %d\", k);", "  }",
     "  return Rf_ScalarReal((double)h);", "}", "")
+  o <- c(o, "SEXP zuffi_test_abi_255(void) {",
+    sprintf("  return Rf_ScalarReal((double)fx_abi_255(%s));", paste(1:255, collapse = ", ")),
+    "}", ""
+  )
   # results as the flat member values, doubles (every value is exact)
   o <- c(o, "static SEXP fx_abi_members(int n, const double *v) {",
     "  SEXP out = PROTECT(Rf_allocVector(REALSXP, n));",

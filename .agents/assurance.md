@@ -139,4 +139,41 @@ One row per limit the package enforces. "Straddled by" is the test of
 | Integer constants bound as doubles | exact or refused: 2^53, 2^53 + 1, 2^53 + 2, -2^63, 2^63, 2^64 - 2, 2^62 + 1, as `#define`s and enumerators | `test-cdef.R` |
 | Type texts R keeps read (`parse_type()`, per session) | texts, 4096: dropped all at once at the 4097th, each read again the same | `test-types.R` |
 | Reads through a pointer of known size | bytes, for elements, members, `ffi_string()`'s `n` and its NUL scan | `test-ownership.R`, `test-strings.R` |
+| `ffi_new()` alignment | bytes, 4096, a power of two: types aligned to 2048 and 4096 allocated at addresses divisible by it every time, 8192 refused as `range` (#84) | `test-pointers.R` |
 | UniFFI lengths (`RustBuffer`, `ForeignBytes`, wire counts) | bytes or elements, 2^31 - 1: owned and borrowed bytes at 2^31 - 2, 2^31 - 1 and 2^31 on Linux legs; claimed lengths at 2^31 - 1 against the bytes that remain | `test-uniffi-wire.R` |
+
+## Error branches no test reaches
+
+The native coverage job (`coverage.yaml`) lists the C error branches no
+test takes. Each is reached by a test or has its reason here (#84,
+2026-12-23):
+
+- `src/zuffi_call.c`, `zarg_of()` and `zuffi_declare()`'s "malformed
+  declaration": `ffi_declare()`, unexported, is their only caller, and
+  builds every spec and name vector itself (`spec_of()`), so the shapes
+  they check cannot differ.
+- `src/zuffi_call.c`, `zuffi_declare()`'s "at most 255 arguments": the
+  parser gives such a function its reason first (`zuffi_cdef.c`), and
+  `ffi_cdef()` binds it as not callable without declaring it;
+  `test-incomplete.R` and `test-exact.R` reach that reason.
+- `src/zuffi_call.c`, `do_call()`'s "must be a raw vector, a zuffi_ptr
+  or NULL": the check before `same_layout()` refuses every vector given
+  for a pointee with no R vector form but a raw one for a one-byte
+  pointee, which `same_layout()` takes, so this is a backstop. The check
+  before it is reached (`test-buffers.R`, #84), and removing both turns
+  that test red; removing the first alone does not, as this one then
+  raises the same class.
+- `src/zuffi_callback.c`, `zuffi_callback_tie()`'s "not a callback of
+  this session": its callers are `ffi_callback()`, on the callback it
+  has just made, and `ffi_close()`, on the callbacks the open handle
+  holds, which were made in this session.
+- `src/zuffi_uniffi.c`, `lower()`'s "is only an argument": borrowed
+  bytes are the one kind `lower()` does not take, and they reach it only
+  inside another type, which `type_node()` refuses when the type is
+  described (`test-uniffi-wire.R`); as an argument they are passed by
+  `zuffi_uniffi_call()` itself.
+
+`src/zuffi_ptr.c`'s alignment limit in `zuffi_ptr_new()` and
+`src/zuffi_lib.c`'s "not a zuffi library handle" are reached
+(`test-pointers.R`, `test-dlopen.R`, #84), each seen red by a hand
+mutant (the limit at 8192, the class changed).

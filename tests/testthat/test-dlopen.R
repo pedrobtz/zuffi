@@ -267,6 +267,16 @@ test_that("ffi_close() is refused while a call into the library is on the stack 
   expect_false(lib_mapped(path))
 })
 
+test_that("a handle whose native handle is gone is refused by type (#84)", {
+  # an environment of class zuffi_lib without (or with a wrong) native
+  # handle, as from a handle whose attributes were replaced
+  fake <- structure(new.env(), class = "zuffi_lib")
+  expect_error(ffi_close(fake), class = "zuffi_type_error")
+  expect_error(ffi_dlsym(fake, "fx_sum3"), class = "zuffi_type_error")
+  attr(fake, "handle") <- new.env()
+  expect_error(ffi_close(fake), class = "zuffi_type_error")
+})
+
 test_that("a library whose thread runs on survives ffi_close() (#54)", {
   skip_if_no_target()
   # The fixture's fx_spin_start() starts a thread that runs on in the

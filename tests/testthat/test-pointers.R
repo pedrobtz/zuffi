@@ -233,3 +233,23 @@ test_that("a 128-bit element or member read without zuint is a classed error (#7
   u <- ffi_new(lib, "unsigned __int128")
   expect_error(u[1], class = "zuffi_unsupported_error")
 })
+
+test_that("ffi_new() aligns memory up to 4096 bytes and refuses more (#84)", {
+  # Oracle: the address, divisible by the type's alignment every time, and
+  # the condition's class past the limit.
+  lib <- fixture_lib()
+  ffi_cdef(lib, c(
+    "struct __attribute__((aligned(2048))) fx_al2048 { char c; };",
+    "struct __attribute__((aligned(4096))) fx_al4096 { char c; };",
+    "struct __attribute__((aligned(8192))) fx_al8192 { char c; };"
+  ))
+  for (a in c(2048, 4096)) {
+    type <- sprintf("struct fx_al%d", a)
+    expect_identical(ffi_sizeof(lib, type), a)
+    addrs <- vapply(1:16, function(k) .Call(zuffi_ptr_addr_num, ffi_new(lib, type)), 0)
+    expect_identical(addrs %% a, rep(0, 16), info = type)
+  }
+  expect_error(ffi_new(lib, "struct fx_al8192"), class = "zuffi_range_error")
+  # a pointer to one is still declared and passed
+  expect_identical(ffi_sizeof(lib, "struct fx_al8192 *"), ffi_sizeof(lib, "void *"))
+})

@@ -347,6 +347,19 @@ test_that("an out or inout argument named `value` is refused, as the result's na
   expect_identical(as.double(p[]), .Call(zuffi_test_fill, "int", 3L))
 })
 
+test_that("a vector given for a pointer to a type with no R vector form is refused (#84)", {
+  # Oracle: the fixture's call counter (expect_refused()) and the class.
+  lib <- declare_fixture_types(fixture_lib())
+  fx_declare(lib, "fx_pt_sum_ptr", "int", c(p = "const fx_pt *"))
+  expect_refused(lib, lib$fx_pt_sum_ptr(1:2), "type")
+  expect_refused(lib, lib$fx_pt_sum_ptr(as.raw(1:8)), "type")
+  # a one-byte struct takes its bytes as a raw vector, and nothing else
+  ffi_cdef(lib, "struct fx_one { uint8_t b; };")
+  fx_declare(lib, "fx_sum_bytes", "size_t", c(x = "const struct fx_one *", n = "size_t"))
+  expect_refused(lib, lib$fx_sum_bytes(1:3, 3), "type")
+  expect_identical(lib$fx_sum_bytes(as.raw(c(1, 2, 3)), 3), (1 * 31 + 2) * 31 + 3)
+})
+
 test_that("ffi_in() on a non-const pointer passes a copy C may scribble on", {
   skip_if_no_target()
   lib <- fixture_lib()

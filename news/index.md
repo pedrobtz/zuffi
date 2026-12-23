@@ -235,4 +235,10 @@
   that name in another directory
   ([\#49](https://github.com/pedrobtz/zuffi/issues/49)).
 
+- Callbacks no longer crash R on x86-64 Linux when the package is built
+  with `-fcf-protection` in `CFLAGS` but not in the compiler’s defaults,
+  as CRAN’s fedora-gcc flavour builds it: libffi’s C and assembly
+  disagreed on the size of its trampolines
+  ([\#68](https://github.com/pedrobtz/zuffi/issues/68)).
+
 - Initial CRAN submission.

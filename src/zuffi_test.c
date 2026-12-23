@@ -148,6 +148,29 @@ SEXP zuffi_test_string(SEXP which) {
   return out;
 }
 
+/* The __CET__ libffi's C and its x86-64 assembly were built with: they
+   size the static trampolines from it on both sides, so they must agree
+   (#68). NULL where src/ffi/unix64.S records nothing (not x86-64 ELF). */
+#if ZUFFI_HAVE_LIBFFI && defined(__x86_64__) && defined(__ELF__)
+extern const int zuffi_asm_cet;
+#endif
+
+SEXP zuffi_test_cet(void) {
+#if ZUFFI_HAVE_LIBFFI && defined(__x86_64__) && defined(__ELF__)
+  SEXP out = PROTECT(Rf_allocVector(INTSXP, 2));
+#ifdef __CET__
+  INTEGER(out)[0] = __CET__;
+#else
+  INTEGER(out)[0] = 0;
+#endif
+  INTEGER(out)[1] = zuffi_asm_cet;
+  UNPROTECT(1);
+  return out;
+#else
+  return R_NilValue;
+#endif
+}
+
 /* The build-time layout table: name, size, alignment, signedness. */
 SEXP zuffi_test_layout(void) {
   const char *names[] = {"name", "size", "align", "signed", ""};

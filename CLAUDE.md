@@ -294,7 +294,8 @@ that fills them.
 Callers of `pedrobtz/r-actions` under `.github/workflows/`:
 
 - `R-CMD-check.yaml`: `r-cmd-check.yml`, `profile: auto`, with the
-  Windows R-devel row (full profile only).
+  Windows R-devel row and the `nosuggests` and `nold` jobs (full
+  profile only; Stage 11).
 - `native-checks.yaml`: `sanitizers` (ASan too), `valgrind`, `lto`,
   `rchk`, `analyzers` (skipping `src/vendor` and `src/ffi`),
   `cran-special`, `threadcheck` (the suite under an R that ends the

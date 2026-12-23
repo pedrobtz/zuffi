@@ -54,11 +54,14 @@ it was opened with \code{unload = TRUE}.
 }
 \details{
 A \code{name} with a path separator, or with a library extension (\code{.so},
-\code{.so.6}, \code{.dylib}, \code{.dll}), is opened as given. Anything else is a stem,
-and \code{ffi_dlopen("zstd")} looks for the platform's names:
+\code{.so.6}, \code{.dylib}, \code{.dll}, in any case on macOS and Windows), is opened
+as given. Anything else is a stem, and \code{ffi_dlopen("zstd")} looks for the
+platform's names one directory at a time, the directories of \code{path}
+first, so a library found there wins over any system one:
 \itemize{
-\item \strong{Linux:} \code{libzstd.so}, then the versioned \verb{libzstd.so.<n>} files,
-taking the highest version unless \code{version} pins one. The unversioned
+\item \strong{Linux:} in each directory, \code{libzstd.so}, then that directory's
+versioned \verb{libzstd.so.<n>} files, highest version first, unless
+\code{version} pins one. The unversioned
 name usually exists only where a \code{-dev} package is installed, and some
 (\code{libc.so}, often \code{libm.so}) are linker scripts the loader refuses, so
 the versioned name is the common case. The directories are those of
@@ -70,8 +73,8 @@ in the directories of \code{path}, then \code{DYLD_LIBRARY_PATH}, then
 System libraries live in the dyld shared cache and open by these paths
 though no file exists.
 \item \strong{Windows:} \code{zstd.dll}, then \code{libzstd.dll} (\verb{zstd-<version>.dll} and
-\verb{libzstd-<version>.dll} with \code{version}), in the directories of \code{path}
-and then the system directories.
+\verb{libzstd-<version>.dll} with \code{version}), in each directory of \code{path}
+and then in the system directories.
 }
 
 The working directory is never searched. The handle records the path of

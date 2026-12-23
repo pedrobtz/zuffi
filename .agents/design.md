@@ -974,6 +974,17 @@ because a leaf name lets dyld fall back to the working directory.
 R itself sets `DYLD_FALLBACK_LIBRARY_PATH`, so dyld's default
 directories are appended rather than left to its fallback.
 
+*Amended 2026-12-23 (#105): the lookup goes directory by directory on
+every platform, `path =` strictly first, then the system's directories.
+Within one directory Linux tries `lib<stem>.so` and then that
+directory's highest versioned soname; Windows tries `<stem>.dll` and then
+`lib<stem>.dll`. Versions are no longer ranked across directories, so a
+library given in `path =` is never passed over for a system file with a
+higher version. Soname versions compare as digit strings (leading zeros
+dropped, the longer component larger), with no integer range. An
+extension is recognised in any case on macOS and Windows, whose file
+systems ignore case, and an empty `path =` entry is a type error.*
+
 `ffi_close()` is explicit and refuses while an owned pointer of that
 library is alive; a callback made with `lib =` it neither counts nor
 releases while the library stays loaded (§4.5, D17). The collector

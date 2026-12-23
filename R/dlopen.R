@@ -7,11 +7,14 @@
 #' it was opened with `unload = TRUE`.
 #'
 #' A `name` with a path separator, or with a library extension (`.so`,
-#' `.so.6`, `.dylib`, `.dll`), is opened as given. Anything else is a stem,
-#' and `ffi_dlopen("zstd")` looks for the platform's names:
+#' `.so.6`, `.dylib`, `.dll`, in any case on macOS and Windows), is opened
+#' as given. Anything else is a stem, and `ffi_dlopen("zstd")` looks for the
+#' platform's names one directory at a time, the directories of `path`
+#' first, so a library found there wins over any system one:
 #'
-#' * **Linux:** `libzstd.so`, then the versioned `libzstd.so.<n>` files,
-#'   taking the highest version unless `version` pins one. The unversioned
+#' * **Linux:** in each directory, `libzstd.so`, then that directory's
+#'   versioned `libzstd.so.<n>` files, highest version first, unless
+#'   `version` pins one. The unversioned
 #'   name usually exists only where a `-dev` package is installed, and some
 #'   (`libc.so`, often `libm.so`) are linker scripts the loader refuses, so
 #'   the versioned name is the common case. The directories are those of
@@ -23,8 +26,8 @@
 #'   System libraries live in the dyld shared cache and open by these paths
 #'   though no file exists.
 #' * **Windows:** `zstd.dll`, then `libzstd.dll` (`zstd-<version>.dll` and
-#'   `libzstd-<version>.dll` with `version`), in the directories of `path`
-#'   and then the system directories.
+#'   `libzstd-<version>.dll` with `version`), in each directory of `path`
+#'   and then in the system directories.
 #'
 #' The working directory is never searched. The handle records the path of
 #' the file that was opened and prints it.
@@ -105,8 +108,8 @@ ffi_dlopen <- function(name, version = NULL, path = NULL,
         zuffi_abort("`version` must be a version such as \"6\" or \"1.2\".", "type")
       }
     }
-    if (!is.null(path) && (!is.character(path) || anyNA(path))) {
-      zuffi_abort("`path` must be a character vector of directories.", "type")
+    if (!is.null(path) && (!is.character(path) || anyNA(path) || !all(nzchar(path)))) {
+      zuffi_abort("`path` must be a character vector of directories, none empty.", "type")
     }
     if (identical(int64, c("double", "zuint"))) {
       int64 <- "double"
@@ -316,7 +319,8 @@ lookup_plan <- function(name, version, path, os,
     if (grepl("/", name, fixed = TRUE) || grepl("\\", name, fixed = TRUE)) {
       return(out(absolute_path(name, os), TRUE))
     }
-    has_ext <- grepl("[.](so([.][0-9]+)*|dylib|dll)$", name)
+    # Windows and macOS file systems ignore case by default (#105)
+    has_ext <- grepl("[.](so([.][0-9]+)*|dylib|dll)$", name, ignore.case = os != "linux")
     if (os == "windows") {
       names <- if (has_ext) {
         name
@@ -325,11 +329,10 @@ lookup_plan <- function(name, version, path, os,
       } else {
         paste0(c("", "lib"), name, "-", version, ".dll")
       }
-      rows <- lapply(names, function(n) {
-        files <- file.path(path, n)
-        rbind(out(files[exists(files)], TRUE), out(n, FALSE))
-      })
-      return(do.call(rbind, rows))
+      # each directory of `path` in turn, both spellings in each; the
+      # system's directories last (#105)
+      files <- unlist(lapply(path, function(d) file.path(d, names)))
+      return(rbind(out(files[exists(files)], TRUE), out(names, FALSE)))
     }
     search <- unique(c(path, dirs))
     if (os == "macos") {
@@ -351,23 +354,35 @@ lookup_plan <- function(name, version, path, os,
     } else {
       paste0("lib", name, ".so.", version)
     }
-    plan <- out(Filter(exists, file.path(search, file)), TRUE)
-    if (!has_ext && is.null(version)) {
-      pattern <- paste0("^lib", gsub("([][.+*?^$(){}|\\\\])", "\\\\\\1", name, perl = TRUE),
-        "[.]so[.]([0-9]+([.][0-9]+)*)$")
-      found <- unlist(lapply(search, function(d) {
-        f <- grep(pattern, list(d), value = TRUE)
-        if (length(f)) file.path(d, f)
-      }))
-      if (length(found)) {
-        v <- numeric_version(sub(pattern, "\\1", basename(found)))
-        # highest version first; between equal versions, the earlier directory
-        found <- found[order(-xtfrm(v), seq_along(found))]
-        plan <- rbind(plan, out(found, TRUE))
+    pattern <- paste0("^lib", gsub("([][.+*?^$(){}|\\\\])", "\\\\\\1", name, perl = TRUE),
+      "[.]so[.]([0-9]+([.][0-9]+)*)$")
+    # each directory in turn, `path` strictly first: the file, then (for a
+    # stem with no version) that directory's sonames, highest first (#105)
+    found <- unlist(lapply(search, function(d) {
+      f <- file.path(d, file)
+      f <- f[exists(f)]
+      if (!has_ext && is.null(version)) {
+        so <- grep(pattern, list(d), value = TRUE)
+        so <- so[order(version_key(sub(pattern, "\\1", so)), decreasing = TRUE, method = "radix")]
+        f <- c(f, if (length(so)) file.path(d, so))
       }
-    }
-    plan
+      f
+    }))
+    out(as.character(found), TRUE)
   })
+}
+
+# Sort keys that order version strings ("1.10.2") exactly, as digit strings
+# rather than numbers, so that no component is too large (#105): a
+# component's leading zeros go, a longer one is larger, and equal lengths
+# compare digit by digit. A version that is a prefix of another is lower.
+version_key <- function(v) {
+  parts <- lapply(strsplit(v, ".", fixed = TRUE), function(p) sub("^0+(?=.)", "", p, perl = TRUE))
+  width <- max(1L, nchar(unlist(parts)))
+  vapply(parts, function(p) {
+    # "1" marks a component that exists, so that "1.0" sorts above "1"
+    paste0("1", strrep("0", width - nchar(p)), p, collapse = "")
+  }, "")
 }
 
 # The directories the system loader searches, absolute ones only: the

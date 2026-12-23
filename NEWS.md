@@ -201,5 +201,12 @@
   `zuffi_uniffi_call`) no longer breaks the function: before, calling it
   raised an error with no zuffi class (#78).
 * zuffi needs R 4.5.0 or later, the oldest R it is tested on (#83).
+* `ffi_dlopen()` searches one directory at a time, the directories of
+  `path` first: a library found there is no longer passed over for a
+  system file with a higher soname version on Linux, or with the other
+  spelling on Windows. Soname versions too large for `numeric_version()`
+  are compared exactly, without a warning; `FOO.DLL` and `libfoo.DYLIB`
+  are file names, not stems; and an empty `path` is a `zuffi_type_error`
+  (#105).
 
 * Initial CRAN submission.

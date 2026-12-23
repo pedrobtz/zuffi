@@ -27,7 +27,7 @@ closing stages carry. The name was checked the same day: CRAN has no
 | 8 | [Headers with ffi_include()](#stage-8--headers-with-ffi_include) | quick | [#10](https://github.com/pedrobtz/zuffi/issues/10) | [#32](https://github.com/pedrobtz/zuffi/pull/32) | 2026-12-04 |
 | 9 | [Benchmarks, README and vignette](#stage-9--benchmarks-readme-and-vignette) | quick | [#11](https://github.com/pedrobtz/zuffi/issues/11) | [#40](https://github.com/pedrobtz/zuffi/pull/40) | 2026-12-04 |
 | 10 | [Assurance](#stage-10--assurance) | quick | [#12](https://github.com/pedrobtz/zuffi/issues/12) | [#43](https://github.com/pedrobtz/zuffi/pull/43) | 2026-12-04 |
-| 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | | |
+| 11 | [Full CI](#stage-11--full-ci) | full | [#13](https://github.com/pedrobtz/zuffi/issues/13) | [#67](https://github.com/pedrobtz/zuffi/pull/67) | 2026-12-23 |
 | 12 | [v0.1.0 readiness](#stage-12--v010-readiness) | full | [#14](https://github.com/pedrobtz/zuffi/issues/14) | | |
 | 13 | [Review](#stage-13--review) | full | [#15](https://github.com/pedrobtz/zuffi/issues/15) | | |
 
@@ -860,6 +860,16 @@ new features.
 - A full-profile run green on the pull request, a dispatched one green
   on the merge commit, and a dispatched step-100 gctorture run green on
   the pull request's last commit.
+
+**Done 2026-12-23.** The `nosuggests` and `nold` jobs were off in the
+caller (r-actions' default), so no full run had checked either; they run
+now in the full profile. The rest of the full set was green on `main`'s
+head (`c0734d1`) from the scheduled runs of 2026-12-13, and gctorture
+step 100 from 2026-12-07. `alloc-failure` handled all 3000 injected
+failures, 669 of them reaching the parser's "out of memory". `mutation`:
+860 of 1629 parser mutants survive `tools/ctest/cdef_test`, which is
+filed as [#66](https://github.com/pedrobtz/zuffi/issues/66). Mutation is
+reported and never gated, so #66 is not a gate for 0.1.0.
 
 **Design.** [§11](design.md#11-acceptance-criteria-for-v010).
 

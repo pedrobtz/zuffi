@@ -164,5 +164,12 @@
   refused with a `zuffi_declare_error` where it is used: both `None` and
   `Some(None)` lifted to `NULL`, and `Some(None)` could not be lowered
   (#73).
+* Reading a 128-bit integer through a pointer or a struct member, a
+  128-bit or zuint `ffi_out()` buffer, and a UniFFI value lifted as a
+  zuint type raise a `zuffi_unsupported_error` where zuint is not
+  installed, as results and callbacks already did; before, they raised
+  a bare `packageNotFoundError`, and an out buffer did so after the
+  foreign call had run. Such an out buffer is now refused before the
+  call (#74).
 
 * Initial CRAN submission.

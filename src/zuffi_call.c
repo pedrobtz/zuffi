@@ -502,11 +502,13 @@ static void to_c(SEXP x, const zuffi_type *t, zvalue *v, const zwhere *w) {
 }
 #endif
 
-/* zuint::zu_from_storage(payload, type), for a result. */
+/* zuint::zu_from_storage(payload, type), through zuint_from_storage() in
+   R/conditions.R, which raises a classed error where zuint is not
+   installed (#74). */
 static SEXP make_zuint(SEXP payload, const char *type) {
   PROTECT(payload);
-  SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("zuint")));
-  SEXP fun = PROTECT(Rf_findFun(Rf_install("zu_from_storage"), ns));
+  SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("zuffi")));
+  SEXP fun = PROTECT(Rf_findFun(Rf_install("zuint_from_storage"), ns));
   SEXP ty = PROTECT(Rf_mkString(type));
   SEXP call = PROTECT(Rf_lang3(fun, payload, ty));
   SEXP out = Rf_eval(call, R_GlobalEnv);

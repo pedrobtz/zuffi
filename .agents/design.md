@@ -1166,6 +1166,12 @@ Notes on the table:
   The underlying type follows the host compiler's rule.
 - **`char`** is signed or unsigned as the host ABI says: unsigned on
   Linux aarch64, signed on the other tested targets.
+- **zuint values without zuint** are an `unsupported` error wherever
+  one would be made: a declaration whose result or out or inout buffer
+  would be one is refused when called, before C runs, and a pointer
+  read, a member or a UniFFI lift raises it as it reads. *Decided
+  2026-12-23 (#74), since only results and callbacks were checked and
+  the other sites raised a bare `packageNotFoundError`.*
 - **Classes.** A character vector crosses as its strings whatever its
   class or attributes (`htmltools::HTML()`, `glue::glue()`), for
   `const char *` and for UniFFI's `string`, and an enum takes a name

@@ -72,12 +72,8 @@ ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
       zuffi_declare, handle, symbol, specs, typenames, argnames, variadic, errno,
       zuint64, lib, owner, target
     )
-    if (is.null(decl[[4]]) && infos[[n + 1L]]$kind == "scalar") {
-      kind <- c_types()$kind[[infos[[n + 1L]]$code + 1L]]
-      if ((kind == "int128" || (zuint64 && kind == "wide")) &&
-        !requireNamespace("zuint", quietly = TRUE)) {
-        decl[[4]] <- sprintf("its result, C `%s`, arrives as a zuint type, and the zuint package is not installed", ret)
-      }
+    if (is.null(decl[[4]])) {
+      decl[4] <- list(zuint_reason(lib, infos, specs, argnames, ret, zuint64))
     }
 
     plan <- call_plan(lib, argnames, infos[seq_len(n)], annotate)
@@ -118,6 +114,33 @@ ffi_declare <- function(lib, name, ret, args = character(), variadic = FALSE,
     if (!is.null(enum)) env$.zuffi_enum <- enum
     as.function(c(formals, body), envir = env)
   })
+}
+
+# Why a declaration cannot be called here because a value it returns
+# would be a zuint one and zuint is not installed, or NULL: the result, and
+# out and inout buffers, which C has written by the time they convert
+# (#74). Pointer reads and members raise it as they read
+# (zuint_from_storage()).
+zuint_reason <- function(lib, infos, specs, argnames, ret, zuint64) {
+  needs <- function(code) {
+    kind <- c_types()$kind[[code + 1L]]
+    kind == "int128" || (zuint64 && kind == "wide")
+  }
+  n <- length(argnames)
+  what <- NULL
+  if (infos[[n + 1L]]$kind == "scalar" && needs(infos[[n + 1L]]$code)) {
+    what <- sprintf("its result, C `%s`,", ret)
+  }
+  for (i in seq_len(n)) {
+    sp <- specs[[i]]
+    if (is.null(what) && sp[[1]] == 2L && sp[[4]] %in% 3:4 && sp[[2]] >= 0L && needs(sp[[2]])) {
+      what <- sprintf("its buffer `%s`, of C `%s`,", argnames[[i]], sp[[3]])
+    }
+  }
+  if (is.null(what) || zuint_available()) {
+    return(NULL)
+  }
+  sprintf("%s arrives as a zuint type, and the zuint package is not installed", what)
 }
 
 # A result with out-buffers is list(value, ...): the enum is its value.

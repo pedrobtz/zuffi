@@ -64,3 +64,20 @@ regex_oom_guard <- function(expr) {
     }
   })
 }
+
+# Whether zuint can be used: loaded already, or loadable. requireNamespace()
+# reads version numbers with regular expressions (#49), hence the guard.
+zuint_available <- function() {
+  isNamespaceLoaded("zuint") || regex_oom_guard(requireNamespace("zuint", quietly = TRUE))
+}
+
+# zuint::zu_from_storage(), for every value C makes a zuint of
+# (make_zuint() in src/zuffi_call.c: results, pointer reads, struct
+# members, out buffers, UniFFI lifts): a zuffi_unsupported_error where
+# zuint is not installed, not a packageNotFoundError (#74).
+zuint_from_storage <- function(payload, type) {
+  if (!zuint_available()) {
+    zuffi_abort(sprintf("A C value arrives as a zuint `%s`, and the zuint package is not installed.", type), "unsupported")
+  }
+  getExportedValue("zuint", "zu_from_storage")(payload, type)
+}

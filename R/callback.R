@@ -116,7 +116,7 @@ ffi_callback <- function(fun, type, lib = NULL, default = NULL) {
       if (x$kind == "scalar") c_types()$kind[[x$code + 1L]] else x$kind
     }, "")
     if ((any(kinds == "int128") || (zuint64 && any(kinds[seq_len(n)] == "wide"))) &&
-      !requireNamespace("zuint", quietly = TRUE)) {
+      !zuint_available()) {
       zuffi_abort(sprintf("Callback `%s`: its arguments arrive as zuint types, and the zuint package is not installed.", name), "unsupported")
     }
     default <- callback_default(default, infos[[n + 1L]], lib)

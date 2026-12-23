@@ -216,3 +216,20 @@ test_that("const char * takes a char pointer or NULL as well as a string", {
   expect_identical(lib$fx_addr(b), .Call(zuffi_ptr_addr_num, b))
   expect_refused(lib, lib$fx_addr(ffi_new(lib, "int")), "type")
 })
+
+test_that("a 128-bit element or member read without zuint is a classed error (#74)", {
+  # Oracle: the condition's class, with zuint made unavailable
+  # (zuint_available(), the check every zuint value goes through).
+  lib <- fixture_lib()
+  ffi_cdef(lib, "struct fx_wide { __int128 v; long long n; };")
+  p <- ffi_new(lib, "__int128[2]")
+  s <- ffi_new(lib, "struct fx_wide")
+  local_mocked_bindings(zuint_available = function() FALSE)
+  expect_error(p[1], class = "zuffi_unsupported_error")
+  expect_error(p[], class = "zuffi_unsupported_error")
+  expect_error(s$v, class = "zuffi_unsupported_error")
+  # the member beside it still reads
+  expect_identical(s$n, 0)
+  u <- ffi_new(lib, "unsigned __int128")
+  expect_error(u[1], class = "zuffi_unsupported_error")
+})

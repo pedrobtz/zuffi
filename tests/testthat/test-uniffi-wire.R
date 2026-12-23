@@ -112,6 +112,23 @@ test_that("64-bit integers cross as zuint types where the handle asks for them",
   expect_identical(lifted(crate, "sequence<u64>", h("00000001 fffffffffffffffe")), big)
 })
 
+test_that("a 64-bit value lifted as zuint without zuint is a classed error, its buffer freed (#74)", {
+  skip_if_no_target()
+  skip_if_not_installed("zuint")
+  # Oracle: the condition's class, with zuint made unavailable after the
+  # handle was opened, and the mock's count of buffers still alive.
+  lib <- ffi_dlopen(fixture_path(), int64 = "zuint")
+  withr::defer(close_quietly(lib))
+  ffi_cdef(lib, "void zmock_set_next(const uint8_t *data, int32_t len, int8_t code);
+                 int32_t zmock_live_buffers(void);")
+  crate <- mock_crate(lib)
+  local_mocked_bindings(zuint_available = function() FALSE)
+  live <- lib$zmock_live_buffers()
+  expect_error(lifted(crate, "u64", h("0000000000000001")), class = "zuffi_unsupported_error")
+  expect_error(lifted(crate, "sequence<i64>", h("00000001 0000000000000001")), class = "zuffi_unsupported_error")
+  expect_identical(lib$zmock_live_buffers(), live)
+})
+
 test_that("strings: a length and UTF-8 bytes inside a buffer, the bytes alone at the top", {
   lib <- mock_lib()
   crate <- mock_crate(lib)

@@ -112,7 +112,7 @@ ffi_dlopen <- function(name, version = NULL, path = NULL,
     if (!is_string(int64) || !int64 %in% c("double", "zuint")) {
       zuffi_abort("`int64` must be \"double\" or \"zuint\".", "type")
     }
-    if (int64 == "zuint" && !requireNamespace("zuint", quietly = TRUE)) {
+    if (int64 == "zuint" && !zuint_available()) {
       zuffi_abort("`int64 = \"zuint\"` needs the zuint package.", "type")
     }
     if (!isTRUE(unload) && !isFALSE(unload)) {

@@ -199,6 +199,26 @@ test_that("128-bit out buffers come back as zuint, and zuint's NA is refused by 
   }
 })
 
+test_that("a 128-bit out buffer without zuint is refused before the call (#74)", {
+  # Oracle: the fixture's call counter (expect_refused()) and the
+  # condition's class, with zuint made unavailable at declaration.
+  lib <- fixture_lib()
+  local_mocked_bindings(zuint_available = function() FALSE)
+  for (t in c("__int128 *", "unsigned __int128 *")) {
+    fx_declare(lib, "fx_fill_int128", "void", c(out = t, n = "int", na_at = "int"),
+      annotate = list(out = ffi_out(len = "n")))
+    expect_refused(lib, lib$fx_fill_int128(2L, 0L), "unsupported")
+  }
+  # and a 64-bit one from a handle opened with int64 = "zuint"
+  skip_if_not_installed("zuint")
+  local_mocked_bindings(zuint_available = function() TRUE)
+  zlib <- fixture_lib(int64 = "zuint")
+  local_mocked_bindings(zuint_available = function() FALSE)
+  fx_declare(zlib, "fx_fill_bytes", "size_t", c(out = "uint64_t *", n = "size_t"),
+    annotate = list(out = ffi_out(len = "n")))
+  expect_refused(zlib, zlib$fx_fill_bytes(8), "unsupported")
+})
+
 test_that("ffi_inout() given NULL passes a null pointer and gives NULL back", {
   skip_if_no_target()
   # #41. Oracle: the address the fixture received (fx_addr()).

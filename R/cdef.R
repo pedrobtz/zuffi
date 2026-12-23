@@ -280,7 +280,9 @@ bind_constant <- function(lib, journal, e) {
 #'
 #' Lists what [ffi_cdef()] declared in a library handle, with whether
 #' zuffi can call each one and, if not, why (D12): a type it cannot pass,
-#' a symbol the library does not export, a body it skipped.
+#' a symbol the library does not export, a body it skipped, an owned
+#' result whose free function is not declared, a closed handle. A function
+#' that a later constant of the same name replaced is not listed.
 #' [ffi_constants()] lists the constants.
 #'
 #' @param lib A handle from [ffi_dlopen()].
@@ -296,10 +298,14 @@ bind_constant <- function(lib, journal, e) {
 ffi_functions <- function(lib) {
   lib_handle(lib)
   fns <- lib_types(lib)$functions
-  names <- ls(fns, sorted = FALSE)
-  seq <- vapply(names, function(n) fns[[n]]$seq, 0)
-  names <- names[order(seq)]
-  reason <- vapply(names, function(n) function_reason(get0(n, envir = lib, inherits = FALSE)), "")
+  names <- declared_functions(lib)
+  open <- .Call(zuffi_lib_is_open, lib_handle(lib))
+  reason <- vapply(names, function(n) {
+    if (!open) {
+      return("the library is closed")
+    }
+    function_reason(get0(n, envir = lib, inherits = FALSE), lib)
+  }, "")
   data.frame(
     name = names,
     signature = vapply(names, function(n) fns[[n]]$signature, "", USE.NAMES = FALSE),
@@ -310,7 +316,25 @@ ffi_functions <- function(lib) {
   )
 }
 
-function_reason <- function(f) {
+# The functions a handle declares, in the order declared: not one a later
+# constant of the same name replaced, as ffi_constants() leaves out a
+# constant a later function replaced (#76).
+declared_functions <- function(lib) {
+  types <- lib_types(lib)
+  fns <- types$functions
+  names <- ls(fns, sorted = FALSE)
+  seq <- vapply(names, function(n) fns[[n]]$seq, 0)
+  consts <- constants_env(types)
+  later_const <- vapply(names, function(n) {
+    k <- get0(n, envir = consts, inherits = FALSE)
+    !is.null(k) && k$seq > fns[[n]]$seq
+  }, NA)
+  names[!later_const][order(seq[!later_const])]
+}
+
+# Why `f` cannot be called, or NA. With `lib`, an owned result's free
+# function is checked too, as the call checks it (#76).
+function_reason <- function(f, lib = NULL) {
   env <- if (is.function(f) && !is.primitive(f)) environment(f)
   if (is.null(env)) {
     return(NA_character_)
@@ -320,7 +344,42 @@ function_reason <- function(f) {
     return(r)
   }
   decl <- get0(".zuffi_decl", envir = env, inherits = FALSE)
-  if (is.null(decl) || is.null(decl[[4]])) NA_character_ else decl[[4]]
+  if (is.null(decl)) {
+    return(NA_character_)
+  }
+  if (!is.null(decl[[4]])) {
+    return(decl[[4]])
+  }
+  owner <- decl[[10]]
+  if (!is.null(owner) && !is.null(lib)) {
+    why <- free_fn_problem(get0(owner, envir = lib, inherits = FALSE))
+    if (!is.na(why)) {
+      return(sprintf("its result is freed by `%s()`, which %s", owner, why))
+    }
+  }
+  NA_character_
+}
+
+# Why `f` cannot free a pointer (zuffi_free_fn_problem() in
+# src/zuffi_call.c), or NA: one pointer argument, not variadic, callable,
+# no struct result.
+free_fn_problem <- function(f) {
+  decl <- if (is.function(f) && !is.primitive(f)) get0(".zuffi_decl", envir = environment(f), inherits = FALSE)
+  if (is.null(decl)) {
+    return("is not declared")
+  }
+  if (!is.na(function_reason(f))) {
+    return("cannot be called")
+  }
+  sig <- .Call(zuffi_decl_signature, decl)
+  # kinds as zuffi_akind in src/zuffi.h: 0 void, 1 scalar, 2 pointer, 3 struct
+  if (is.null(sig) || length(sig$kind) != 2L || sig$kind[[1]] != 2L) {
+    return("does not take exactly one pointer argument")
+  }
+  if (sig$kind[[2]] == 3L) {
+    return("returns a struct by value")
+  }
+  NA_character_
 }
 
 # The declarations of a handle printed back as C (zc_print()): the round

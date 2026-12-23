@@ -405,6 +405,13 @@ Decided 2026-12-03 (Stage 4, #6), all (C):
   `callable` and `reason`, in the order declared. A function with more
   than 255 arguments is declared and not callable, with the reason
   (D12), rather than an error.
+  *Decided 2026-12-23 (#76): `callable` is what a call would do now. A
+  function a later constant replaced is not listed (as `ffi_constants()`
+  leaves out a constant a later function replaced); one whose
+  `ffi_owned()` free function is not declared, or cannot free, and every
+  function of a closed handle is listed not callable, with the reason,
+  rather than refused at declaration, because the free function may be
+  declared later.*
 - **Limits.** A type, declarator or expression nests at most 256
   levels, the outermost counting as one; an object is at most 2^53 - 1
   bytes, so every size and offset is exact in a double; an alignment,

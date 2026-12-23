@@ -122,7 +122,7 @@ ffi_include <- function(header, lib, include = character(), defines = character(
     # a macro with the name of a function the handle declares stays the
     # function (a C library may define one to itself, as glibc does)
     funs <- c(
-      ls(lib_types(lib)$functions),
+      declared_functions(lib),
       vapply(res$changes, function(e) if (e$kind == "function") e$name else "", "")
     )
     keep <- !pp$constants$name %in% funs

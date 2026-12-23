@@ -157,4 +157,9 @@
   callback's string result or `default` that is not valid text is one,
   as the same string given as an argument is (#75).
 
+* `ffi_functions()` and `print()` of a handle no longer list as callable
+  a function that a later `#define` of the same name replaced, one whose
+  `ffi_owned()` free function is not declared (or cannot free), or any
+  function of a closed handle (#76).
+
 * Initial CRAN submission.

@@ -402,3 +402,47 @@ test_that("declaration text in another encoding is read as UTF-8 in every locale
   expect_identical(res$status, 0L, info = paste(res$output, collapse = "\n"))
   expect_true("bytes: 63 61 66 c3 a9 " %in% res$output, info = paste(res$output, collapse = "\n"))
 })
+
+test_that("ffi_functions() and print() list only what is callable as callable (#76)", {
+  skip_if_no_target()
+  printed <- function(lib) grep("function", utils::capture.output(print(lib)), value = TRUE)
+  lib <- fixture_lib()
+  ffi_cdef(lib, "int fx_sum3(int a, int b, int c); double fx_twice(double x);")
+  expect_identical(ffi_functions(lib)$callable, c(TRUE, TRUE))
+  # a constant that replaces a function: the function is gone from both
+  ffi_cdef(lib, "#define fx_sum3 3")
+  expect_identical(lib$fx_sum3, 3L)
+  expect_identical(ffi_functions(lib)$name, "fx_twice")
+  expect_identical(printed(lib), "1 function: fx_twice")
+  expect_identical(ffi_constants(lib)$name, "fx_sum3")
+  # declared again, it is the function once more
+  ffi_cdef(lib, "int fx_sum3(int a, int b, int c);")
+  expect_identical(ffi_functions(lib)$name, c("fx_twice", "fx_sum3"))
+  expect_identical(ffi_constants(lib)$name, character())
+
+  # an owned result whose free function is not declared is not callable
+  own <- fixture_lib()
+  ffi_cdef(own, "void *fx_alloc(size_t n);", annotate = list(fx_alloc = list(.return = ffi_owned("fx_free"))))
+  fns <- ffi_functions(own)
+  expect_false(fns$callable[fns$name == "fx_alloc"])
+  expect_false(is.na(fns$reason[fns$name == "fx_alloc"]))
+  expect_error(own$fx_alloc(8), class = "zuffi_declare_error")
+  # nor is one whose free function cannot be called
+  ffi_cdef(own, "void fx_free(void *p, int x);")
+  fns <- ffi_functions(own)
+  expect_false(fns$callable[fns$name == "fx_alloc"])
+  expect_error(own$fx_alloc(8), class = "zuffi_declare_error")
+  # declared, it is callable
+  ffi_cdef(own, "void fx_free(void *p);")
+  fns <- ffi_functions(own)
+  expect_identical(fns$callable, c(TRUE, TRUE))
+  p <- own$fx_alloc(8)
+  ffi_free(p)
+
+  # after ffi_close(), nothing is callable, and each says why
+  ffi_close(lib)
+  fns <- ffi_functions(lib)
+  expect_identical(fns$callable, c(FALSE, FALSE))
+  expect_false(anyNA(fns$reason))
+  expect_error(lib$fx_twice(1), class = "zuffi_closed_error")
+})

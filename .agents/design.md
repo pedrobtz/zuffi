@@ -1094,6 +1094,15 @@ format is documented as internal.
 - the first draft's statements about `Rffi` and about rustdoc's JSON
   output, which are kept as written;
 - every figure in §9, which are targets, not measurements.
+- x86-64 macOS: no CI leg builds it (the macOS runner is arm64), so
+  libffi's `ffi64.c` and `unix64.S` under Apple's toolchain and its
+  closure path above are unverified there (#83, 2026-12-23; an Intel
+  leg is the maintainer's call, `.agents/assurance.md`).
+
+*Decided 2026-12-23 (#83): zuffi depends on R 4.5.0 or later, the
+oldest R a CI leg builds (oldrel-1), so no code path compiles only for
+an R no leg runs; the R < 4.5 fallbacks for `R_getVarEx()` and
+`R_ClosureEnv()` were deleted.*
 
 ## 5. Public R API (complete v0.1.0 surface)
 

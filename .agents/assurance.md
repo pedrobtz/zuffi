@@ -67,6 +67,17 @@ the sanitizers and valgrind are its checks, not mutation. Stage 7 (#9) added r-a
 that ends the process when a thread other than R's main one calls the R
 API, which a callback called from a second thread must not do (D6).
 
+Platforms no leg builds (#83), recorded 2026-12-23. R before 4.5 is
+not supported (`Depends: R (>= 4.5.0)`): oldrel-1, the oldest leg, is
+4.5, and the fallbacks compiled only before it were deleted. x86-64
+macOS is unverified: libffi's `ffi64.c` and `unix64.S` build there
+under Apple's toolchain (`src/vendor/libffi-config/zuffi_target.h`),
+with closures from writable and executable memory (design §4.9), and
+the only macOS runner is arm64; the Linux x86-64 legs run the same
+sources under another assembler and loader. Runners are shared across
+the portfolio, so adding an Intel macOS leg to the full profile is the
+maintainer's call.
+
 ## Boundaries
 
 One row per boundary the package crosses. An oracle knows the answer:

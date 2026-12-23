@@ -171,4 +171,6 @@
   `zuffi_uniffi_call`) no longer breaks the function: before, calling it
   raised an unclassed error (#78).
 
+* zuffi needs R 4.5.0 or later, the oldest R it is tested on (#83).
+
 * Initial CRAN submission.

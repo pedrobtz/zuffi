@@ -31,6 +31,8 @@ library, the contract version, how 64-bit integers arrive, and the
 functions, objects and types the bindings describe, a custom type
 with the type it crosses as. The library's handle is in it as \code{.lib};
 \code{\link[=ffi_close]{ffi_close()}} refuses it while one of the crate's objects lives.
+\code{m$name} and \code{m[[name]]} raise a \code{zuffi_symbol_error} for a name the
+module does not bind, where \code{exists()} and \code{get0()} ask without one.
 }
 \description{
 \code{uniffi_load()} opens a library built from a Rust crate that uses

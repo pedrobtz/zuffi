@@ -138,6 +138,9 @@ ffi_include <- function(header, lib, include = character(), defines = character(
       name = refused, reason = rep("the preprocessor refused its expansion", length(refused)),
       stringsAsFactors = FALSE
     )))
+    # what `lib$NAME` says of a `defines` name it does not bind (#107)
+    types <- lib_types(lib)
+    types$defines <- union(types$defines, names(defines))
     opened <- NULL
     invisible(lib)
   })

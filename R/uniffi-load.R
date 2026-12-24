@@ -74,6 +74,8 @@
 #'   functions, objects and types the bindings describe, a custom type
 #'   with the type it crosses as. The library's handle is in it as `.lib`;
 #'   [ffi_close()] refuses it while one of the crate's objects lives.
+#'   `m$name` and `m[[name]]` raise a `zuffi_symbol_error` for a name the
+#'   module does not bind, where `exists()` and `get0()` ask without one.
 #' @export
 #' @examples
 #' \dontrun{
@@ -128,6 +130,26 @@ uniffi_load <- function(path, bindings = NULL, int64 = c("double", "zuint"),
     loaded <- TRUE
     m
   })
+}
+
+#' @export
+`$.uniffi_module` <- function(x, name) {
+  module_binding(x, name)
+}
+
+#' @export
+`[[.uniffi_module` <- function(x, i, ...) {
+  module_binding(x, i)
+}
+
+# As lib_binding(): a name the module does not bind is a
+# zuffi_symbol_error, not NULL (#107).
+module_binding <- function(x, name) {
+  value <- .subset2(x, name)
+  if (!is.null(value) || !is_string(name) || exists(name, envir = x, inherits = FALSE)) {
+    return(value)
+  }
+  zuffi_abort(sprintf("The module binds no `%s`.", name), "symbol")
 }
 
 #' @export

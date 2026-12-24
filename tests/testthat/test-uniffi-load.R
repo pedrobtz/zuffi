@@ -22,6 +22,18 @@ test_that("the bindings beside the library are found, evaluated and returned", {
   expect_error(assign("scalar_i32", 1, envir = m))
 })
 
+test_that("`$` and `[[` on a module refuse a name it does not bind (#107)", {
+  skip_if_no_target()
+  m <- uniffi_load(mock_crate_dir(zmock_bindings('marker <- "beside"')))
+  expect_identical(m$marker, "beside")
+  expect_identical(m[["scalar_i32"]](-7L), -7L)
+  expect_s3_class(m$.lib, "zuffi_lib")
+  expect_error(m$scalar_i31, class = "zuffi_symbol_error")
+  expect_error(m[["scalar_i31"]], class = "zuffi_symbol_error")
+  expect_snapshot(m$scalar_i31, error = TRUE)
+  expect_null(get0("scalar_i31", envir = m, inherits = FALSE))
+})
+
 test_that("the module prints its crate, library, contract and what it holds (#51)", {
   skip_if_no_target()
   lib <- mock_crate_dir(zmock_bindings(zmock_more_bindings()))

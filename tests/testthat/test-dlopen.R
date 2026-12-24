@@ -1,7 +1,7 @@
 # Opening libraries by name and path (design §4.7), looking up symbols,
 # and closing.
 
-test_that("Linux: lib<stem>.so first, then the highest versioned soname", {
+test_that("Linux: each directory in turn, lib<stem>.so then its highest soname (#105)", {
   fs <- fake_fs(c(
     "/opt/a/libzstd.so.1", "/usr/lib/libzstd.so", "/usr/lib/libzstd.so.1.5.2",
     "/usr/lib/libzstd.so.1", "/lib/libzstd.so.2", "/lib/libzstd.so.10",
@@ -9,9 +9,11 @@ test_that("Linux: lib<stem>.so first, then the highest versioned soname", {
   ))
   plan <- lookup_plan("zstd", NULL, "/opt/a", "linux",
     dirs = c("/usr/lib", "/lib"), exists = fs$exists, list = fs$list)
+  # `path` strictly first: its soname comes before any system file
   expect_identical(plan$candidate, c(
-    "/usr/lib/libzstd.so", "/lib/libzstd.so.10", "/lib/libzstd.so.2",
-    "/usr/lib/libzstd.so.1.5.2", "/opt/a/libzstd.so.1", "/usr/lib/libzstd.so.1"
+    "/opt/a/libzstd.so.1",
+    "/usr/lib/libzstd.so", "/usr/lib/libzstd.so.1.5.2", "/usr/lib/libzstd.so.1",
+    "/lib/libzstd.so.10", "/lib/libzstd.so.2"
   ))
   expect_true(all(plan$as_path))
   # a pinned version is that file only, in search order
@@ -43,18 +45,57 @@ test_that("macOS: lib<stem>.dylib and lib<stem>.<version>.dylib in every directo
   expect_identical(plan$candidate, "/usr/lib/libzstd.1.dylib")
 })
 
-test_that("Windows: <stem>.dll, then lib<stem>.dll, in `path` and then the system's", {
+test_that("Windows: each `path` directory in turn, <stem>.dll then lib<stem>.dll, the system's last (#105)", {
   fs <- fake_fs(c("C:/x/zstd.dll", "C:/x/libzstd.dll", "C:/y/libzstd.dll"))
   plan <- lookup_plan("zstd", NULL, c("C:/x", "C:/y"), "windows",
     dirs = character(), exists = fs$exists, list = fs$list)
   expect_identical(plan$candidate, c(
-    "C:/x/zstd.dll", "zstd.dll", "C:/x/libzstd.dll", "C:/y/libzstd.dll", "libzstd.dll"
+    "C:/x/zstd.dll", "C:/x/libzstd.dll", "C:/y/libzstd.dll", "zstd.dll", "libzstd.dll"
   ))
-  expect_identical(plan$as_path, c(TRUE, FALSE, TRUE, TRUE, FALSE))
+  expect_identical(plan$as_path, c(TRUE, TRUE, TRUE, FALSE, FALSE))
+  # the library in `path` wins over a system DLL of the other spelling
+  fs <- fake_fs("C:/y/libzstd.dll")
+  plan <- lookup_plan("zstd", NULL, "C:/y", "windows",
+    dirs = character(), exists = fs$exists, list = fs$list)
+  expect_identical(plan$candidate, c("C:/y/libzstd.dll", "zstd.dll", "libzstd.dll"))
+  # no `path`: the system's names only, with file.exists() as the file system
+  plan <- lookup_plan("zstd", NULL, NULL, "windows", dirs = character(), exists = file.exists)
+  expect_identical(plan$candidate, c("zstd.dll", "libzstd.dll"))
   plan <- lookup_plan("zstd", "1", NULL, "windows",
     dirs = character(), exists = fs$exists, list = fs$list)
   expect_identical(plan$candidate, c("zstd-1.dll", "libzstd-1.dll"))
   expect_false(any(plan$as_path))
+})
+
+test_that("an extension is recognised in any case where the file system ignores case (#105)", {
+  fs <- fake_fs(character())
+  plan <- lookup_plan("FOO.DLL", NULL, NULL, "windows",
+    dirs = character(), exists = fs$exists, list = fs$list)
+  expect_identical(plan$candidate, "FOO.DLL")
+  plan <- lookup_plan("libfoo.DYLIB", NULL, NULL, "macos", dirs = "/usr/lib")
+  expect_identical(plan$candidate, "/usr/lib/libfoo.DYLIB")
+  # Linux file names are case-sensitive: FOO.SO is a stem
+  plan <- lookup_plan("FOO.SO", NULL, NULL, "linux", dirs = character(), exists = fs$exists, list = fs$list)
+  expect_identical(nrow(plan), 0L)
+})
+
+test_that("soname versions compare exactly, as digit strings, without warnings (#105)", {
+  fs <- fake_fs(c(
+    "/lib/libzstd.so.3", "/lib/libzstd.so.99999999999", "/lib/libzstd.so.010",
+    "/lib/libzstd.so.9", "/lib/libzstd.so.3.0", "/lib/libzstd.so.99999999998.7"
+  ))
+  expect_no_warning(
+    plan <- lookup_plan("zstd", NULL, NULL, "linux", dirs = "/lib", exists = fs$exists, list = fs$list)
+  )
+  expect_identical(plan$candidate, c(
+    "/lib/libzstd.so.99999999999", "/lib/libzstd.so.99999999998.7", "/lib/libzstd.so.010",
+    "/lib/libzstd.so.9", "/lib/libzstd.so.3.0", "/lib/libzstd.so.3"
+  ))
+})
+
+test_that("an empty `path` is refused (#105)", {
+  expect_error(ffi_dlopen("m", path = ""), class = "zuffi_type_error")
+  expect_error(ffi_dlopen("m", path = c("/usr/lib", "")), class = "zuffi_type_error")
 })
 
 test_that("a name with a path separator is opened as that path", {
@@ -339,4 +380,42 @@ test_that("ffi_dlopen() checks its arguments", {
     expect_error(ffi_dlopen("m", unload = unload), class = "zuffi_type_error")
   }
   expect_error(ffi_dlopen(file.path(tempdir(), "no-such-library.so")), class = "zuffi_load_error")
+})
+
+test_that("`$` and `[[` on a handle refuse a name it does not bind (#107)", {
+  skip_if_no_target()
+  lib <- fixture_lib()
+  fx_declare(lib, "fx_sum3", "int", c("int", "int", "int"))
+  expect_identical(lib$fx_sum3(1L, 2L, 3L), 6L)
+  expect_identical(lib[["fx_sum3"]](1L, 2L, 3L), 6L)
+  # a misspelt name was NULL, and calling it "attempt to apply non-function"
+  expect_error(lib$fx_sum, class = "zuffi_symbol_error")
+  expect_error(lib[["fx_sum"]], class = "zuffi_symbol_error")
+  expect_snapshot(lib$fx_sum, error = TRUE)
+  # exists() and get0() still ask without an error
+  expect_false(exists("fx_sum", envir = lib, inherits = FALSE))
+  expect_null(get0("fx_sum", envir = lib, inherits = FALSE))
+  # a constant that cannot be read raises its own error, not this one
+  ffi_cdef(lib, "#define BIG 9007199254740993")
+  expect_error(lib$BIG, class = "zuffi_range_error")
+  expect_error(lib[["BIG"]], class = "zuffi_range_error")
+})
+
+test_that("`$` on a handle says why a macro is not bound (#107)", {
+  skip_on_cran()
+  skip_if_no_cc()
+  lib <- include_lib()
+  dir <- withr::local_tempdir()
+  header <- file.path(dir, "zq.h")
+  writeLines(c("#define ZQ_TYPE unsigned int", "#define ZQ_N ZQ_IN", "int fx_sum3(int a, int b, int c);"), header)
+  ffi_include(header, lib, defines = c(ZQ_IN = "4"))
+  expect_identical(lib$ZQ_N, 4L)
+  # a skipped macro: the reason ffi_constants() records
+  sk <- ffi_constants(lib)
+  err <- tryCatch(lib$ZQ_TYPE, zuffi_symbol_error = identity)
+  expect_s3_class(err, "zuffi_symbol_error")
+  expect_true(grepl(sk$reason[sk$name == "ZQ_TYPE"], conditionMessage(err), fixed = TRUE))
+  # a name given in `defines` is an input, not bound
+  expect_error(lib$ZQ_IN, class = "zuffi_symbol_error")
+  expect_snapshot(lib$ZQ_IN, error = TRUE)
 })

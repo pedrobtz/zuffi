@@ -120,9 +120,12 @@ keeps the library reachable. <code>ffi_close()</code>: <code>lib</code>, invisib
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A <code>name</code> with a path separator, or with a library extension (<code>.so</code>,
-<code>.so.6</code>, <code>.dylib</code>, <code>.dll</code>), is opened as given. Anything else is a stem,
-and <code>ffi_dlopen("zstd")</code> looks for the platform's names:</p><ul><li><p><strong>Linux:</strong> <code>libzstd.so</code>, then the versioned <code>libzstd.so.&lt;n&gt;</code> files,
-taking the highest version unless <code>version</code> pins one. The unversioned
+<code>.so.6</code>, <code>.dylib</code>, <code>.dll</code>, in any case on macOS and Windows), is opened
+as given. Anything else is a stem, and <code>ffi_dlopen("zstd")</code> looks for the
+platform's names one directory at a time, the directories of <code>path</code>
+first, so a library found there wins over any system one:</p><ul><li><p><strong>Linux:</strong> in each directory, <code>libzstd.so</code>, then that directory's
+versioned <code>libzstd.so.&lt;n&gt;</code> files, highest version first, unless
+<code>version</code> pins one. The unversioned
 name usually exists only where a <code>-dev</code> package is installed, and some
 (<code>libc.so</code>, often <code>libm.so</code>) are linker scripts the loader refuses, so
 the versioned name is the common case. The directories are those of
@@ -134,10 +137,17 @@ in the directories of <code>path</code>, then <code>DYLD_LIBRARY_PATH</code>, th
 System libraries live in the dyld shared cache and open by these paths
 though no file exists.</p></li>
 <li><p><strong>Windows:</strong> <code>zstd.dll</code>, then <code>libzstd.dll</code> (<code>zstd-&lt;version&gt;.dll</code> and
-<code>libzstd-&lt;version&gt;.dll</code> with <code>version</code>), in the directories of <code>path</code>
-and then the system directories.</p></li>
+<code>libzstd-&lt;version&gt;.dll</code> with <code>version</code>), in each directory of <code>path</code>
+and then in the system directories.</p></li>
 </ul><p>The working directory is never searched. The handle records the path of
 the file that was opened and prints it.</p>
+<p><code>lib$name</code> and <code>lib[[name]]</code> raise a <code>zuffi_symbol_error</code> for a name the
+handle does not bind, saying why where zuffi knows: a macro
+<code><a href="ffi_include.html">ffi_include()</a></code> skipped, with the reason <code><a href="ffi_constants.html">ffi_constants()</a></code> lists, or a
+name given in its <code>defines</code>, which is an input and not bound. <code><a href="https://rdrr.io/r/base/exists.html" class="external-link">exists()</a></code>
+and <code><a href="https://rdrr.io/r/base/exists.html" class="external-link">get0()</a></code> ask without an error. <code>$</code> is a method, so a loop that calls
+one function many times is faster with the function taken out first:
+<code>f &lt;- lib$f</code>, then <code>f(x)</code> in the loop.</p>
 <p>After <code>ffi_close()</code>, every function of the handle raises a
 <code>zuffi_closed_error</code>. <code>ffi_close()</code> refuses, with a <code>zuffi_busy_error</code>,
 while a pointer whose free function is in the library is still owned
@@ -186,7 +196,7 @@ new file.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> unload: FALSE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 0 functions</span>
 <span class="r-in"><span><span class="fu">ffi_dlsym</span><span class="op">(</span><span class="va">lib</span>, <span class="st">"cos"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zuffi_ptr void * 0x7fe9a858c3a0&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;zuffi_ptr void * 0x7f595c18c3a0&gt;</span>
 <span class="r-in"><span><span class="fu">ffi_close</span><span class="op">(</span><span class="va">lib</span><span class="op">)</span></span></span>
 </code></pre></div>
     </div>

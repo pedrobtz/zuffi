@@ -331,4 +331,22 @@
 - zuffi needs R 4.5.0 or later, the oldest R it is tested on
   ([\#83](https://github.com/pedrobtz/zuffi/issues/83)).
 
+- [`ffi_dlopen()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
+  searches one directory at a time, the directories of `path` first: a
+  library found there is no longer passed over for a system file with a
+  higher version on Linux, or with the other spelling on Windows.
+  Versions too large for
+  [`numeric_version()`](https://rdrr.io/r/base/numeric_version.html) are
+  compared exactly, without a warning; `FOO.DLL` and `libfoo.DYLIB` are
+  file names, not stems; and an empty `path` is a `zuffi_type_error`
+  ([\#105](https://github.com/pedrobtz/zuffi/issues/105)).
+
+- `lib$name` and `lib[[name]]` on a library handle, and `m$name` on a
+  `uniffi_module`, raise a `zuffi_symbol_error` for a name they do not
+  bind, rather than give `NULL`. For a macro
+  [`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
+  skipped the error gives the reason, and for a name given in `defines`
+  it says that the name is an input
+  ([\#107](https://github.com/pedrobtz/zuffi/issues/107)).
+
 - Initial CRAN submission.

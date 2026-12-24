@@ -54,7 +54,10 @@ contract version, how 64-bit integers arrive, and the functions, objects
 and types the bindings describe, a custom type with the type it crosses
 as. The library's handle is in it as `.lib`;
 [`ffi_close()`](https://pedrobtz.github.io/zuffi/reference/ffi_dlopen.md)
-refuses it while one of the crate's objects lives.
+refuses it while one of the crate's objects lives. `m$name` and
+`m[[name]]` raise a `zuffi_symbol_error` for a name the module does not
+bind, where [`exists()`](https://rdrr.io/r/base/exists.html) and
+[`get0()`](https://rdrr.io/r/base/exists.html) ask without one.
 
 ## Details
 

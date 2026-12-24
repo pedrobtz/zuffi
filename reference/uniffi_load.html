@@ -104,7 +104,9 @@ crate's functions and constructors. It prints the crate's name, its
 library, the contract version, how 64-bit integers arrive, and the
 functions, objects and types the bindings describe, a custom type
 with the type it crosses as. The library's handle is in it as <code>.lib</code>;
-<code><a href="ffi_dlopen.html">ffi_close()</a></code> refuses it while one of the crate's objects lives.</p>
+<code><a href="ffi_dlopen.html">ffi_close()</a></code> refuses it while one of the crate's objects lives.
+<code>m$name</code> and <code>m[[name]]</code> raise a <code>zuffi_symbol_error</code> for a name the
+module does not bind, where <code><a href="https://rdrr.io/r/base/exists.html" class="external-link">exists()</a></code> and <code><a href="https://rdrr.io/r/base/exists.html" class="external-link">get0()</a></code> ask without one.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

@@ -69,16 +69,18 @@ invisibly.
 ## Details
 
 A `name` with a path separator, or with a library extension (`.so`,
-`.so.6`, `.dylib`, `.dll`), is opened as given. Anything else is a stem,
-and `ffi_dlopen("zstd")` looks for the platform's names:
+`.so.6`, `.dylib`, `.dll`, in any case on macOS and Windows), is opened
+as given. Anything else is a stem, and `ffi_dlopen("zstd")` looks for
+the platform's names one directory at a time, the directories of `path`
+first, so a library found there wins over any system one:
 
-- **Linux:** `libzstd.so`, then the versioned `libzstd.so.<n>` files,
-  taking the highest version unless `version` pins one. The unversioned
-  name usually exists only where a `-dev` package is installed, and some
-  (`libc.so`, often `libm.so`) are linker scripts the loader refuses, so
-  the versioned name is the common case. The directories are those of
-  `path`, then `LD_LIBRARY_PATH`, then the loader's (`/etc/ld.so.conf`
-  and the system directories).
+- **Linux:** in each directory, `libzstd.so`, then that directory's
+  versioned `libzstd.so.<n>` files, highest version first, unless
+  `version` pins one. The unversioned name usually exists only where a
+  `-dev` package is installed, and some (`libc.so`, often `libm.so`) are
+  linker scripts the loader refuses, so the versioned name is the common
+  case. The directories are those of `path`, then `LD_LIBRARY_PATH`,
+  then the loader's (`/etc/ld.so.conf` and the system directories).
 
 - **macOS:** `libzstd.dylib` (`libzstd.<version>.dylib` with `version`),
   in the directories of `path`, then `DYLD_LIBRARY_PATH`, then
@@ -87,11 +89,22 @@ and `ffi_dlopen("zstd")` looks for the platform's names:
   though no file exists.
 
 - **Windows:** `zstd.dll`, then `libzstd.dll` (`zstd-<version>.dll` and
-  `libzstd-<version>.dll` with `version`), in the directories of `path`
-  and then the system directories.
+  `libzstd-<version>.dll` with `version`), in each directory of `path`
+  and then in the system directories.
 
 The working directory is never searched. The handle records the path of
 the file that was opened and prints it.
+
+`lib$name` and `lib[[name]]` raise a `zuffi_symbol_error` for a name the
+handle does not bind, saying why where zuffi knows: a macro
+[`ffi_include()`](https://pedrobtz.github.io/zuffi/reference/ffi_include.md)
+skipped, with the reason
+[`ffi_constants()`](https://pedrobtz.github.io/zuffi/reference/ffi_constants.md)
+lists, or a name given in its `defines`, which is an input and not
+bound. [`exists()`](https://rdrr.io/r/base/exists.html) and
+[`get0()`](https://rdrr.io/r/base/exists.html) ask without an error. `$`
+is a method, so a loop that calls one function many times is faster with
+the function taken out first: `f <- lib$f`, then `f(x)` in the loop.
 
 After `ffi_close()`, every function of the handle raises a
 `zuffi_closed_error`. `ffi_close()` refuses, with a `zuffi_busy_error`,
@@ -146,6 +159,6 @@ lib
 #> unload: FALSE
 #> 0 functions
 ffi_dlsym(lib, "cos")
-#> <zuffi_ptr void * 0x7fe9a858c3a0>
+#> <zuffi_ptr void * 0x7f595c18c3a0>
 ffi_close(lib)
 ```

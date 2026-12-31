@@ -308,7 +308,7 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
   process when another thread calls the R API; Stage 7).
 - `gctorture.yaml`: step 1000 on pull requests under a 10-minute
   budget (1000 by the maintainer's decision of 2026-12-23; 700 from
-  2026-12-04); step 100 daily (`43 9 * * *`) and on dispatch. Dispatch it
+  2026-12-04); step 100 weekly (`38 9 * * 6`) and on dispatch. Dispatch it
   before merging a change to `PROTECT`s, finalisers or handles. Step 100,
   not the shared rules' step 20, by the maintainer's decision of
   2026-12-03: step 20 took over an hour on this suite.
@@ -336,8 +336,7 @@ Callers of `pedrobtz/r-actions` under `.github/workflows/`:
 
 - `fuzz.yaml`: `fuzz.yml` on the declaration parser
   (`tools/fuzz/harness.c`, seeds in `tools/fuzz/corpus`, dictionary
-  `tools/fuzz/cdef.dict`), with a `reach-floor`; daily (`53 9 * * *`)
-  while the parser is under work. Locally, without libFuzzer: `clang
+  `tools/fuzz/cdef.dict`), with a `reach-floor`; weekly (`53 9 * * 6`). Locally, without libFuzzer: `clang
   -std=c11 -fsanitize=address,undefined -DZUFFI_FUZZ_MAIN -Isrc
   tools/fuzz/harness.c src/zuffi_cdef.c` gives a driver that replays
   files and, with `-mutate N` (seed `ZUFFI_FUZZ_SEED`), mutates them.

@@ -8,9 +8,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   schedule:
-    # Daily while the roadmap is being implemented; weekly once the version
-    # is on CRAN (pkg-post-cran).
-    - cron: "43 9 * * *"
+    # Weekly, in the package's slot; never daily (maintainer, 2026-12-31).
+    - cron: "38 9 * * 6"
   workflow_dispatch:
 
 name: gctorture

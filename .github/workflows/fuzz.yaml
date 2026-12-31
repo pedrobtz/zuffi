@@ -4,11 +4,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   schedule:
-    # Daily while the declaration parser is under active work (roadmap
-    # Stages 4 to 6); weekly once the version is on CRAN (pkg-post-cran).
-    # The corpus cache makes the short pull-request runs and this one a
-    # single campaign.
-    - cron: "53 9 * * *"
+    # Weekly, in the package's slot; never daily (maintainer, 2026-12-31).
+    # The corpus cache makes the short pull-request runs and this one a single
+    # campaign.
+    - cron: "53 9 * * 6"
   workflow_dispatch:
 
 name: fuzz
